@@ -10,10 +10,9 @@ import VexFlow, {
 } from 'vexflow/bravura'
 import {
   grandStaffLayout,
-  vexflowKeySignature,
   type Chord,
   type Clef,
-  type PitchClass,
+  type NoteSpelling,
   type ScaleStaffLine,
   type StaffNote,
 } from '../theory'
@@ -68,10 +67,11 @@ function draw(
   host: HTMLDivElement,
   chord: Chord,
   notes: readonly number[],
-  keySignature: PitchClass | null,
+  root: NoteSpelling,
+  withKeySignature: boolean,
 ) {
   host.replaceChildren()
-  const layout = grandStaffLayout(chord, notes, keySignature ?? undefined)
+  const layout = grandStaffLayout(chord, notes, root, withKeySignature)
 
   const renderer = new Renderer(host, Renderer.Backends.SVG)
   renderer.resize(WIDTH, HEIGHT)
@@ -79,10 +79,9 @@ function draw(
 
   const treble = new Stave(STAVE_X, TREBLE_Y, STAVE_WIDTH).addClef('treble')
   const bass = new Stave(STAVE_X, BASS_Y, STAVE_WIDTH).addClef('bass')
-  if (keySignature !== null) {
-    const sig = vexflowKeySignature(keySignature)
-    treble.addKeySignature(sig)
-    bass.addKeySignature(sig)
+  if (layout.keySignature !== null) {
+    treble.addKeySignature(layout.keySignature)
+    bass.addKeySignature(layout.keySignature)
   }
   treble.setContext(context).draw()
   bass.setContext(context).draw()
@@ -108,11 +107,13 @@ function draw(
 export default function StaffView({
   chord,
   notes,
-  keySignature = null,
+  root,
+  withKeySignature,
 }: {
   chord: Chord
   notes: readonly number[]
-  keySignature?: PitchClass | null
+  root: NoteSpelling
+  withKeySignature: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
 
@@ -121,13 +122,13 @@ export default function StaffView({
     if (!element) return
     let stale = false
     void fontsReady().then(() => {
-      if (!stale) draw(element, chord, notes, keySignature)
+      if (!stale) draw(element, chord, notes, root, withKeySignature)
     })
     return () => {
       stale = true
       element.replaceChildren()
     }
-  }, [chord, notes, keySignature])
+  }, [chord, notes, root, withKeySignature])
 
   return (
     <div

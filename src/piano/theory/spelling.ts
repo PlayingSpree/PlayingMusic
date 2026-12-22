@@ -63,9 +63,12 @@ export function spellChordTone(
   return { letter, accidental: signedPcDelta(pc - naturalPc), pc }
 }
 
-// One spelling per chord tone, in interval order (root first).
-export function spellChord(chord: Chord): NoteSpelling[] {
-  const root = spellRoot(chord.root)
+// One spelling per chord tone, in interval order (root first), from the root
+// as the prompt names it — the diatonic preset spells its own (§3.5).
+export function spellChord(
+  chord: Chord,
+  root: NoteSpelling = spellRoot(chord.root),
+): NoteSpelling[] {
   return chord.type.intervals.map((interval) => spellChordTone(root, interval))
 }
 
@@ -151,13 +154,7 @@ export function keySignatureAlterations(
   return byLetter
 }
 
-// VexFlow's Stave.addKeySignature() string for a major key rooted at `pc` —
-// matches VexFlow's supported set (Db/Ab/Eb/Bb over C#/G#/D#/A#) one-for-one
-// with the KEY_TONIC_POLICY above.
-export function vexflowKeySignature(pc: PitchClass): string {
-  return vexflowKeySpec(spellMajorKeyTonic(pc))
-}
-
+// VexFlow's Stave.addKeySignature() string for a spelled major tonic.
 export function vexflowKeySpec(tonic: NoteSpelling): string {
   const mark = tonic.accidental > 0 ? '#' : tonic.accidental < 0 ? 'b' : ''
   return `${tonic.letter}${mark}`
@@ -197,9 +194,10 @@ export function spellMidiNote(
 export function spellVoicing(
   chord: Chord,
   notes: readonly number[],
+  root?: NoteSpelling,
 ): SpelledNote[] {
   const byPc = new Map<PitchClass, NoteSpelling>()
-  const spellings = spellChord(chord)
+  const spellings = spellChord(chord, root)
   chordPitchClasses(chord).forEach((pc, i) => {
     const spelling = spellings[i]
     if (spelling && !byPc.has(pc)) byPc.set(pc, spelling)

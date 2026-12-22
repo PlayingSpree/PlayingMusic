@@ -1748,6 +1748,33 @@ describe('practiceStore — daily practice (§5.3)', () => {
     expect([...seen].sort()).toEqual(['0:maj', '2:maj', '5:min'])
   })
 
+  it('names chords plainly, whatever key the active preset is in', () => {
+    // F♯ major is the active preset; the passed F min comes from another.
+    const s = dailySetup({
+      presets: () => [
+        {
+          id: 'first',
+          name: 'Diatonic',
+          pool: { kind: 'diatonic', key: 6 },
+          voicingIds: ['any'],
+        },
+        twoPresets()[1]!,
+      ],
+      progress: (() => {
+        const progress = new InMemoryPresetProgress()
+        progress.set('second', passedProgress().get('second')!)
+        return progress
+      })(),
+    })
+    const prompt = chordOf(s.store.getState().prompt)
+    expect(prompt.displayName).toBe('F min')
+    expect(prompt.rootSpelling).toMatchObject({ letter: 'F', accidental: 0 })
+    expect(s.store.getState().upcoming[0]?.name).toBe('F min')
+    playCorrectAndAdvance(s, prompt)
+    s.store.getState().endSession()
+    expect(JSON.stringify(s.store.getState().report)).not.toContain('E♯')
+  })
+
   it('records outcomes like free practice does', () => {
     const stats = new InMemoryComboStats()
     const s = dailySetup({ stats })
@@ -2147,6 +2174,44 @@ describe('practiceStore — ready gate (§7.3)', () => {
     expect(s.store.getState().prompt).toBeNull()
   })
 
+  it('stays shut while the session is paused (§7.2)', () => {
+    const stats = new InMemoryComboStats()
+    const s = setup({ presets: onePreset, stats }, false)
+    s.store.getState().start()
+    s.store.getState().pause() // the sheet opened over the gate
+
+    s.press(60)
+    s.releaseAll()
+    s.store.getState().ready()
+    expect(s.store.getState().prompt).toBeNull()
+
+    vi.advanceTimersByTime(30_000) // reading the sheet
+    s.store.getState().start() // closed: the gate as it was
+    expect(s.store.getState().awaitingReady).toBe(true)
+    s.store.getState().ready()
+    vi.advanceTimersByTime(700)
+    playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
+    expect(stats.get('0:maj:any')?.timeToCorrectMs).toEqual([700])
+  })
+
+  it('a setting changed in the sheet deals nothing behind it', () => {
+    for (const mode of ['free', 'learn'] as const) {
+      const s = setup({ presets: onePreset }, false)
+      s.store.getState().setMode(mode)
+      enterStage(s)
+      s.store.getState().pause()
+      s.store.getState().refreshUnlockOrder()
+      s.store.getState().setWorstOnly(true)
+      s.store.getState().setLearnSelection(['0:maj'])
+      s.press(60)
+      s.releaseAll()
+      expect(s.store.getState().prompt, mode).toBeNull()
+      s.store.getState().start()
+      s.store.getState().ready()
+      expect(s.store.getState().prompt, mode).not.toBeNull()
+    }
+  })
+
   it('switching to Learn while gated deals immediately', () => {
     const s = setup({ presets: onePreset }, false)
     s.store.getState().start()
@@ -2195,6 +2260,23 @@ describe('practiceStore — session lifecycle (§7.2)', () => {
     expect(s.store.getState().done).toBe(0)
     expect(s.store.getState().report).toBeNull()
     s.releaseAll()
+  })
+
+  it('leaving the no-keyboard screen before a session shows no old Report', () => {
+    const s = setup({ presets: onePreset }, false)
+    s.store.getState().setSessionLength({ unit: 'prompts', value: 2 })
+    enterStage(s)
+    for (let i = 0; i < 2; i++) {
+      playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
+    }
+    expect(s.store.getState().report).not.toBeNull()
+
+    // Go again with the keyboard off: the §6.1 screen keeps the Stage from
+    // mounting, so nothing starts, and its way back ends "the session".
+    s.store.getState().dismissReport()
+    s.store.getState().discardSession()
+    s.store.getState().endSession()
+    expect(s.store.getState().report).toBeNull()
   })
 
   it('the mode chosen before Start is the mode the session runs in', () => {

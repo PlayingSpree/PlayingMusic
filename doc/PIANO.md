@@ -255,12 +255,18 @@ Grand-staff rendering needs letter names and accidentals, which pitch classes do
 carry (the third of B major is D♯, not E♭). A small spelling module in `theory/`:
 
 - **Root spelling:** default policy `C C♯ D E♭ E F F♯ G A♭ A B♭ B` (conventional mixed
-  sharps/flats). The diatonic preset (§4) spells roots from its key instead.
+  sharps/flats). The diatonic preset (§4) spells roots from its key instead — in its
+  own sessions only: Daily mixes every preset's chords (§5.3), so it names them all by
+  the default policy, whichever preset is active.
 - **Chord-tone spelling:** derived from the root's letter plus the interval's degree
-  (each `ChordType` interval carries a degree so a ♯5 spells as ♯5, not ♭6).
+  (each `ChordType` interval carries a degree so a ♯5 spells as ♯5, not ♭6). The root
+  is the one in the prompt's name, so the staff always agrees with the name above it.
 - **Key signature option** (a staff setting, off by default): renders the grand staff in
-  the chord's root as a major key — a VexFlow key signature next to the clefs, plus
-  diatonic respelling of the chord tones. A tone whose letter+accidental already matches
+  the chord's root as a major key — a VexFlow key signature next to the clefs. The key
+  is the root as named: C♯ maj sits under C♯ major's seven sharps, since D♭'s five
+  flats would contradict both the name and the notes. A root whose major key isn't
+  written at all (D♯, G♯, A♯, E♯, from the diatonic preset) gets no signature, and its
+  accidentals are written out. A tone whose letter+accidental already matches
   what the key signature implies gets no glyph; a plain (natural) tone whose letter the
   key signature alters gets a courtesy natural; anything else keeps its own sharp/flat as
   usual. Off, the staff always uses the fixed root/chord-tone spelling above.
@@ -809,7 +815,8 @@ the pass bar (`practice/learnLoop.ts`).
   practice automatically. An unplug mid-session doesn't lose it: the session stays
   live behind the gate and **resumes at its own count** when the device returns
   (§7.2). The gate also offers a way back to Home, ending the session like the
-  Stage's End button, so it is never a dead end. There is no mouse/QWERTY fallback
+  Stage's End button — with no Report when none had started yet — so it is never a
+  dead end. There is no mouse/QWERTY fallback
   input (non-goal). MIDI is simulated in development/tests via the wrapper.
 
 ### 6.2 Attempt lifecycle
@@ -1226,7 +1233,9 @@ counts a new progression in).
   the walk-up to the keyboard lands in the first sample, dragging the combo's
   grade — and with it the §5.1 pass — for no musical reason. It gates the *first* prompt
   of every Stage entry, a resume (the sheet, the §6.1 gate) included, and any
-  pool change arriving while it's still up leaves it up. Learn is stats-neutral
+  pool change arriving while it's still up leaves it up. While the session is paused
+  (the sheet is open over it) nothing answers the gate and no setting raises it: the
+  first prompt waits for the sheet to close. Learn is stats-neutral
   (§5) and Song counts itself in (§6.5), so neither gates. The on-screen
   keyboard stays live behind the panel for warming up.
 - **Top bar, per mode**: the session label (preset + mode) opening the sheet —

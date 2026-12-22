@@ -1,4 +1,4 @@
-import { MIDDLE_C, pitchClass, type PitchClass } from './notes'
+import { MIDDLE_C, pitchClass } from './notes'
 import type { Chord } from './chordTypes'
 import type { Scale } from './scaleTypes'
 import { getScaleShape } from './scaleShapes'
@@ -6,13 +6,13 @@ import { realizeScale } from './realize'
 import {
   keySignatureAlterations,
   scaleKeySignatureTonic,
-  spellMajorKeyTonic,
   spellMidiNote,
   spellRoot,
   spellScale,
   spellVoicing,
   vexflowKeySpec,
   type Letter,
+  type NoteSpelling,
   type SpelledNote,
 } from './spelling'
 
@@ -36,6 +36,8 @@ export interface StaffNote {
 export interface GrandStaffLayout {
   treble: StaffNote[]
   bass: StaffNote[]
+  // The VexFlow key to draw, or null for none.
+  keySignature: string | null
 }
 
 // VexFlow renders up to double accidentals; anything wilder (reachable only
@@ -81,17 +83,28 @@ function toStaffNote(
 
 // Notes below middle C sit on the bass stave, middle C and above on the
 // treble — the natural reading for examples realized near middle C (§3.4).
+// `root` is the root as the prompt names it, and the notes follow it, so the
+// staff never disagrees with the name above it (§3.5). The signature is that
+// root's major key too — unless no such key is written (D♯ major would take
+// nine sharps), when the accidentals are written out instead.
 export function grandStaffLayout(
   chord: Chord,
   notes: readonly number[],
-  key?: PitchClass,
+  root: NoteSpelling = spellRoot(chord.root),
+  withKeySignature = false,
 ): GrandStaffLayout {
-  const layout: GrandStaffLayout = { treble: [], bass: [] }
+  const alterations = keySignatureAlterations(root)
   const signature =
-    key === undefined
-      ? undefined
-      : keySignatureAlterations(spellMajorKeyTonic(key))
-  for (const spelled of spellVoicing(chord, notes)) {
+    withKeySignature &&
+    [...alterations.values()].every((alteration) => Math.abs(alteration) <= 1)
+      ? alterations
+      : undefined
+  const layout: GrandStaffLayout = {
+    treble: [],
+    bass: [],
+    keySignature: signature === undefined ? null : vexflowKeySpec(root),
+  }
+  for (const spelled of spellVoicing(chord, notes, root)) {
     const clef = spelled.midi < MIDDLE_C ? layout.bass : layout.treble
     clef.push(toStaffNote(spelled, signature))
   }

@@ -251,6 +251,24 @@ export class Pool {
     return this.#rootSpellings.get(root) ?? spellRoot(root)
   }
 
+  // The same pool naming its chords by the default policy — for Daily, whose
+  // chords come from every preset, so the active one's key says nothing about
+  // them (§5.3).
+  withoutKey(): Pool {
+    if (this.#rootSpellings.size === 0) return this
+    return new Pool({
+      preset: this.preset,
+      combos: this.combos,
+      rootSpellings: new Map(),
+      chordOrder: this.chordOrder,
+      progressRecord: this.progressRecord,
+      reconciled: this.reconciled,
+      learning: this.learning,
+      voicings: this.#voicings,
+      stats: this.#stats,
+    })
+  }
+
   // A combo's full display name, voicing included (§7 prompt area).
   comboLabel(combo: Combo): string {
     return comboLabel(

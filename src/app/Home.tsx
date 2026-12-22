@@ -19,7 +19,7 @@ import {
   meetsGoal,
   minutesOn,
 } from '../shared/days'
-import { reloadToUpdate, useUpdateReady } from '../shared/pwa'
+import { reloadToUpdate, useReloadWhenDue, useUpdateReady } from '../shared/pwa'
 import { cx } from '../shared/ui/cx'
 import { Card, RaisedButton } from '../shared/ui/ui'
 
@@ -39,6 +39,7 @@ export function Home({
   onMelodiesPreset: (id: PresetId) => void
 }) {
   const updateReady = useUpdateReady()
+  useReloadWhenDue()
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-center gap-3">

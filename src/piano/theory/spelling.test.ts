@@ -17,7 +17,6 @@ import {
   spellMidiNote,
   spellRoot,
   spellVoicing,
-  vexflowKeySignature,
 } from './spelling'
 
 const chord = (root: number, id: ChordTypeId): Chord => ({
@@ -210,15 +209,6 @@ describe('keySignatureAlteration (§3.5 staff key signature option)', () => {
     expect(keySignatureAlteration(1, 'D')).toBe(-1)
     expect(keySignatureAlteration(1, 'G')).toBe(-1)
     expect(keySignatureAlteration(1, 'C')).toBe(0)
-  })
-})
-
-describe('vexflowKeySignature', () => {
-  it('matches the smaller-signature key names', () => {
-    expect(vexflowKeySignature(0)).toBe('C')
-    expect(vexflowKeySignature(7)).toBe('G')
-    expect(vexflowKeySignature(1)).toBe('Db')
-    expect(vexflowKeySignature(6)).toBe('F#')
   })
 })
 

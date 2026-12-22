@@ -4,7 +4,7 @@ One web app for learning music. **Chords** and **Scales** are practiced on a MID
 keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.1.0** (2026-12-22). Revision history lives in
+Spec version: **1.2.0** (2026-12-22). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -131,7 +131,9 @@ newer version are refused rather than reset.
 - **Installable and offline.** A service worker precaches the whole build. The app
   asks for persistent storage, since `localStorage` is the only copy of the stats.
 - **Updates never land mid-session.** A new version waits; Home's card switches to
-  it, or it takes over once every window has closed. The app looks for one on launch
+  it, or it takes over once every window has closed. Switching in one window switches
+  them all, so another reloads as well — once it is on Home, never from under a
+  session. The app looks for one on launch
   and on returning to the foreground, since iOS resumes an installed app rather than
   relaunching it.
 - **Audio** goes through one shared context, unlocked by the first tap. On iOS it is

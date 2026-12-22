@@ -1,3 +1,4 @@
+import { loadStaff } from './loadStaff'
 import { lazy, Suspense, useMemo } from 'react'
 import { usePractice, type UpcomingChord } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
@@ -21,9 +22,9 @@ import { cx } from '../../shared/ui/cx'
 
 // VexFlow + music font are a heavy chunk; staff-off users (a first-class
 // way to run the app, §3.4) never download it.
-const StaffView = lazy(() => import('./StaffView'))
+const StaffView = lazy(loadStaff)
 const ScaleStaffView = lazy(() =>
-  import('./StaffView').then((m) => ({ default: m.ScaleStaffView })),
+  loadStaff().then((m) => ({ default: m.ScaleStaffView })),
 )
 
 // Tailwind classes per chord-name size setting (§7); 'lg' matches the
@@ -87,8 +88,6 @@ export function PromptCard() {
   if (!prompt) return null
 
   const chordPrompt = prompt.kind === 'chord' ? prompt : null
-  const keySignature =
-    staffKeyEnabled && chordPrompt !== null ? chordPrompt.chord.root : null
   const next2 = upcoming.slice(0, PREVIEW_SHOWN)
 
   return (
@@ -159,7 +158,8 @@ export function PromptCard() {
           <StaffView
             chord={chordPrompt.chord}
             notes={chordPrompt.example}
-            keySignature={keySignature}
+            root={chordPrompt.rootSpelling}
+            withKeySignature={staffKeyEnabled}
           />
         </Suspense>
       )}

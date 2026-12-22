@@ -8,6 +8,7 @@ import { useSettings } from '../store/settingsStore'
 import { formatMinutes } from './daily'
 import { KeyboardView } from './KeyboardView'
 import { MODE_LABELS } from './modes'
+import { loadStaff } from './loadStaff'
 import { PromptCard } from './PromptCard'
 import { noun } from './sides'
 
@@ -25,6 +26,10 @@ export function StageView({
     practiceStore.getState().start()
     return () => practiceStore.getState().pause()
   }, [])
+  const staffEnabled = useSettings((s) => s.settings.staffEnabled)
+  useEffect(() => {
+    if (staffEnabled) loadStaff().catch(() => {})
+  }, [staffEnabled])
 
   const side = usePractice((s) => s.side)
   const presets = usePractice((s) => s.presets)

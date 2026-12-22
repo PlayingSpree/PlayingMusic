@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.2.0 — 2026-12-22 — The staff agrees with the name
+
+- The staff spells a chord from the root in its name, and its key signature is that
+  root's: *D♯ min* is no longer drawn as E♭ min, nor C♯ maj under D♭'s flats
+  (PIANO.md §3.5).
+- Daily names chords by the default spelling whichever preset is active (PIANO.md
+  §3.5).
+- Nothing is dealt behind an open session sheet (PIANO.md §7.3).
+- *← Home* on the no-keyboard screen no longer shows the last session's Report
+  (PIANO.md §6.1).
+- Updating in one window no longer reloads another mid-session (§5).
+
 ## 1.1.0 — 2026-12-22 — Progress that stays put
 
 Fixes to what is saved and counted, from a bug hunt after the merge.

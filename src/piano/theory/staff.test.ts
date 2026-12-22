@@ -6,6 +6,7 @@ import {
   type ChordTypeId,
 } from './chordTypes'
 import { getScaleType, type ScaleTypeId } from './scaleTypes'
+import { spellMajorScaleDegree, spellRoot } from './spelling'
 import { grandStaffLayout, scaleStaffLine } from './staff'
 
 const chord = (root: number, typeId: ChordTypeId): Chord => ({
@@ -72,7 +73,12 @@ describe('grandStaffLayout', () => {
 
   it('drops the accidental glyph when the key signature already covers it', () => {
     // G major (key=7) sharps F; the maj7's F# tone needs no glyph.
-    const layout = grandStaffLayout(chord(7, 'maj7'), [67, 71, 74, 78], 7)
+    const layout = grandStaffLayout(
+      chord(7, 'maj7'),
+      [67, 71, 74, 78],
+      spellRoot(7),
+      true,
+    )
     expect(keys(layout.treble)).toEqual(['g/4', 'b/4', 'd/5', 'f#/5'])
     expect(layout.treble.map((n) => n.accidental)).toEqual([
       null,
@@ -84,7 +90,12 @@ describe('grandStaffLayout', () => {
 
   it('adds a courtesy natural when the key signature alters a letter this note leaves plain', () => {
     // G major sharps F; a plain F (dom7's b7) needs an explicit natural.
-    const layout = grandStaffLayout(chord(7, 'dom7'), [67, 71, 74, 77], 7)
+    const layout = grandStaffLayout(
+      chord(7, 'dom7'),
+      [67, 71, 74, 77],
+      spellRoot(7),
+      true,
+    )
     expect(keys(layout.treble)).toEqual(['g/4', 'b/4', 'd/5', 'f/5'])
     expect(layout.treble.map((n) => n.accidental)).toEqual([
       null,
@@ -96,9 +107,63 @@ describe('grandStaffLayout', () => {
 
   it('keeps a note not covered by the key signature spelled as usual', () => {
     // C major (key=0) alters nothing; C# still needs its sharp glyph.
-    const layout = grandStaffLayout(chord(0, 'aug'), [60, 64, 68], 0)
+    const layout = grandStaffLayout(
+      chord(0, 'aug'),
+      [60, 64, 68],
+      spellRoot(0),
+      true,
+    )
     expect(keys(layout.treble)).toEqual(['c/4', 'e/4', 'g#/4'])
     expect(layout.treble.map((n) => n.accidental)).toEqual([null, null, '#'])
+  })
+
+  it('spells from the root the prompt names (§3.5)', () => {
+    // iii of B major is D♯ min, not the default E♭ min.
+    const dSharp = spellMajorScaleDegree(11, 2)
+    const layout = grandStaffLayout(chord(3, 'min'), [63, 66, 70], dSharp)
+    expect(keys(layout.treble)).toEqual(['d#/4', 'f#/4', 'a#/4'])
+    // IV of A♭ major is D♭ maj, not C♯ maj.
+    const dFlat = spellMajorScaleDegree(8, 3)
+    const flats = grandStaffLayout(chord(1, 'maj'), [61, 65, 68], dFlat)
+    expect(keys(flats.treble)).toEqual(['db/4', 'f/4', 'ab/4'])
+  })
+
+  it('draws the signature of the root as named: C♯ major, not D♭', () => {
+    const layout = grandStaffLayout(
+      chord(1, 'maj'),
+      [61, 65, 68],
+      spellRoot(1),
+      true,
+    )
+    expect(layout.keySignature).toBe('C#')
+    expect(keys(layout.treble)).toEqual(['c#/4', 'e#/4', 'g#/4'])
+    expect(layout.treble.every((n) => n.accidental === null)).toBe(true)
+  })
+
+  it('never marks a major triad under its own signature, on any root', () => {
+    for (let root = 0; root < 12; root++) {
+      const notes = [60 + root, 64 + root, 67 + root]
+      const { treble, keySignature } = grandStaffLayout(
+        chord(root, 'maj'),
+        notes,
+        spellRoot(root),
+        true,
+      )
+      expect(keySignature, `root ${root}`).not.toBeNull()
+      expect(treble.map((n) => n.accidental)).toEqual([null, null, null])
+    }
+  })
+
+  it('writes the accidentals out where no signature exists', () => {
+    // D♯ major would need nine sharps.
+    const dSharp = spellMajorScaleDegree(11, 2)
+    const layout = grandStaffLayout(chord(3, 'min'), [63, 66, 70], dSharp, true)
+    expect(layout.keySignature).toBeNull()
+    expect(layout.treble.map((n) => n.accidental)).toEqual(['#', '#', '#'])
+  })
+
+  it('has no signature unless asked', () => {
+    expect(grandStaffLayout(chord(7, 'maj'), [67]).keySignature).toBeNull()
   })
 
   it('respells beyond-double accidentals from the default root policy', () => {

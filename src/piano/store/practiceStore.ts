@@ -451,6 +451,10 @@ export function createPracticeStore({
   // Home's mode chips and the session sheet's pickers are pure config: no
   // judging, no stats, no Song clock outside the Stage (§7.1).
   let sessionLive = false
+  // Is that session paused (§7.2) — the sheet open over it, or the no-keyboard
+  // screen up? Nothing is dealt until start() resumes it, neither by a note
+  // answering the ready gate behind the sheet nor by a setting changed in it.
+  let paused = false
   // The learn loop's own stat source (§5.4): grading is session-local, so the
   // loop reads and writes this and never the persisted records — it can't move
   // a lifetime grade, the weighting or the unlock queue. Replaced wholesale at
@@ -730,17 +734,21 @@ export function createPracticeStore({
       return [...narrowings, pool.inPlay]
     }
 
+    // The pool this mode's chords are named through.
+    const namingPool = () => (get().mode === 'daily' ? pool.withoutKey() : pool)
+
     const nextPrompt = () => {
       const { combo, upcoming } = dealer.deal(candidates())
       currentCombo = combo
-      const prompt = pool.promptFor(combo)
+      const naming = namingPool()
+      const prompt = naming.promptFor(combo)
       set({
         prompt,
         justPassed: false,
         pace: null,
         upcoming: upcoming.map((c) => ({
           key: comboKey(c),
-          ...pool.comboLabelParts(c),
+          ...naming.comboLabelParts(c),
         })),
       })
       machine.promptShown(prompt)
@@ -752,7 +760,9 @@ export function createPracticeStore({
     // switch, a sheet toggle over a paused session). A prompt already showing
     // means the player is at the keyboard, so a pool change re-deals at once
     // as it always has — the gate is about the *first* prompt's clock.
+    // Paused, neither happens: start() comes back through here.
     const dealOrGate = () => {
+      if (paused) return
       if (MODE_POLICY[get().mode].gatesOnReady && get().prompt === null) {
         set({ awaitingReady: true })
         return
@@ -781,7 +791,7 @@ export function createPracticeStore({
       if (currentCombo === null) return
       const result = completeRep(next, currentCombo, {
         mode: get().mode,
-        pool,
+        pool: namingPool(),
         stats,
         learnStats,
         learnSelection: get().learnSelection,
@@ -1035,7 +1045,7 @@ export function createPracticeStore({
           activeMinutes: lifetimeActiveMinutes,
         },
         goal: currentGoal(),
-        chords: pool.reportChords(run.events),
+        chords: namingPool().reportChords(run.events),
         setAside: pool.setAsideChords(),
         unlockedTotals: pool.progress,
         learnRemaining: get()
@@ -1053,6 +1063,7 @@ export function createPracticeStore({
       machine.stop()
       flushActivity()
       sessionLive = false
+      paused = false
       clearGradeFlash() // the ✔ it rode is gone with the prompt
       set({
         prompt: null,
@@ -1152,6 +1163,7 @@ export function createPracticeStore({
         // Idempotent under StrictMode's double-mount and never runs over an
         // open Report.
         if (get().report !== null) return
+        paused = false
         if (sessionLive) {
           if (get().prompt !== null) return
         } else {
@@ -1170,7 +1182,7 @@ export function createPracticeStore({
       },
 
       ready() {
-        if (!sessionLive || !get().awaitingReady) return
+        if (!sessionLive || paused || !get().awaitingReady) return
         set({ awaitingReady: false })
         nextPrompt() // stamps shownAt (§6.2) — the gate's whole purpose
       },
@@ -1290,8 +1302,10 @@ export function createPracticeStore({
 
       endSession() {
         // The End button (§7.2), any mode, any time: build the Report (or none
-        // if nothing played).
-        if (get().report !== null) return
+        // if nothing played). With no session there is nothing to report: the
+        // no-keyboard screen (§6.1) can be left before one ever started, and
+        // what is still in the run is the last session's.
+        if (get().report !== null || !sessionLive) return
         concludeSession()
       },
 
@@ -1307,6 +1321,7 @@ export function createPracticeStore({
       },
 
       pause() {
+        paused = sessionLive
         if (get().prompt === null) return
         if (get().mode === 'song') {
           // Halt the clock; the in-flight bar is abandoned silently and a
