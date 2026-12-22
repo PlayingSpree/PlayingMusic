@@ -3,6 +3,8 @@
 A web app for learning music: practice chords and scales on a MIDI keyboard, and train
 your ear for melodies on any phone. One daily goal and streak counts all of it.
 
+**Live at https://playingspree.github.io/PlayingMusic/**
+
 See **[DESIGN.md](doc/DESIGN.md)** for the design, with
 [PIANO.md](doc/PIANO.md) and [MELODIES.md](doc/MELODIES.md) for each side.
 

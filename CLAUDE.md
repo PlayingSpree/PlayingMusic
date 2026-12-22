@@ -106,7 +106,10 @@ audio and timer effects, which the store carries out. Audio sits behind one inte
 ## Git
 
 Work happens on `dev`. `master` is the deployed branch (CI and the Pages deploy run on
-pushes to it). Commit and push only when asked.
+pushes to it), updated by fast-forwarding it to `dev` (`git push origin dev:master`).
+Commit and push only when asked. Origin is GitHub
+(`github.com/PlayingSpree/PlayingMusic`), live at
+https://playingspree.github.io/PlayingMusic/.
 
 ## Working with me
 
