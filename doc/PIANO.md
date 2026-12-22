@@ -1,13 +1,15 @@
-# PlayingChord — Design Document
+# Chords and Scales — Design Document
 
-A web app for practicing piano chords and scales with a MIDI keyboard. The app shows a
-random chord or scale from a chosen preset, the user plays it on their connected MIDI
-keyboard, and the app validates the input and moves on to the next one.
+The piano side of PlayingMusic, formerly the app PlayingChord: practicing piano chords
+and scales with a MIDI keyboard. The app shows a random chord or scale from a chosen
+preset, the user plays it on their connected MIDI keyboard, and the app validates the
+input and moves on to the next one.
 
-Spec version: **10.17.0** (2026-10-06) — chords, scales and arpeggios. Revision history lives in
-[CHANGELOG.md](CHANGELOG.md); this document describes only what the app *is* today.
-Both previously open questions are resolved (see [§9](#9-resolved-questions)). Build
-sequencing (what gets implemented first) is intentionally left outside this document.
+[DESIGN.md](DESIGN.md) covers what the whole app shares — Home's frame, the daily goal
+and streak, saved data, platform — and carries the spec version. "The app" below means
+this side. Version numbers below are PlayingChord's own, in
+[its changelog](history/PIANO-CHANGELOG.md). This document describes only what the side
+*is* today; build sequencing is intentionally left outside it.
 
 **Key decisions:**
 - Stack: React + TypeScript + Vite + Zustand, client-side only (no accounts/server).
@@ -53,10 +55,9 @@ sequencing (what gets implemented first) is intentionally left outside this docu
   played as a **run** (1–3 octaves, up or up-and-down) or a **block** (every note at
   once). They reuse the whole chord machinery — presets, unlocking, grades,
   weighting, Learn / Daily / Free, the Report — with their own theory, judging
-  (§6.6) and display. A **Chords | Scales** switch at the top of Home splits the
-  app in two (§7.1): each side has its own presets, modes, pool and progress; only
-  the daily goal, the streak and Settings are shared. Major and minor
-  **arpeggios** live on the Scales side as scale types of their own (§3.6).
+  (§6.6) and display. Home's switch keeps the two apart (§7.1): each side has its own
+  presets, modes, pool and progress. Major and minor **arpeggios** live on the Scales
+  side as scale types of their own (§3.6).
 
 ---
 
@@ -96,7 +97,8 @@ sequencing (what gets implemented first) is intentionally left outside this docu
   full backup for everything (§8). There is no automatic sync.
 - No audio playback of the target chord — practice stays visual/notation-based, not ear
   training.
-- No melody or ear training — chords and scales only, and scales as *recall* (knowing
+- No melody training here — that is the Melodies side ([MELODIES.md](MELODIES.md)). Chords
+  and scales only, and scales as *recall* (knowing
   the notes of a key), not technique: fingering is shown but can't be seen over MIDI,
   so it is never judged, and neither is evenness (§3.6).
 - No hand-split drills (e.g. "left hand plays the root, right hand plays the chord") — a
@@ -120,19 +122,9 @@ held notes change on every MIDI event and context re-renders too broadly; and
 testable and developable without hardware.
 
 **Browser support:** Web MIDI works in Chrome, Edge, and Opera; Firefox 108+ with
-permission; **not Safari**. Unsupported browsers get a blocking message ("Web MIDI not
-supported — try Chrome or Edge") — no degraded fallback input mode.
-
-No backend. The app is a static site (deployable to GitHub Pages / Netlify).
-
-**Installable and offline.** The site is a PWA: a manifest makes it installable as
-its own window (Chrome/Edge — the same browsers Web MIDI already requires), and a
-service worker precaches the whole build, so once visited the app runs with no
-network at all. It asks the browser to keep its storage **persistent**, since
-`localStorage` holds the only copy of the user's stats. An update never replaces a
-running app: a newly deployed build waits until every window of the app has closed
-and takes over on the next launch, so a session is never cut off by a reload. The
-build tag on Home (§7.1) says which build is actually running.
+permission; **not Safari**. Elsewhere a session can't start and says why — no degraded
+fallback input mode. Installing, offline use and updates are the whole app's
+(DESIGN.md §5).
 
 ---
 
@@ -1095,18 +1087,12 @@ never relies on color alone (§6.4).
 The entry screen — the app boots here, not into practice. The no-device gate
 (§6.1) doesn't block Home/Progress/Settings; it appears when a session starts.
 
-- **Top bar**: app name · build tag · device picker · streak chip (🔥 N) ·
-  Settings. The **build tag** is the spec version this build implements, and —
-  only when the build didn't come from `master` — the branch it came from.
-  Previews deploy to the same URL as production (README, *Deployment*), so a
-  screenshot has to be able to say which build it is; on production the branch
-  is noise and stays hidden. Both values are fixed at build time, not read at
-  runtime.
-- **Chords | Scales** switch: a segmented control below the Daily card and
-  above the Continue card — the §7 two sides. It is persisted, so the app reopens on the side
-  last used, and each side remembers **its own active preset**, so switching is
-  never a preset change in disguise. It lives on Home only: a session runs on one
-  side, the sheet stays on it, and changing side means going back Home.
+- **The frame is the app's** (DESIGN.md §2): the top bar, the goal card with the streak
+  and the last 14 days, and the **Chords | Scales | Melodies** switch. The switch's
+  Chords and Scales are this side's: persisted, so Home reopens on the one last used,
+  and each remembers **its own active preset**, so switching is never a preset change
+  in disguise. It lives on Home only: a session runs on one side, the sheet stays on
+  it, and changing side means going back Home.
 - **Continue card** (primary): the active preset's name with a **Change**
   control (the preset picker, incl. the diatonic key picker); unlock progress —
   `N/total chords unlocked`, a bar, and what the next unlock waits on —
@@ -1136,9 +1122,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   labeled per mode. Daily is not among the modes: it ignores the preset
   (§5.3), and a chip beside the preset read as though the preset governed it.
   After a daily session the selector shows Free.
-- **Daily card**: a slim full-width card at the top, **above** the switch —
-  Daily spans both sides (§5.3), so it sits with nothing that the switch
-  governs. It shows the cap and both legs as they stand today —
+- **Daily card**: a slim full-width card at the top, the same on Chords and on
+  Scales, since Daily spans both (§5.3). It shows the cap and both legs as they stand today —
   `Chords 5 min · 12 passed`, `2 of 5 min left`, `✓ 5 min done`, or why a leg
   won't run (*nothing passed yet*, *off*) — and its own button, one click with
   nothing to configure: the drill you run because it is today should cost no
@@ -1151,14 +1136,10 @@ The entry screen — the app boots here, not into practice. The no-device gate
   way back Home — from the Report, or an End with nothing played — switches it
   back to the side it was on, so Daily never leaves Home somewhere the player
   didn't put it.
-- **Daily goal ring**: today's active minutes vs the goal (§7.6) and what's
-  left to keep the streak.
-- **Last 2 weeks**: a 14-day mini calendar of daily goal results
-  (met / practiced-but-short / missed / today).
 - **Progress button**: opens Progress (§7.5); shows this week's first-try
   accuracy on the switched-to side with a delta vs the prior week — per side,
   because a combined figure would move with how much of each kind a week
-  happened to hold. The goal ring, the calendar and the streak chip are shared.
+  happened to hold.
 
 ### 7.2 Session sheet & length
 
@@ -1556,12 +1537,10 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
 
 ### 7.6 Goals, streaks & settings
 
-- **Goals & streaks**: daily goal = **active practice minutes** (default 10,
-  configurable). Streak = consecutive days (local timezone) meeting the goal.
-  **One goal and one streak for both sides** (§7): a day of scales keeps the
-  streak like a day of chords, and two streaks would mean two goals to meet.
-  Shown on Home (goal ring + streak chip) and after each session in the
-  Report's goal line; detailed in Progress.
+- **Goals & streaks** are the whole app's (DESIGN.md §3): chords, scales and melodies
+  meet one goal and keep one streak. What this side counts as **active minutes** is any
+  playing: the gaps between held-note changes, up to 30 seconds each, in a session or
+  not. Shown on Home, in the Report's goal line, and detailed in Progress.
 - **Voicing builder** (settings): dedicated form UI to compose a custom `VoicingRule`
   from bass/span/doubling primitives, save it to the shared library, and use it in any
   preset.
@@ -1573,14 +1552,15 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   a scale preset is edited as roots × scale types × shapes (§4). Each preset row (built-in
   and custom) also offers **Reset progress**, restarting its §5.1 unlocks at the
   initial count.
-- **Settings** (grouped into cards: Sound / Notation / Matching & timing /
-  Goal & unlocks / Voicing rules / Presets): preset editor, voicing builder,
+- **Settings** (a tab of the app's Settings, grouped into cards: Sound / Notation /
+  Matching & timing / Daily practice & unlocks / Voicing rules / Presets / Preset
+  library; the daily goal and the backup sit above the tabs, DESIGN.md §2): preset editor, voicing builder,
   doubling toggle, strict-extra-notes
   toggle, chord name size (small/medium/large/extra-large, default large), staff
   on/off, staff key signature on/off (chord root as key, §3.5; a scale's own key,
   §3.6), correct-chime on/off,
-  piano sound on key press on/off (§9), judgment delay, auto-advance delay, daily
-  goal minutes, daily practice length 5 / 10 / 15 / 20 min (§5.3's cap) and the
+  piano sound on key press on/off (§9), judgment delay, auto-advance delay,
+  daily practice length 5 / 10 / 15 / 20 min (§5.3's cap) and the
   daily split between its chord and scale legs,
   new items at once 1–5 (§5.1's learning window, default 3),
   circle-of-fifths unlock order on/off (§5.1), new unlocks wait
@@ -1658,8 +1638,9 @@ Hands (10.14.0) extend them again without a migration:
   (RH / LH / Both) and `scaleFingeringShown`, derived from it on load when absent
   (§6.6).
 
-**Backup and restore** (Settings, beside the library import/export). *Back up
-everything* saves the whole persisted state as one JSON file. *Restore backup* shows
+**Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this
+side's part of the file works as it does. *Back up everything* saves the whole persisted
+state as one JSON file. *Restore backup* shows
 what the file holds and asks first, because a restore **replaces** this browser's
 state outright rather than merging it like the library import (§4). Two stats
 histories have no meaningful union, and a backup that gets merged would no longer

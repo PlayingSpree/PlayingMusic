@@ -7,7 +7,7 @@ import {
 } from './chordTypes'
 
 describe('CHORD_TYPES table', () => {
-  it('contains exactly the 19 built-in types from DESIGN.md §3.2', () => {
+  it('contains exactly the 19 built-in types from PIANO.md §3.2', () => {
     expect(CHORD_TYPES.map((t) => t.id).sort()).toEqual(
       [
         'maj',

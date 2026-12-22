@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { promptCue } from '../practice'
 import { frequencyOf } from './piano'
 import { WebAudioSound } from './sound'
-import { FakeAudioContext, sharedOn } from './fakeAudio'
+import { FakeAudioContext, sharedOn } from '../../shared/audio/fakeAudio'
 
 describe('WebAudioSound', () => {
   it('plays cue positions above the tonic', () => {

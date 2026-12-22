@@ -1,0 +1,197 @@
+// The app shell (DESIGN.md §2): one Home and one Settings over two sides.
+// A Melodies session is its own store's state — running shows its Stage,
+// finished its Report — and takes the screen while there is one. Otherwise
+// the view picked here shows: Home, Settings, or one of the piano side's
+// screens.
+
+import { useEffect, useState } from 'react'
+import { MidiGate } from '../piano/components/MidiGate'
+import { StageView } from '../piano/components/StageView'
+import { ReportView } from '../piano/components/ReportView'
+import { ProgressView } from '../piano/components/ProgressView'
+import { ChordStatsView } from '../piano/components/ChordStatsView'
+import { SessionSheet as PianoSheet } from '../piano/components/SessionSheet'
+import { Toasts } from '../piano/components/Toasts'
+import { connectPiano, midiAvailable, startMidi } from '../piano/midiInput'
+import { practiceStore as pianoStore } from '../piano/store/practiceStore'
+import { appStorage as pianoStorage } from '../piano/storage'
+import { Report as MelodiesReport } from '../melodies/components/Report'
+import { SessionSheet as MelodiesSheet } from '../melodies/components/SessionSheet'
+import { Stage as MelodiesStage } from '../melodies/components/Stage'
+import {
+  practiceStore as melodiesStore,
+  usePractice as useMelodies,
+} from '../melodies/store'
+import { appStorage as melodiesStorage } from '../melodies/storage'
+import type { PresetId } from '../melodies/theory'
+import { useApp } from '../shared/appStore'
+import { Home } from './Home'
+import { defaultPart } from './part'
+import { Screen } from './Screen'
+import { Settings } from './Settings'
+
+type View = 'home' | 'settings' | 'stage' | 'report' | 'progress' | 'chordStats'
+
+function melodiesRunning(): boolean {
+  const kind = melodiesStore.getState().session?.phase.kind
+  return kind !== undefined && kind !== 'done'
+}
+
+export default function App() {
+  const [view, setView] = useState<View>('home')
+  const [pianoSheet, setPianoSheet] = useState(false)
+  const [melodiesSheet, setMelodiesSheet] = useState<PresetId | null>(null)
+  // Bumping this remounts the Stage, so Start / Go again always begin a fresh
+  // session (start() resets on mount) even from an already-running Stage.
+  const [sessionNonce, setSessionNonce] = useState(0)
+  const melodiesPhase = useMelodies((s) => s.session?.phase.kind ?? null)
+
+  // The part last picked, or a guess until there is one.
+  const [guess] = useState(() =>
+    defaultPart(
+      midiAvailable(),
+      pianoStorage.state.dailyRecords,
+      melodiesStorage.state.dailyRecords,
+    ),
+  )
+  const part = useApp((s) => s.part) ?? guess
+
+  useEffect(() => connectPiano(melodiesRunning), [])
+  useEffect(() => {
+    if (part === 'piano') startMidi()
+  }, [part])
+
+  // A piano session that reaches its length ends itself (PIANO.md §7.2) —
+  // route to the Report when it does, wherever the transition happens. The
+  // sheet closes with it so it can never be left stacked over the Report.
+  useEffect(() => {
+    return pianoStore.subscribe((state, prev) => {
+      if (state.report !== null && prev.report === null) {
+        setPianoSheet(false)
+        setView('report')
+      }
+    })
+  }, [])
+
+  // Start / restart a piano session with the current config: clear any
+  // report, abandon anything still in flight so the Stage can't resume it
+  // instead, and remount the Stage so start() deals a fresh session
+  // (PIANO.md §7.2). The goal is re-read first: it, or today's minutes, may
+  // have moved on the other side since.
+  const startPiano = () => {
+    setPianoSheet(false)
+    const store = pianoStore.getState()
+    store.dismissReport()
+    store.discardSession()
+    store.refreshGoal()
+    setSessionNonce((n) => n + 1)
+    setView('stage')
+  }
+
+  // The Stage's End button (PIANO.md §7.2, and the MIDI gate's way back,
+  // §6.1): a zero-prompt session returns Home, else the Report (which the
+  // store just built).
+  const endPiano = () => {
+    pianoStore.getState().endSession()
+    if (pianoStore.getState().report !== null) {
+      setView('report')
+    } else {
+      pianoStore.getState().returnFromDaily()
+      setView('home')
+    }
+  }
+
+  // The session sheet pauses the session it's opened over (PIANO.md §7.2):
+  // judging stops behind the modal, and closing it without starting resumes
+  // the same session — count and tallies intact, a fresh prompt dealt.
+  const openPianoSheet = () => {
+    if (view === 'stage') pianoStore.getState().pause()
+    setPianoSheet(true)
+  }
+
+  const closePianoSheet = () => {
+    setPianoSheet(false)
+    if (view === 'stage') pianoStore.getState().start()
+  }
+
+  // Back Home on the side it was on before a Daily run switched it
+  // (PIANO.md §7.1).
+  const goHomeFromReport = () => {
+    pianoStore.getState().dismissReport()
+    pianoStore.getState().returnFromDaily()
+    setView('home')
+  }
+
+  if (melodiesPhase !== null) {
+    return (
+      <Screen narrow>
+        {melodiesPhase === 'done' ? <MelodiesReport /> : <MelodiesStage />}
+      </Screen>
+    )
+  }
+
+  const screen = (() => {
+    switch (view) {
+      case 'stage':
+        // The no-device gate (PIANO.md §6.1) wraps the Stage only; its way
+        // out ends the session like the End button, so an unplug is never a
+        // dead end. A device coming back remounts the Stage, which resumes
+        // the session.
+        return (
+          <MidiGate onBack={endPiano}>
+            <StageView
+              key={sessionNonce}
+              onEnd={endPiano}
+              onOpenSheet={openPianoSheet}
+            />
+          </MidiGate>
+        )
+      case 'report':
+        return <ReportView onGoAgain={startPiano} onHome={goHomeFromReport} />
+      case 'progress':
+        return (
+          <ProgressView
+            onBack={() => setView('home')}
+            onChordStats={() => setView('chordStats')}
+          />
+        )
+      case 'chordStats':
+        return <ChordStatsView onBack={() => setView('progress')} />
+      case 'settings':
+        return (
+          <Screen>
+            <Settings part={part} onBack={() => setView('home')} />
+          </Screen>
+        )
+      case 'home':
+        return (
+          <Screen>
+            <Home
+              part={part}
+              onSettings={() => setView('settings')}
+              onStartPiano={startPiano}
+              onPianoSheet={openPianoSheet}
+              onProgress={() => setView('progress')}
+              onMelodiesPreset={setMelodiesSheet}
+            />
+          </Screen>
+        )
+    }
+  })()
+
+  return (
+    <>
+      {screen}
+      {pianoSheet && (
+        <PianoSheet onStart={startPiano} onClose={closePianoSheet} />
+      )}
+      {view === 'home' && melodiesSheet !== null && (
+        <MelodiesSheet
+          presetId={melodiesSheet}
+          onClose={() => setMelodiesSheet(null)}
+        />
+      )}
+      {view === 'stage' && <Toasts />}
+    </>
+  )
+}

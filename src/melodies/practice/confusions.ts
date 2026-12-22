@@ -1,4 +1,4 @@
-// The confusion log (DESIGN.md §5): every wrong answer, in any mode, as the
+// The confusion log (MELODIES.md §5): every wrong answer, in any mode, as the
 // degree played and the degree tapped, tagged with the preset it was given
 // in. The dealer reads the recent end of its own preset's entries to deal
 // confused degrees together; the Report reads a session's top pairs. Pure TS.

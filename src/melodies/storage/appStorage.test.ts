@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PLAYINGMELODIES_KEY } from '../../shared/appState'
 import { AppStorage, type KeyValueStore } from './appStorage'
 import { migrateState } from './migrate'
 import { defaultState, STATE_STORAGE_KEY } from './schema'
@@ -34,7 +35,7 @@ describe('migrateState', () => {
     }
     const v1 = {
       version: 1,
-      settings: { ...defaultState().settings, goalMinutes: 20 },
+      settings: { ...defaultState().settings, alternateEvery: 7 },
       degreeStats: { 4: { outcomes: [true, true], speedTimesMs: [] } },
       confusions: [{ played: 4, tapped: 5 }],
       presetProgress: { major: { ...progress, passWindows: { 4: [true] } } },
@@ -47,7 +48,7 @@ describe('migrateState', () => {
     expect(state.presetStats).toEqual({})
     expect(state.confusions).toEqual([])
     expect(state).not.toHaveProperty('degreeStats')
-    expect(state.settings.goalMinutes).toBe(20)
+    expect(state.settings.alternateEvery).toBe(7)
     expect(state.presetProgress).toEqual({ major: progress })
     expect(state.dailyRecords).toEqual(v1.dailyRecords)
     expect(state.totals).toEqual({})
@@ -92,6 +93,32 @@ describe('AppStorage', () => {
     expect(new AppStorage(kv).state).toEqual(stored)
   })
 
+  it('takes over PlayingMelodies’ saved state, leaving the original alone', () => {
+    const saved = JSON.stringify({
+      ...defaultState(),
+      dailyRecords: {
+        '2026-10-04': { date: '2026-10-04', activeMinutes: 12 },
+      },
+    })
+    const kv = memoryKV({ [PLAYINGMELODIES_KEY]: saved })
+    const storage = new AppStorage(kv)
+    expect(storage.state.dailyRecords['2026-10-04']?.activeMinutes).toBe(12)
+    storage.update((state) => ({ ...state, dailyRecords: {} }))
+    expect(kv.data.get(PLAYINGMELODIES_KEY)).toBe(saved)
+    // From then on its own copy wins, whatever the old app goes on to do.
+    expect(new AppStorage(kv).state.dailyRecords).toEqual({})
+  })
+
+  it('replaces the whole state, and says whether that landed', () => {
+    const next = { ...defaultState(), totals: { major: {} } }
+    const kv = memoryKV()
+    const storage = new AppStorage(kv)
+    expect(storage.replace(next)).toBe(true)
+    expect(JSON.parse(kv.data.get(STATE_STORAGE_KEY) ?? '')).toEqual(next)
+    const full = new AppStorage({ get: () => null, set: () => false })
+    expect(full.replace(next)).toBe(false)
+  })
+
   it('survives corrupted JSON', () => {
     const kv = memoryKV({ [STATE_STORAGE_KEY]: '{oops' })
     expect(new AppStorage(kv).state).toEqual(defaultState())
@@ -102,10 +129,10 @@ describe('AppStorage', () => {
     const storage = new AppStorage(kv)
     storage.update((state) => ({
       ...state,
-      settings: { ...state.settings, goalMinutes: 20 },
+      settings: { ...state.settings, alternateEvery: 7 },
     }))
     const saved = JSON.parse(kv.data.get(STATE_STORAGE_KEY) ?? '{}')
-    expect(saved.settings.goalMinutes).toBe(20)
+    expect(saved.settings.alternateEvery).toBe(7)
   })
 
   it('keeps working from memory when writes fail', () => {

@@ -18,13 +18,13 @@ import {
   type Side,
 } from '../practice'
 import { ALL_PITCH_CLASSES, keyDisplayName, type PitchClass } from '../theory'
-import { Chip, RaisedButton, SectionLabel, Toggle } from './ui'
+import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
 import { MODE_LABELS } from './modes'
 import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
 import { counted, noun, Noun, presetModeOf, presetModes } from './sides'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 
-// The session sheet (DESIGN.md §7.2): a modal over Home or the Stage holding
+// The session sheet (PIANO.md §7.2): a modal over Home or the Stage holding
 // everything that defines a session — preset, mode with its inline
 // sub-settings (§7.3), and length. Length is hidden in Song, which runs until
 // ended.

@@ -1,6 +1,6 @@
 ---
 name: design-feature
-description: Design a PlayingChord feature with the user by interview - moments from a practice sitting, each with a draft or a mockup and a few lettered alternatives, then one practical round - and write the brief onto its TickTick task. Use when the user asks to design or be interviewed on a feature ("design this feature", "interview me on chord-by-ear"), picks up a task about feel or about what the app shows whose shape is still open, or types /design-feature.
+description: Design a PlayingMusic feature with the user by interview - moments from a practice sitting, each with a draft or a mockup and a few lettered alternatives, then one practical round - and write the brief onto its TickTick task. Use when the user asks to design or be interviewed on a feature ("design this feature", "interview me on chord-by-ear"), picks up a task about feel or about what the app shows whose shape is still open, or types /design-feature.
 ---
 
 # Design a feature
@@ -28,8 +28,8 @@ The user can say, at any point: **you decide** (draft it, say it plainly, ask ke
 
 One feature a session. The session designs and writes the brief; it changes no code and no spec.
 
-**Mockups** use the app's own look: the color tokens in `src/index.css`, the language in DESIGN.md
-§7, the current component's layout. Show them inline when the session has a tool for that;
+**Mockups** use the app's own look: the color tokens in `src/index.css`, the language in doc/DESIGN.md
+§2, the current component's layout. Show them inline when the session has a tool for that;
 otherwise write one HTML file in the scratchpad and open it in the browser. Made-up figures are
 said to be made up.
 
@@ -45,11 +45,12 @@ draft and alternatives in a line each); **Answers**, numbered, in the user's wor
 
 Read, without asking the user:
 
-- The task whole, and the other open tasks in the PlayingChord column that touch the same screen
+- The task whole, and the other open tasks in that side's column that touch the same screen
   or data (CLAUDE.md › Task tracker has the ids).
-- `doc/DESIGN.md`: §3 Terms (use side, kind, item, combo, prompt, rep exactly), the sections the
+- The side's spec (`doc/PIANO.md` or `doc/MELODIES.md`) and `doc/DESIGN.md` for what is shared.
+  In PIANO.md: §3 Terms (use side, kind, item, combo, prompt, rep exactly), the sections the
   feature touches, and §1 Non-goals and §9 Resolved Questions for anything it reopens.
-- `doc/CHANGELOG.md` for an earlier version of the same thing: what was tried and why it changed.
+- `doc/CHANGELOG.md` and `doc/history/` for an earlier version of the same thing: what was tried and why it changed.
   Older notes from play are in git: `git log -p -- doc/FEEDBACK.md`.
 - The code as it is.
 
@@ -103,7 +104,7 @@ has answered gets a moment when it has a visible side, else a line in the practi
 2. Hands on the piano: does it need the mouse mid-session?
 3. A miss, and a mistake in setup: how is each recovered?
 4. Both sides: what it does on Scales when it was drawn on Chords, and the reverse.
-5. Each mode: Learn, Daily, Free, Song (`MODE_POLICY` in `src/practice/session.ts`).
+5. Each mode: Learn, Daily, Free, Song (`MODE_POLICY` in `src/piano/practice/session.ts`).
 6. Stats: which combos it records to, and what it does to grades, passes and unlocking.
 7. Saved data: what an existing `localStorage` state and an older backup load as.
 8. Feedback that does not rely on color alone, and sound off.
@@ -127,7 +128,7 @@ Show, for the user's yes:
 1. **What gets built**: every line maps to a numbered answer or to Decided. A line from neither is
    flagged.
 2. **A sitting with it in place**: the user's gestures in order, against "new compared with today".
-3. **What it changes in the spec**: each DESIGN.md section, non-goal and resolved question, and
+3. **What it changes in the spec**: each spec section, non-goal and resolved question, and
    the version bump (CHANGELOG.md has the rule).
 4. **Left out**, on purpose.
 5. **The weakest line**, and what in the build would show it wrong.
@@ -137,12 +138,12 @@ A yes that carries a change gets the changed lines shown before anything is writ
 ## 6. Write the brief
 
 The brief is the TickTick task's `content`, and it stands on its own: a session that never saw
-this conversation builds from it. Update the feature's own task, or create one in the PlayingChord
+this conversation builds from it. Update the feature's own task, or create one in that side's
 column when it has none. It holds:
 
 - the want in the user's first words, under `Was:`;
 - what gets built, with the user's own words where an answer shaped it;
-- the files, and the DESIGN.md sections to update in the same commit, with the version bump;
+- the files, and the spec sections to update in the same commit, with the version bump;
 - done-when: the unit tests in the pure layers, and the sitting as numbered steps to walk with
   `?midi=sim` (the `verify` skill), naming any step that needs the real keyboard;
 - what was left out, and `Designed: <date>`.

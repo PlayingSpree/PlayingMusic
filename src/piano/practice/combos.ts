@@ -13,7 +13,7 @@ import {
 } from '../theory'
 
 // A combo is the unit of generation and stats: one drillable thing
-// (DESIGN.md §5) — a (root, chord type, voicing rule) triple, or its scale
+// (PIANO.md §5) — a (root, chord type, voicing rule) triple, or its scale
 // counterpart (root, scale type, shape) (§3.6).
 //
 // `kind` is optional on the chord side so every chord combo — and every key

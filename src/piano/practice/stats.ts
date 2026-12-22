@@ -1,4 +1,4 @@
-// Per-combo stat records (DESIGN.md §8) and the recent-outcome view feeding
+// Per-combo stat records (PIANO.md §8) and the recent-outcome view feeding
 // the §5 miss weighting. Pure record types + update logic live here; the
 // in-memory source serves tests, the persisted one (Phase 6) lives in
 // storage/ behind the same interface.

@@ -1,7 +1,10 @@
-// Web Audio piano synth (DESIGN.md §9): voices the user's own key presses,
+// Web Audio piano synth (PIANO.md §9): voices the user's own key presses,
 // velocity-sensitive — this is the player's own sound, not feedback, so
 // misses stay visual-only regardless of this setting.
-import { sharedAudioContext, type SharedAudioContext } from './context'
+import {
+  sharedAudioContext,
+  type SharedAudioContext,
+} from '../../shared/audio/context'
 
 // Exponential ramps reject zero; this is −80 dB, i.e. silence.
 const SILENT = 0.0001

@@ -4,7 +4,7 @@ import { useSettings } from '../store/settingsStore'
 import { MODE_POLICY } from '../practice'
 import { pitchClass, scaleThumbNotes } from '../theory'
 
-// On-screen keyboard (~3 octaves, DESIGN.md §7) showing currently held notes
+// On-screen keyboard (~3 octaves, PIANO.md §7) showing currently held notes
 // live, plus the §6.4 hint overlays. Every state pairs color with a shape:
 // held = filled dot, wrong = ✕, expected (reveal) = hollow ring, and for a
 // scale run (§6.6) played-so-far = ✓ and Learn's next key = ▲. A shown run's

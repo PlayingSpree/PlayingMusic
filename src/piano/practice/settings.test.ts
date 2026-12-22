@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_PRACTICE_SETTINGS,
-  MAX_DAILY_GOAL_MINUTES,
   MAX_DELAY_MS,
   MAX_SONG_TEMPO_BPM,
   MIN_SONG_TEMPO_BPM,
@@ -51,20 +50,6 @@ describe('sanitizeSettings', () => {
     )
   })
 
-  it('clamps the daily goal to at least a minute and rounds it', () => {
-    expect(sanitizeSettings({ dailyGoalMinutes: 0 }).dailyGoalMinutes).toBe(1)
-    expect(sanitizeSettings({ dailyGoalMinutes: -3 }).dailyGoalMinutes).toBe(1)
-    expect(sanitizeSettings({ dailyGoalMinutes: 12.6 }).dailyGoalMinutes).toBe(
-      13,
-    )
-    expect(sanitizeSettings({ dailyGoalMinutes: 1e6 }).dailyGoalMinutes).toBe(
-      MAX_DAILY_GOAL_MINUTES,
-    )
-    expect(sanitizeSettings({ dailyGoalMinutes: '10' }).dailyGoalMinutes).toBe(
-      DEFAULT_PRACTICE_SETTINGS.dailyGoalMinutes,
-    )
-  })
-
   it('keeps the daily split on its chips, else the even split (§5.3)', () => {
     expect(sanitizeSettings({ dailyChordShare: 0 }).dailyChordShare).toBe(0)
     expect(sanitizeSettings({ dailyChordShare: 0.75 }).dailyChordShare).toBe(
@@ -82,7 +67,6 @@ describe('sanitizeSettings', () => {
       strictExtraNotes: false,
       judgmentDelayMs: 750,
       autoAdvanceMs: 1200,
-      dailyGoalMinutes: 20,
       dailyCapMinutes: 15,
       dailyChordShare: 0.25,
       staffEnabled: false,

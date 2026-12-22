@@ -1,5 +1,5 @@
-// The service worker (DESIGN.md §2). A new version downloads in the
-// background and waits; Home offers a reload once it's ready (§7.1), and
+// The service worker (DESIGN.md §5). A new version downloads in the
+// background and waits; Home offers a reload once it's ready (§2), and
 // closing every window of the app still lets it take over on its own.
 
 import { createStore } from 'zustand/vanilla'

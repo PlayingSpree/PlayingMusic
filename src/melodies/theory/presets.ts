@@ -1,4 +1,4 @@
-// The built-in presets (DESIGN.md §4): named, ordered degree lists. The order
+// The built-in presets (MELODIES.md §4): named, ordered degree lists. The order
 // is the unlock order and the starting count how much of it a fresh preset
 // opens, both kept as data so changing one is a one-line edit. Mix-ups is a
 // preset too, but has no fixed degrees: practice/mixups.ts builds them from

@@ -1,4 +1,4 @@
-// Full backup/restore of the persisted state (DESIGN.md §8): everything the
+// Full backup/restore of the persisted state (PIANO.md §8): everything the
 // app keeps, as one JSON file, for moving progress between browsers or
 // machines. Unlike the library import (importExport.ts) a restore replaces
 // rather than merges — two stats histories have no meaningful union. Pure TS

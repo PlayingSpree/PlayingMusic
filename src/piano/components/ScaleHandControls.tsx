@@ -1,7 +1,7 @@
 import { useSettings } from '../store/settingsStore'
 import { practiceStore } from '../store/practiceStore'
 import { SCALE_HAND_PICKS, type ScaleHandPick } from '../practice'
-import { Chip, Toggle } from './ui'
+import { Chip, Toggle } from '../../shared/ui/ui'
 
 const LABELS: Record<ScaleHandPick, string> = {
   rh: 'RH',

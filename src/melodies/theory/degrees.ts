@@ -1,4 +1,4 @@
-// Scale degrees (DESIGN.md §3): the 12 chromatic degrees above the tonic, the
+// Scale degrees (MELODIES.md §3): the 12 chromatic degrees above the tonic, the
 // unit everything is asked, answered and tracked in. A degree is its distance
 // from the tonic in semitones, written with ♭/♯ — never as a note name.
 

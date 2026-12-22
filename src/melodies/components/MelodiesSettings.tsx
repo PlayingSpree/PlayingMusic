@@ -1,17 +1,15 @@
-// Settings (DESIGN.md §7.5): drone and note volume with a test sound to set
-// them by, which answers play feedback notes, which parts play and which way
-// they resolve, register, the key cue, the daily goal, JSON export/import of
-// everything stored, and reset progress per preset.
-// Reached from Home only, so nothing here runs mid-session.
+// The Melodies side's settings (MELODIES.md §7.5), a tab of the app's
+// Settings: drone and note volume with a test sound to set them by, which
+// answers play feedback notes, which parts play and which way they resolve,
+// register, the key cue, and reset progress per preset. The daily goal and
+// the backup are the app's (DESIGN.md §2).
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { sound } from '../audio'
 import {
   FEEDBACK_BARS,
   FEEDBACK_SOUNDS,
-  localDateKey,
   MAX_ALTERNATE_EVERY,
-  MAX_GOAL_MINUTES,
   MIXUPS_NAME,
   promptCue,
   RESOLVE_DIRECTIONS,
@@ -19,17 +17,10 @@ import {
 } from '../practice'
 import {
   practiceStore,
-  settingsStore,
   usePractice,
   useSettings,
   type PracticeRecords,
 } from '../store'
-import {
-  appStorage,
-  exportStateJson,
-  parseStateImport,
-  type PersistedState,
-} from '../storage'
 import {
   getPreset,
   isBuiltInPresetId,
@@ -39,7 +30,7 @@ import {
   type PresetId,
 } from '../theory'
 import { FEEDBACK_SOUND_LABELS, RESOLVE_DIRECTION_LABELS } from './labels'
-import { Card, Chip, RaisedButton, SectionLabel } from './ui'
+import { Card, Chip, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 
 const CHIP = 'px-3 py-1.5 text-sm'
 
@@ -52,19 +43,12 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function Settings({ onBack }: { onBack: () => void }) {
+export function MelodiesSettings() {
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex items-center justify-between">
-        <h1 className="text-3xl font-extrabold tracking-tight">Settings</h1>
-        <RaisedButton size="sm" onClick={onBack}>
-          Done
-        </RaisedButton>
-      </header>
       <SoundSection />
       <FeedbackSection />
       <PracticeSection />
-      <BackupSection />
       <ResetSection />
     </div>
   )
@@ -342,27 +326,11 @@ function FeedbackSection() {
   )
 }
 
-// Minute by minute up to 5, then in fives.
-function goalUp(minutes: number): number {
-  return Math.min(
-    MAX_GOAL_MINUTES,
-    minutes < 5 ? minutes + 1 : Math.floor(minutes / 5) * 5 + 5,
-  )
-}
-
-function goalDown(minutes: number): number {
-  return Math.max(
-    1,
-    minutes <= 5 ? minutes - 1 : Math.ceil(minutes / 5) * 5 - 5,
-  )
-}
-
 const ON_OFF = ['on', 'off'] as const
 
 function PracticeSection() {
   const register = useSettings((s) => s.settings.register)
   const keyCue = useSettings((s) => s.settings.keyCue)
-  const goal = useSettings((s) => s.settings.goalMinutes)
   const update = useSettings((s) => s.update)
   return (
     <Section label="Practice">
@@ -380,114 +348,6 @@ function PracticeSection() {
         name={(choice) => (choice === 'on' ? 'On' : 'Off')}
         onChange={(choice) => update({ keyCue: choice === 'on' })}
       />
-      <Stepper
-        label="Daily goal"
-        value={`${goal} min`}
-        text="daily goal"
-        canDown={goal > 1}
-        canUp={goal < MAX_GOAL_MINUTES}
-        onDown={() => update({ goalMinutes: goalDown(goal) })}
-        onUp={() => update({ goalMinutes: goalUp(goal) })}
-      />
-    </Section>
-  )
-}
-
-// On a phone the share sheet is the dependable way to save a file: an
-// installed iOS web app can open an <a download> in a viewer with no way back.
-// Elsewhere a plain download.
-async function saveFile(json: string, name: string): Promise<void> {
-  const file = new File([json], name, { type: 'application/json' })
-  const touch = window.matchMedia('(pointer: coarse)').matches
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-      return
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
-
-type ImportStatus =
-  | { kind: 'confirm'; state: PersistedState }
-  | { kind: 'error'; message: string }
-  | { kind: 'done' }
-
-function BackupSection() {
-  const fileInput = useRef<HTMLInputElement>(null)
-  const [status, setStatus] = useState<ImportStatus | null>(null)
-
-  const exportBackup = () => {
-    const name = `playingmelodies-${localDateKey(new Date())}.json`
-    void saveFile(exportStateJson(appStorage.state), name)
-  }
-
-  const onFile = async (file: File | undefined) => {
-    if (!file) return
-    const result = parseStateImport(await file.text())
-    setStatus(
-      result.ok
-        ? { kind: 'confirm', state: result.state }
-        : { kind: 'error', message: result.error },
-    )
-  }
-
-  const confirmImport = (state: PersistedState) => {
-    practiceStore.getState().importState(state)
-    settingsStore.getState().reload()
-    setStatus({ kind: 'done' })
-  }
-
-  return (
-    <Section label="Backup">
-      <p className="text-sm text-ink-soft">
-        Progress lives only on this device. Export a backup to keep it or move
-        it to another one.
-      </p>
-      <div className="flex gap-2">
-        <RaisedButton size="sm" className="flex-1" onClick={exportBackup}>
-          Export
-        </RaisedButton>
-        <RaisedButton
-          size="sm"
-          className="flex-1"
-          onClick={() => fileInput.current?.click()}
-        >
-          Import…
-        </RaisedButton>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,application/json"
-          className="hidden"
-          aria-label="Import backup file"
-          onChange={(e) => {
-            void onFile(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-      </div>
-      {status?.kind === 'error' && (
-        <p className="text-sm text-danger">✘ {status.message}</p>
-      )}
-      {status?.kind === 'done' && (
-        <p className="text-sm text-primary-light">✔ Backup imported.</p>
-      )}
-      {status?.kind === 'confirm' && (
-        <Confirm
-          message="Replace all progress and settings on this device with this backup?"
-          action="Replace"
-          onConfirm={() => confirmImport(status.state)}
-          onCancel={() => setStatus(null)}
-        />
-      )}
     </Section>
   )
 }

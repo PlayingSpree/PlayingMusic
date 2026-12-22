@@ -25,7 +25,7 @@ import {
   type Side,
 } from './combos'
 
-// A preset defines the pool the generator draws from (DESIGN.md §4). Pools
+// A preset defines the pool the generator draws from (PIANO.md §4). Pools
 // have variants because some (diatonic) are root+quality *pairs*, not a
 // full cross product.
 export type ChordPool =

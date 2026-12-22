@@ -1,4 +1,4 @@
-// The practice store (DESIGN.md §6, §8): the player's records, kept reactive
+// The practice store (MELODIES.md §6, §8): the player's records, kept reactive
 // for the screens, and the session in progress. It drives the pure session
 // runner — each action calls a runner step, keeps the new state, and carries
 // out the step's effects: audio through Sound, waits as timers that call the
@@ -54,6 +54,8 @@ import {
   type Degree,
   type PresetId,
 } from '../theory'
+import { allDays, goalMinutesNow } from '../../shared/appStore'
+import type { PracticeDays } from '../../shared/days'
 import { settingsStore } from './settingsStore'
 
 export type PracticeRecords = Pick<
@@ -96,15 +98,16 @@ export interface PracticeStoreState {
   // the preset fresh and clears its stats and confusions (§4, §5). Its totals
   // stay: the practice they count still happened.
   resetPreset(presetId: PresetId): void
-  // Replaces everything stored with an imported backup, the session sheet's
-  // last choices included. The settings store must reload after it.
-  importState(state: PersistedState): void
 }
 
 export interface PracticeStoreDeps {
   storage?: AppStorage
   sound?: Sound
   settings?: () => Settings
+  // The goal and the days it is measured on are the whole app's: minutes on
+  // the piano side count here too (DESIGN.md §3).
+  goalMinutes?: () => number
+  days?: () => PracticeDays
   now?: () => number
   rng?: Rng
 }
@@ -125,6 +128,8 @@ export function createPracticeStore({
   storage = appStorage,
   sound = appSound,
   settings = () => settingsStore.getState().settings,
+  goalMinutes = goalMinutesNow,
+  days = () => storage.state.dailyRecords,
   now = () => Date.now(),
   rng = Math.random,
 }: PracticeStoreDeps = {}) {
@@ -291,13 +296,9 @@ export function createPracticeStore({
           confusions: records.confusions,
           progress: stored ?? freshProgress(preset),
         }
-        const { register, keyCue, goalMinutes } = settings()
+        const { register, keyCue } = settings()
         const todayKey = localDateKey(new Date(now()))
-        const left = goalMinutesLeft(
-          records.dailyRecords,
-          goalMinutes,
-          todayKey,
-        )
+        const left = goalMinutesLeft(days(), goalMinutes(), todayKey)
         const { state, effects } = startSession(
           {
             preset,
@@ -370,16 +371,11 @@ export function createPracticeStore({
         })
         set({ records: recordsOf(storage.state) })
       },
-
-      importState(state) {
-        storage.update(() => state)
-        set({ records: recordsOf(state), lastOptions: state.lastOptions })
-      },
     }
   })
 }
 
-export const practiceStore = createPracticeStore()
+export const practiceStore = createPracticeStore({ days: allDays })
 
 export function usePractice<T>(selector: (state: PracticeStoreState) => T): T {
   return useStore(practiceStore, selector)

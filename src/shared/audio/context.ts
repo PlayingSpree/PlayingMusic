@@ -1,4 +1,4 @@
-// Shared Web Audio context (DESIGN.md §8): every voice plays through one
+// Shared Web Audio context (DESIGN.md §5): every voice plays through one
 // AudioContext, so there's a single autoplay-unlock state and a single
 // priming path.
 
@@ -11,7 +11,7 @@ interface AudioSessionNavigator {
 
 const defaultFactory: AudioContextFactory = () => {
   if (typeof AudioContext === 'undefined') return null
-  // iOS mutes Web Audio under the ring/silent switch (§2) unless the page
+  // iOS mutes Web Audio under the ring/silent switch (§5) unless the page
   // declares itself a playback app, the way a music player does. Set before
   // the context exists; browsers without the API ignore it.
   const { audioSession } = navigator as Navigator & AudioSessionNavigator
@@ -29,7 +29,7 @@ export class SharedAudioContext {
   }
 
   // Create/resume the context ahead of the first sound. Browsers (iOS
-  // Safari above all, §2) unlock audio only inside a user gesture, so this
+  // Safari above all, §5) unlock audio only inside a user gesture, so this
   // must run from one — the session's Start tap, or the first pointer/key
   // event (primeOnFirstGesture below). Safe to call any number of times.
   prime(): void {

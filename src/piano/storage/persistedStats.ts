@@ -14,11 +14,11 @@ import {
   type PromptOutcome,
   type Side,
 } from '../practice'
+import { localDateKey } from '../../shared/days'
 import type { AppStorage } from './appStorage'
 import {
   dailyLegPlayed,
   EMPTY_DAILY_COUNTS,
-  localDateKey,
   type DailyCounts,
   type DailyRecord,
 } from './schema'

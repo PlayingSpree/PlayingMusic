@@ -1,4 +1,4 @@
-// The versioned localStorage schema (DESIGN.md §8), currently v2. Pure TS: types,
+// The versioned localStorage schema (PIANO.md §8), currently v2. Pure TS: types,
 // defaults, and sanitizers that coerce unknown persisted data (hand-edited,
 // stale, corrupted) into a valid state. Reading/writing localStorage happens
 // only in localStorageAdapter.ts.
@@ -35,12 +35,13 @@ import {
   type SpanConstraint,
   type VoicingRule,
 } from '../theory'
+import { DATE_KEY_PATTERN } from '../../shared/days'
 
 export const SCHEMA_VERSION = 2
 
 // The single versioned key. The version lives *inside* the payload so
 // migrations read one blob, check `version`, and upgrade in a chain.
-export const STATE_STORAGE_KEY = 'playingchord:state'
+export const STATE_STORAGE_KEY = 'playingmusic:piano'
 
 export interface PersistedDevice {
   id: string
@@ -186,15 +187,6 @@ export function defaultState(): PersistedState {
     bestScaleComboStreak: 0,
   }
 }
-
-// Local-timezone day key — daily records follow the user's clock (§7).
-export function localDateKey(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

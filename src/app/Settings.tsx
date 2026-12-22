@@ -1,0 +1,197 @@
+// Settings (DESIGN.md §2): what is the whole app's first — the daily goal and
+// one backup of everything — then either side's own settings behind a tab. Reached from Home only, so
+// nothing here runs mid-session.
+
+import { useEffect, useRef, useState } from 'react'
+import { PianoSettings } from '../piano/components/PianoSettings'
+import { startMidi } from '../piano/midiInput'
+import { appStorage as pianoStorage } from '../piano/storage'
+import { MelodiesSettings } from '../melodies/components/MelodiesSettings'
+import { appStorage as melodiesStorage } from '../melodies/storage'
+import { MAX_GOAL_MINUTES, type Part } from '../shared/appState'
+import { appStore, useApp } from '../shared/appStore'
+import { localDateKey } from '../shared/days'
+import { Card, RaisedButton, Stepper, Tabs } from '../shared/ui/ui'
+import { saveFile } from '../shared/ui/saveFile'
+import {
+  exportAppBackup,
+  parseAppBackup,
+  type AppBackup,
+  type AppBackupResult,
+} from './backup'
+import { goalDown, goalUp } from './goalSteps'
+import { restoreBackup } from './restore'
+
+const PARTS: readonly { id: Part; label: string }[] = [
+  { id: 'piano', label: 'Chords & scales' },
+  { id: 'melodies', label: 'Melodies' },
+]
+
+export function Settings({ part, onBack }: { part: Part; onBack: () => void }) {
+  // Opens on the side Home was on; looking at the other here doesn't switch
+  // Home.
+  const [tab, setTab] = useState<Part>(part)
+  // The piano tab shows the device picker, which needs the keyboard asked for.
+  useEffect(() => {
+    if (tab === 'piano') startMidi()
+  }, [tab])
+
+  return (
+    <div className="flex flex-col gap-4">
+      <header className="flex items-center gap-3.5">
+        <RaisedButton variant="outline" size="sm" onClick={onBack}>
+          ← Home
+        </RaisedButton>
+        <h1 className="text-2xl font-extrabold">Settings</h1>
+      </header>
+      <GoalSection />
+      <BackupSection />
+      <Tabs tabs={PARTS} value={tab} onChange={setTab} />
+      {tab === 'piano' ? <PianoSettings /> : <MelodiesSettings />}
+    </div>
+  )
+}
+
+function GoalSection() {
+  const goal = useApp((s) => s.goalMinutes)
+  const setGoal = useApp((s) => s.setGoalMinutes)
+  return (
+    <Card
+      aria-label="Daily goal"
+      className="flex items-center justify-between gap-3 p-[18px]"
+    >
+      <div>
+        <b className="text-base">Daily goal</b>
+        <div className="text-xs text-ink-muted">
+          Chords, scales and melodies all count
+        </div>
+      </div>
+      <Stepper
+        label="daily goal"
+        value={`${goal} min`}
+        decDisabled={goal <= 1}
+        incDisabled={goal >= MAX_GOAL_MINUTES}
+        onDecrement={() => setGoal(goalDown(goal))}
+        onIncrement={() => setGoal(goalUp(goal))}
+      />
+    </Card>
+  )
+}
+
+// A restore is two steps: picking a file shows what it holds, and only the
+// explicit Replace overwrites this browser's progress — then the page
+// reloads, since every store took its copy of the state at startup.
+function BackupSection() {
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [parsed, setParsed] = useState<AppBackupResult | null>(null)
+  const [writeFailed, setWriteFailed] = useState(false)
+
+  const backUp = () => {
+    const now = new Date()
+    void saveFile(
+      exportAppBackup(
+        appStore.getState().goalMinutes,
+        pianoStorage.state,
+        melodiesStorage.state,
+        now,
+      ),
+      `playingmusic-backup-${localDateKey(now)}.json`,
+    )
+  }
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    setWriteFailed(false)
+    setParsed(parseAppBackup(await file.text()))
+  }
+
+  const restore = (backup: AppBackup) => {
+    if (restoreBackup(backup)) window.location.reload()
+    else setWriteFailed(true)
+  }
+
+  return (
+    <Card aria-label="Backup" className="flex flex-col gap-3 p-[18px]">
+      <div>
+        <b className="text-base">Backup</b>
+        <div className="text-xs text-ink-muted">
+          Progress lives only in this browser. Files from PlayingChord and
+          PlayingMelodies restore too, each its own side.
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <RaisedButton size="sm" onClick={backUp}>
+          Back up everything
+        </RaisedButton>
+        <RaisedButton
+          size="sm"
+          variant="outline"
+          onClick={() => fileInput.current?.click()}
+        >
+          Restore backup…
+        </RaisedButton>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label="Restore backup file"
+          onChange={(e) => {
+            void onFile(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+      </div>
+      {parsed && !parsed.ok && (
+        <p className="text-sm text-danger">✘ {parsed.error}</p>
+      )}
+      {parsed?.ok && (
+        <div className="flex flex-col gap-3 rounded-[16px] border-2 border-danger/40 bg-danger-tint p-3 text-sm">
+          <p className="font-semibold">{describeBackup(parsed.backup)}</p>
+          <p>{describeRestore(parsed.backup)}</p>
+          <div className="flex gap-2">
+            <RaisedButton
+              size="sm"
+              className="border-danger! text-danger!"
+              onClick={() => restore(parsed.backup)}
+            >
+              Replace &amp; reload
+            </RaisedButton>
+            <RaisedButton
+              size="sm"
+              variant="outline"
+              onClick={() => setParsed(null)}
+            >
+              Cancel
+            </RaisedButton>
+          </div>
+          {writeFailed && (
+            <p className="text-danger">
+              ✘ Couldn’t save to this browser’s storage — nothing was changed.
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function describeBackup({ exportedAt, piano, melodies }: AppBackup): string {
+  const when =
+    exportedAt === null ? '' : ` from ${new Date(exportedAt).toLocaleString()}`
+  const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`
+  const parts = [
+    piano && `chords & scales: ${days(Object.keys(piano.dailyRecords).length)}`,
+    melodies && `melodies: ${days(Object.keys(melodies.dailyRecords).length)}`,
+  ].filter(Boolean)
+  return `Backup${when} — ${parts.join(' · ')}.`
+}
+
+function describeRestore({ piano, melodies }: AppBackup): string {
+  if (piano && melodies) {
+    return 'Restoring replaces all progress, settings and custom presets in this browser.'
+  }
+  return piano
+    ? 'Restoring replaces the Chords and Scales progress, settings and custom presets in this browser. Melodies stays as it is.'
+    : 'Restoring replaces the Melodies progress and settings in this browser. Chords and Scales stay as they are.'
+}

@@ -1,3 +1,3 @@
-// Zustand app state (DESIGN.md §8).
+// Zustand app state (MELODIES.md §8).
 export * from './settingsStore'
 export * from './practiceStore'

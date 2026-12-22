@@ -1,9 +1,12 @@
-// The one audio interface (DESIGN.md §8): what the session runner's effects
+// The one audio interface (MELODIES.md §8): what the session runner's effects
 // ask of the platform, and the volume settings (§7.5). Everything else talks
 // to this, so the oscillator voices behind it can become samples later.
 
 import type { Cue } from '../practice'
-import { sharedAudioContext, type SharedAudioContext } from './context'
+import {
+  sharedAudioContext,
+  type SharedAudioContext,
+} from '../../shared/audio/context'
 import { Drone } from './drone'
 import { Piano } from './piano'
 

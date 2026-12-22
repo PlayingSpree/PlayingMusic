@@ -17,7 +17,7 @@ export function scaleHandsOf(pick: ScaleHandPick): readonly Hand[] {
   return pick === 'both' ? ['rh', 'lh'] : [pick]
 }
 
-// Tunable practice behavior (DESIGN.md §6.2, §6.3): the two matcher toggles
+// Tunable practice behavior (PIANO.md §6.2, §6.3): the two matcher toggles
 // plus the two lifecycle delays. Lives in practice/ so the lifecycle machine
 // stays pure; the store layer owns persistence (plain localStorage for now,
 // migrating into the Phase 6 versioned schema).
@@ -27,8 +27,6 @@ export interface PracticeSettings extends MatchSettings {
   judgmentDelayMs: number
   // How long the ✔ flash stays before the next prompt (§6.2).
   autoAdvanceMs: number
-  // Daily active-practice goal (§7), in minutes.
-  dailyGoalMinutes: number
   // Daily practice's time cap (§5.3), in active minutes. Persisted rather
   // than drafted per session like the free-practice length (§7.2): the point
   // of the daily drill is that it is the same every day, so how long it runs
@@ -81,7 +79,6 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
   strictExtraNotes: true,
   judgmentDelayMs: 500,
   autoAdvanceMs: 800,
-  dailyGoalMinutes: 10,
   dailyCapMinutes: 10,
   dailyChordShare: 0.5,
   staffEnabled: true,
@@ -100,7 +97,6 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
 }
 
 export const MAX_DELAY_MS = 10_000
-export const MAX_DAILY_GOAL_MINUTES = 1_440 // one full day
 
 // Daily practice's cap choices (§5.3) — offered as chips, so an off-list
 // value (hand-edited storage) falls back to the default rather than clamping
@@ -144,11 +140,6 @@ function asBoolean(value: unknown, fallback: boolean): boolean {
 function asDelayMs(value: unknown, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
   return Math.round(Math.min(Math.max(value, 0), MAX_DELAY_MS))
-}
-
-function asGoalMinutes(value: unknown, fallback: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
-  return Math.round(Math.min(Math.max(value, 1), MAX_DAILY_GOAL_MINUTES))
 }
 
 function asChordNameSize(
@@ -212,10 +203,6 @@ export function sanitizeSettings(value: unknown): PracticeSettings {
     ),
     judgmentDelayMs: asDelayMs(raw.judgmentDelayMs, defaults.judgmentDelayMs),
     autoAdvanceMs: asDelayMs(raw.autoAdvanceMs, defaults.autoAdvanceMs),
-    dailyGoalMinutes: asGoalMinutes(
-      raw.dailyGoalMinutes,
-      defaults.dailyGoalMinutes,
-    ),
     dailyCapMinutes: sanitizeDailyCapMinutes(raw.dailyCapMinutes),
     dailyChordShare: sanitizeDailyChordShare(raw.dailyChordShare),
     staffEnabled: asBoolean(raw.staffEnabled, defaults.staffEnabled),

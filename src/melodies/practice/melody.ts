@@ -1,4 +1,4 @@
-// Melody generation and checking (DESIGN.md §6.3). Melodies move mostly by
+// Melody generation and checking (MELODIES.md §6.3). Melodies move mostly by
 // step between neighboring passed degrees, with occasional leaps: uniformly
 // random notes sound like nothing and drill memory instead of ear. Notes are
 // register positions (semitones above the tonic, §3.3). Pure TS.

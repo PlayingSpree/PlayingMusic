@@ -1,4 +1,4 @@
-// The session sheet (DESIGN.md §7.2): a bottom sheet over Home for the open
+// The session sheet (MELODIES.md §7.2): a bottom sheet over Home for the open
 // tab's mode, with the length (Daily: what's left of today's goal), the tonic lock, the tonic change interval, and
 // Melody's length and tempo. Home only opens it on a preset where that mode
 // is open.
@@ -16,10 +16,11 @@ import {
   TONIC_CHANGE_EVERY,
   type SessionOptions,
 } from '../practice'
-import { practiceStore, usePractice, useSettings } from '../store'
+import { allDays, useApp } from '../../shared/appStore'
+import { practiceStore, usePractice } from '../store'
 import { getPreset, MIXUPS_ID, type PresetId } from '../theory'
 import { formatMinutes, MODE_LABELS, pitchName, TEMPO_LABELS } from './labels'
-import { Chip, RaisedButton, SectionLabel } from './ui'
+import { Chip, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 
 const CHIP = 'px-3 py-1.5 text-sm'
 
@@ -40,10 +41,9 @@ export function SessionSheet({
   onClose: () => void
 }) {
   const name = presetId === MIXUPS_ID ? MIXUPS_NAME : getPreset(presetId).name
-  const dailyRecords = usePractice((s) => s.records.dailyRecords)
-  const goal = useSettings((s) => s.settings.goalMinutes)
+  const goal = useApp((s) => s.goalMinutes)
   const [todayKey] = useState(() => localDateKey(new Date()))
-  const left = goalMinutesLeft(dailyRecords, goal, todayKey)
+  const left = goalMinutesLeft(allDays(), goal, todayKey)
   // The remembered options; their mode is Home's open tab. Daily with the
   // goal met has nothing to run, so the sheet opens on the default length.
   const lastOptions = usePractice((s) => s.lastOptions)

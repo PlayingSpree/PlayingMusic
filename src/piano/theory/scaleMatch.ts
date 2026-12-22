@@ -1,7 +1,7 @@
 import { pitchClass } from './notes'
 import { scalePitchClasses, type Scale } from './scaleTypes'
 
-// Block-scale matching (DESIGN.md §6.3): every pitch class of the scale held
+// Block-scale matching (PIANO.md §6.3): every pitch class of the scale held
 // exactly once, the root lowest and the span within an octave — the root an
 // octave up may be added on top (7 or 8 notes, span ≤ 12). The doubling and
 // strict-extra-notes settings don't apply, as they don't to pattern rules.

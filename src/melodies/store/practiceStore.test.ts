@@ -14,7 +14,7 @@ import {
   type SessionOptions,
   type Settings,
 } from '../practice'
-import { defaultState } from '../storage'
+
 import {
   degreeAt,
   getPreset,
@@ -294,14 +294,13 @@ describe('practiceStore', () => {
   it('runs Daily for what is left of today’s goal, and remembers Daily', () => {
     const storage = memoryStorage()
     const date = localDateKey(new Date())
-    storage.update((state) => ({
-      ...state,
-      dailyRecords: { [date]: { date, activeMinutes: 4 } },
-    }))
     const store = createPracticeStore({
       storage,
       sound: recordingSound(),
-      settings: () => ({ ...NO_KEY_CUE, goalMinutes: 10 }),
+      settings: () => NO_KEY_CUE,
+      goalMinutes: () => 10,
+      // Minutes from anywhere in the app, not only this side's.
+      days: () => ({ [date]: { date, activeMinutes: 4 } }),
     })
     store.getState().start('major', {
       ...DEFAULT_SESSION_OPTIONS,
@@ -611,20 +610,5 @@ describe('practiceStore', () => {
     expect(t.storage.state.presetProgress.major).toBeUndefined()
     // The totals count practice that happened, so they stay.
     expect(records.totals).toEqual({ major: { notes: totals } })
-  })
-
-  it('an import replaces the stored state and the records', () => {
-    const t = setup(allPassed('major'))
-    const imported = {
-      ...defaultState(),
-      presetProgress: { chromatic: allPassed('chromatic') },
-      lastOptions: { ...DEFAULT_SESSION_OPTIONS, mode: 'melody' as const },
-    }
-    t.store.getState().importState(imported)
-    expect(t.storage.state).toEqual(imported)
-    expect(t.store.getState().records.presetProgress).toEqual({
-      chromatic: allPassed('chromatic'),
-    })
-    expect(t.store.getState().lastOptions.mode).toBe('melody')
   })
 })

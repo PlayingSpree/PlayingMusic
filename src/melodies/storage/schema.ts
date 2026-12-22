@@ -1,4 +1,4 @@
-// The versioned localStorage schema (DESIGN.md §8), currently v3. Pure TS:
+// The versioned localStorage schema (MELODIES.md §8), currently v3. Pure TS:
 // the persisted shape, its defaults, and sanitizers that coerce unknown data
 // (hand-edited, stale, corrupted, imported) into a valid state field by field,
 // so one bad record never costs the player the rest. Reading and writing
@@ -51,7 +51,7 @@ export const SCHEMA_VERSION = 3
 
 // The single versioned key. The version lives *inside* the payload, so a
 // migration reads one blob, checks `version` and upgrades in a chain.
-export const STATE_STORAGE_KEY = 'playingmelodies:state'
+export const STATE_STORAGE_KEY = 'playingmusic:melodies'
 
 export interface PersistedState {
   version: typeof SCHEMA_VERSION

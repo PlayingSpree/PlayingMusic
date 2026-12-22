@@ -1,12 +1,14 @@
-# PlayingMelodies — Design Document
+# Melodies — Design Document
 
-A phone web app for ear training. A constant drone sounds the tonic; the app plays a
-note — or a short melody — over it, and the player taps which scale degree they
-heard. Sister app to PlayingChord: same look, same session shape, no MIDI.
+The ear-training side of PlayingMusic, formerly the app PlayingMelodies. A constant
+drone sounds the tonic; the app plays a note — or a short melody — over it, and the
+player taps which scale degree they heard. No MIDI.
 
-Spec version: **0.21.0** (2026-11-24). Revision history lives in
-[CHANGELOG.md](CHANGELOG.md); this document describes only what the app *is*. Build
-sequencing is intentionally left outside this document.
+[DESIGN.md](DESIGN.md) covers what the whole app shares — Home's frame, the daily goal
+and streak, saved data, platform — and carries the spec version. "The app" below means
+this side. Version numbers below are PlayingMelodies' own, in
+[its changelog](history/MELODIES-CHANGELOG.md). This document describes only what the
+side *is*; build sequencing is intentionally left outside it.
 
 **Key decisions:**
 - **Relative pitch over a drone.** Every prompt is heard against a constant tonic
@@ -33,7 +35,7 @@ sequencing is intentionally left outside this document.
 - Train hearing a note's **function** — its scale degree against a tonic — so the
   skill carries into playing, singing and transcribing.
 - Make practice fit a phone: short sessions, one thumb, no hardware.
-- Learn degrees in small batches, the way PlayingChord learns chords, with misses
+- Learn degrees in small batches, the way the piano side learns chords, with misses
   dealt again more often and the degrees a player confuses dealt *together*.
 - Grow from single notes to melodies, and from hearing a degree at all to hearing
   it fast.
@@ -47,8 +49,8 @@ sequencing is intentionally left outside this document.
   lock is the one exception: it picks a pitch, so it names one.
 - **No rhythm.** Melody notes are evenly spaced; rhythm dictation is a different
   skill (§6.3).
-- **No chords or intervals as answers.** Chord-by-ear lives in PlayingChord, where
-  the answer is played on a MIDI keyboard.
+- **No chords or intervals as answers.** Those are played, not tapped, so they belong on
+  the piano side.
 - **No backend or accounts** in this version. Everything persists locally with JSON
   export/import; cross-device sync is a possible later addition.
 - No daily-practice pool and no per-degree stats screen (yet) — with 12 degrees,
@@ -59,30 +61,11 @@ sequencing is intentionally left outside this document.
 ## 2. Tech Stack
 
 React + TypeScript + Vite, Zustand for state, Tailwind, Web Audio for sound,
-Vitest for tests — the same stack as PlayingChord, so its patterns and tooling carry
-over. `package.json` is the authority on what's actually installed.
+Vitest for tests — the whole app's stack. `package.json` is the authority on what's actually installed.
 
 **Target:** phone browsers, iPhone Safari first-class. Web Audio is the only
-platform API the app needs, which every current mobile browser has — this is the
-reason PlayingMelodies is a separate app rather than a PlayingChord mode
-(PlayingChord blocks Safari for lack of Web MIDI).
-
-**Installable and offline.** A PWA: a manifest makes it installable to the home
-screen as a full-screen app, and a service worker precaches the whole build, so it
-runs with no network once visited. It asks for **persistent** storage, since
-`localStorage` holds the only copy of the player's stats.
-
-**Updates never land mid-session.** A new version downloads in the background and
-waits; Home then shows an **Update ready** card whose Reload switches to it (§7.1).
-Ignored, it takes over once every window of the app has closed. The app checks for
-a new version on launch and whenever it returns to the foreground, since iOS
-resumes an installed app rather than relaunching it.
-
-**iOS audio** needs verifying on a real device before the audio layer is built on:
-audio can only start from a user gesture (the session's Start tap does it), and
-Safari may silence Web Audio when the ring/silent switch is set to silent.
-
-No backend. The app is a static site deployed to GitHub Pages.
+platform API this side needs, which every current mobile browser has. Installing,
+offline use, updates and iOS audio are the whole app's (DESIGN.md §5).
 
 ---
 
@@ -157,7 +140,7 @@ Only Major starts on the bare 1 and 5. Minor starts with ♭3 open too, so its f
 session already holds the note that makes it minor rather than a copy of Major's
 first session; Chromatic starts with 3 and ♭3, the contrast it exists to drill.
 
-**Unlocking** (PlayingChord §5.1's flashcard progression, re-sized):
+**Unlocking** (PIANO.md §5.1's flashcard progression, re-sized):
 - A fresh preset starts with its **starting count** of degrees unlocked. Raising
   a count lifts saved progress to it on load; nothing has to be migrated.
 - Once **every** unlocked degree has passed, the **next 1** unlocks, until the
@@ -387,14 +370,14 @@ Opening at 3 rather than at a fully passed preset lets melodies start early.
 
 ## 7. UI / Screens
 
-Same visual language as PlayingChord — Bricolage Grotesque on dark navy — laid out
-for a phone in portrait, one-thumb reachable.
+The app's visual language (DESIGN.md §2), laid out for a phone in portrait, one-thumb
+reachable. On a wider window the session keeps its phone-width column and Home's cards
+go two abreast.
 
 ### 7.1 Home
 
-- **Update ready:** when a new version is waiting, a card above everything else
-  offers a Reload (§2). Only Home shows it, so it never interrupts a session.
-- **Top:** the streak and today's active minutes against the daily goal.
+- **The frame is the app's** (DESIGN.md §2): the update card, the goal card and the
+  switch that opens this side.
 - **A tab per mode** — Notes / Speed / Melody — each listing **one card per
   preset**, in the same order in every tab, so a card never moves. A card shows
   only its tab's mode, with the preset grade (§5) in its corner:
@@ -470,8 +453,8 @@ Drone volume, note volume; feedback notes after every answer / low grades /
 misses only / never, which parts play — wrong note / correct note / resolve,
 each on or off — and which way they resolve — closest / up / down / alternate /
 random (§6.1, defaults misses only, every part and closest); register (1 / 2 / 3
-octaves); the key cue on / off (§3.2, default on); daily goal minutes (default
-10), JSON export/import, and reset progress per preset.
+octaves); the key cue on / off (§3.2, default on); and reset progress per preset. The
+daily goal and the backup are the app's (DESIGN.md §2, §4).
 
 - Low grades' bar and alternate's switch count only show while their option is
   picked; the resolve only while the correct note is on, and its direction only
@@ -481,9 +464,6 @@ octaves); the key cue on / off (§3.2, default on); daily goal minutes (default
   turns over it, until it's stopped or Settings closes. The volumes are otherwise
   silent here, since the drone only plays in a session.
 
-- **Export/import** covers everything stored — stats, progress, totals, daily
-  time and tallies, and settings — since this device holds the only copy (§2). An import
-  replaces all of it, so it asks first.
 - **Reset** opens a preset fresh: its unlocks, passes, melody window, stats and
   confusions start over. Daily time stays — it belongs to every preset — and so
   do the preset's totals: they count practice that happened, not where the
@@ -495,14 +475,14 @@ octaves); the key cue on / off (§3.2, default on); daily goal minutes (default
 
 ## 8. Project Structure
 
-Same rule as PlayingChord: **the domain core — degrees, presets, unlocking,
+The app's rule (DESIGN.md §6): **the domain core — degrees, presets, unlocking,
 grading, weighting, melody generation and the persistence schema — is pure
 TypeScript with no DOM or audio dependencies** and is unit-tested directly. Only
 `audio/`, `components/` and `store/` touch the platform.
 
 **Audio** sits behind one small interface — play these notes at this time, plus
 start/retune/stop the drone — so the oscillator synth (piano-ish voice for test
-notes, ported from PlayingChord's `piano.ts`; a new sustained voice for the drone,
+notes, ported from the piano side's `piano.ts`; a new sustained voice for the drone,
 which must not decay) can be swapped for sampled sounds later without touching the
 rest.
 
@@ -525,11 +505,8 @@ them loads with none, and the chart shows it as unpracticed.
 
 ## 9. Resolved Questions
 
-1. **Separate app, or a PlayingChord mode?** — *Separate.* Tap answers on a phone
-   need iPhone Safari, which PlayingChord's Web MIDI requirement blocks, and a
-   touch-first layout it doesn't have. Chord-by-ear, which *is* answered on a MIDI
-   keyboard, belongs in PlayingChord instead. Code is copied, not shared, until the
-   two drift enough to justify a package.
+1. **Separate app, or a side of one?** — *A side of one* (DESIGN.md §7), since
+   1.0.0. It began as an app of its own because PlayingChord blocked iPhone Safari.
 2. **Absolute or relative?** — *Relative, over a drone.* Absolute pitch barely
    trains in adults; degree-against-tonic transfers to playing and extends directly
    to melodies. A constant drone replaces a cadence as the key reference.

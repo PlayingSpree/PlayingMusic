@@ -1,4 +1,4 @@
-// The daily-practice pool (DESIGN.md §5.3): every chord the player has
+// The daily-practice pool (PIANO.md §5.3): every chord the player has
 // already *passed* in the §5.1 sense, in whichever preset it passed,
 // drilled as one pool under a time cap. Pure TS; the store supplies each
 // preset's expansion and reconciled progress record, this folds them together.

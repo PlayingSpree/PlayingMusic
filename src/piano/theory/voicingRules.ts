@@ -1,4 +1,4 @@
-// Voicing rules are composable, id'd data (DESIGN.md §3.3) — user-defined
+// Voicing rules are composable, id'd data (PIANO.md §3.3) — user-defined
 // rules join the same library and never require matcher changes.
 
 export type BassConstraint =
@@ -74,7 +74,7 @@ export const BUILT_IN_VOICING_RULES: readonly VoicingRule[] = [
   },
   // `exact` doubling is deliberate: with doubling allowed, a closed voicing
   // plus an octave double (C4 E4 G4 C5) would span ≥ 12 and wrongly count as
-  // "open" (DESIGN.md §3.3).
+  // "open" (PIANO.md §3.3).
   {
     id: 'open',
     name: 'Open Position',

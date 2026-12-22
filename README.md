@@ -1,18 +1,27 @@
-# PlayingChord
+# PlayingMusic
 
-A web app for practicing piano chords with a MIDI keyboard: the app shows a random chord
-from a chosen preset, you play it, and it validates the voicing and moves on.
+A web app for learning music: practice chords and scales on a MIDI keyboard, and train
+your ear for melodies on any phone. One daily goal and streak counts all of it.
 
-See **[DESIGN.md](doc/DESIGN.md)** for the full product/technical design.
+See **[DESIGN.md](doc/DESIGN.md)** for the design, with
+[PIANO.md](doc/PIANO.md) and [MELODIES.md](doc/MELODIES.md) for each side.
 
 > Created by an LLM (Claude Code).
 
 ## Requirements
 
-- A browser with **Web MIDI** support: Chrome, Edge, or Opera (Firefox 108+ with
-  permission; Safari is not supported).
-- A **MIDI keyboard** — the app has no mouse/QWERTY fallback.
+- **Melodies:** any current browser, iPhone Safari included. Installable to the home
+  screen and works offline.
+- **Chords and Scales:** a **MIDI keyboard** and a browser with **Web MIDI** — Chrome,
+  Edge, or Opera (Firefox 108+ with permission; not Safari).
 - Node.js 24+ for development.
+
+## Coming from PlayingChord or PlayingMelodies
+
+Opened in the same browser, on the same site, PlayingMusic copies your progress from
+both on first launch and leaves theirs alone. Anywhere else (another device, or an
+iPhone home-screen app), export a backup in the old app and restore it in
+PlayingMusic's Settings.
 
 ## Development
 
@@ -34,29 +43,20 @@ Client-side only — no accounts, no server; everything persists to `localStorag
 
 ## Deployment
 
-The app is a fully static site. `npm run build` produces `dist/` with a **relative
-base path**, so the output runs from any static host or subdirectory unchanged —
-no server configuration, no environment variables.
+A fully static site: `npm run build` produces `dist/` with a **relative base path**, so
+it runs from any static host or subdirectory unchanged.
 
-**GitHub Pages** is wired up in `.github/workflows/deploy.yml`: every push to
-`master` builds, tests, and publishes. One-time setup for a fork/new remote: repo
-**Settings → Pages → Build and deployment → Source: "GitHub Actions"**.
+**GitHub Pages** is wired up in `.github/workflows/deploy.yml`: every push to `master`
+builds, tests, and publishes. One-time setup for a new remote: repo **Settings → Pages →
+Build and deployment → Source: "GitHub Actions"**. To try an unreleased change on the
+real site, run the Deploy workflow by hand on `dev`; there is one site per repo, so this
+*replaces* the live build until it is run from `master` again (the `github-pages`
+environment has to allow `dev`).
 
-To try an unreleased change on the real site, push it to `dev` (or `dev/<name>`)
-and run the Deploy workflow manually — **Actions → Deploy → Run workflow**, with
-that branch selected. There is only one Pages site per repo, so this *replaces*
-the live build; re-run the workflow from `master` to put production back. The
-`github-pages` environment allows exactly `master`, `dev`, and `dev/**`, so any
-other branch has to be merged into `dev` first.
+Progress carries over from the older apps only when PlayingMusic is served from the
+**same origin** as they are (`https://<user>.github.io`).
 
-The site is a PWA with a service worker, which changes how a new deploy
-arrives: an open or installed copy of the app keeps running the build it started
-with, and picks up the new one only after **all** of its windows and tabs are closed
-and it is opened again. When switching the live site between a preview and
-`master`, check the build tag on Home to see which build you're actually on.
-The service worker isn't active in `npm run dev`; use `npm run build && npm run
-preview` to try install and offline behavior locally.
-
-Any other static host (Netlify, Cloudflare Pages, `python -m http.server` on a
-LAN) just serves `dist/` as-is. Remember the site still needs a Web-MIDI-capable
-browser (Chrome/Edge/Opera) and a MIDI keyboard on the *visiting* machine.
+The site is a PWA: an open or installed copy keeps running the build it started with
+until Home's *Update ready* card is used or all its windows have closed. The build tag
+on Home says which build that is. The service worker isn't active in `npm run dev`; use
+`npm run build && npm run preview` to try install and offline behavior locally.

@@ -1,4 +1,4 @@
-// Grading one answer into the player's records (DESIGN.md §4–§6.3): which
+// Grading one answer into the player's records (MELODIES.md §4–§6.3): which
 // mode feeds what. Notes feeds the grade window, which passing reads too;
 // Speed feeds only the star window; Melody feeds only the preset's melody
 // window. Every wrong note, in any mode, feeds the confusion log. Pure TS.

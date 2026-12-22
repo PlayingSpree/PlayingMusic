@@ -1,4 +1,4 @@
-// Per-degree stats (DESIGN.md §5): the Notes outcome window behind the letter
+// Per-degree stats (MELODIES.md §5): the Notes outcome window behind the letter
 // grade and the Speed time window behind the star. Kept per preset, then per
 // degree — every tonic and octave feeds the same record. Pure TS.
 

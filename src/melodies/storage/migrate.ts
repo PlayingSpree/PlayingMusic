@@ -1,4 +1,4 @@
-// Migration into the current schema version (DESIGN.md §8). Upgrades chain
+// Migration into the current schema version (MELODIES.md §8). Upgrades chain
 // here (v1 → v2 → …) before the final sanitize.
 
 import {

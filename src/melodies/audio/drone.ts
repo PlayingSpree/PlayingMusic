@@ -1,4 +1,4 @@
-// The drone (DESIGN.md §3.2, §8): tonic and fifth, sustained for the whole
+// The drone (MELODIES.md §3.2, §8): tonic and fifth, sustained for the whole
 // session — it never decays — crossfading when the tonic changes.
 //
 // Voicing: the tonic an octave below the tonic MIDI note, the fifth above
@@ -12,7 +12,7 @@ import {
   sharedAudioContext,
   volumeGain,
   type SharedAudioContext,
-} from './context'
+} from '../../shared/audio/context'
 import { frequencyOf } from './piano'
 
 const PITCHES: ReadonlyArray<{ offset: number; gain: number }> = [

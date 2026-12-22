@@ -7,7 +7,7 @@ import {
 } from './stats'
 
 // How many recent combos are excluded from the next pick, capped so small
-// pools can still generate (DESIGN.md §5): last min(3, poolSize − 1).
+// pools can still generate (PIANO.md §5): last min(3, poolSize − 1).
 export const RECENT_WINDOW = 3
 
 // How strongly recent misses attract the generator (§5): a combo missed on

@@ -1,7 +1,7 @@
-// Shared UI primitives for the v9 visual language (DESIGN.md §7): chunky
+// Shared UI primitives for the visual language (DESIGN.md §2): chunky
 // 2px-bordered rounded panels with a hard offset shadow on a dark navy
 // surface, green primary action. Reference mock: doc/Prototype.dc.html. These
-// are pure presentation — no store/MIDI knowledge — adopted screen by screen.
+// are pure presentation — no store, MIDI or audio knowledge.
 //
 // Convention: base classes deliberately omit padding and text-size so callers
 // supply them via `className` without fighting Tailwind's utility ordering
@@ -83,6 +83,42 @@ export function RaisedButton({
       )}
       {...rest}
     />
+  )
+}
+
+// A row of equal tabs, one selected, in a sunken track.
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: readonly { id: T; label: string }[]
+  value: T
+  onChange: (id: T) => void
+}) {
+  return (
+    <div
+      role="tablist"
+      className="flex gap-1 rounded-[18px] border-2 border-muted-border bg-surface p-1"
+    >
+      {tabs.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={id === value}
+          onClick={() => onChange(id)}
+          className={cx(
+            'flex-1 rounded-[14px] border-2 py-2 text-base transition-transform active:translate-y-[1px]',
+            id === value
+              ? 'border-primary bg-primary-tint font-extrabold text-primary-light'
+              : 'border-transparent font-semibold text-ink-soft',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 

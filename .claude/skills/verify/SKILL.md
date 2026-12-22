@@ -1,9 +1,9 @@
 ---
 name: verify
-description: How to launch and drive PlayingChord to verify changes at the browser surface.
+description: How to launch and drive PlayingMusic to verify changes at the browser surface.
 ---
 
-# Verifying PlayingChord
+# Verifying PlayingMusic
 
 Surface: browser GUI (Vite dev server). No test/typecheck runs here — drive the app.
 
@@ -24,11 +24,13 @@ browser download needed.
 
 - **Simulated MIDI:** open `http://localhost:5173/?midi=sim` (dev builds only),
   then `page.keyboard.down/up('a'|'w'|'s'|...)` plays notes (A=C4 … '=F5, Z/X
-  shift an octave down/up; see `src/midi/devKeyboard.ts`). Held notes appear as chips / on the UI.
+  shift an octave down/up; see `src/piano/midi/devKeyboard.ts`). Held notes appear as chips / on the UI.
 - **Real Web MIDI:** `context.grantPermissions(['midi', 'midi-sysex'], { origin })`.
   Granting only `'midi'` still rejects in Edge (Chromium gates all MIDI behind
-  the sysex-level permission) → app shows the "denied" screen.
-- **Unsupported browser:** `page.addInitScript(() => { delete Navigator.prototype.requestMIDIAccess })`.
+  the sysex-level permission) → app shows the "denied" screen when a session starts.
+- **MIDI is asked for only once the piano side is open** (Home on Chords or Scales).
+  A fresh context opens there unless Web MIDI is missing.
+- **A phone without MIDI (iPhone):** `page.addInitScript(() => { delete Navigator.prototype.requestMIDIAccess })`.
 - **Denied:** a fresh context with no grants auto-denies.
 
 ## Gotchas

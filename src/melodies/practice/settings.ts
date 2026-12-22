@@ -1,9 +1,8 @@
-// App settings (DESIGN.md §7.5), with the sanitizer that coerces whatever
+// App settings (MELODIES.md §7.5), with the sanitizer that coerces whatever
 // was persisted or imported into valid values field by field. Pure TS.
 
 import { isRegisterOctaves, type RegisterOctaves } from '../theory'
 import type { Resolve } from './cues'
-import { DEFAULT_GOAL_MINUTES } from './daily'
 
 // Which answers the feedback notes play after (§6.1, §7.5): every answer,
 // misses and answers on a degree graded below a bar, misses only, or none.
@@ -36,7 +35,6 @@ export interface Settings {
   droneVolume: number // 0–1
   noteVolume: number // 0–1
   register: RegisterOctaves
-  goalMinutes: number
   feedbackSound: FeedbackSound
   feedbackBelow: FeedbackBar
   resolveDirection: ResolveDirection
@@ -65,7 +63,6 @@ export const DEFAULT_SETTINGS: Settings = {
   droneVolume: 0.5,
   noteVolume: 0.8,
   register: 1,
-  goalMinutes: DEFAULT_GOAL_MINUTES,
   feedbackSound: 'misses',
   feedbackBelow: 'B',
   resolveDirection: 'closest',
@@ -96,8 +93,6 @@ export function feedbackSettings(settings: Settings): FeedbackSettings {
     feedbackResolve,
   }
 }
-
-export const MAX_GOAL_MINUTES = 240
 
 function asVolume(value: unknown, fallback: number): number {
   return typeof value === 'number' && value >= 0 && value <= 1
@@ -134,7 +129,6 @@ export function sanitizeSettings(value: unknown): Settings {
     droneVolume: asVolume(raw.droneVolume, d.droneVolume),
     noteVolume: asVolume(raw.noteVolume, d.noteVolume),
     register: isRegisterOctaves(raw.register) ? raw.register : d.register,
-    goalMinutes: asCount(raw.goalMinutes, MAX_GOAL_MINUTES, d.goalMinutes),
     feedbackSound: asOneOf(FEEDBACK_SOUNDS, raw.feedbackSound, d.feedbackSound),
     feedbackBelow: asOneOf(FEEDBACK_BARS, raw.feedbackBelow, d.feedbackBelow),
     resolveDirection: asOneOf(

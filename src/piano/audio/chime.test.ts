@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chime } from './chime'
-import { SharedAudioContext } from './context'
+import { SharedAudioContext } from '../../shared/audio/context'
 
 // A minimal structural fake of the Web Audio surface the chime touches.
 

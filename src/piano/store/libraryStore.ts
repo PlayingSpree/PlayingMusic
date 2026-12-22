@@ -11,7 +11,7 @@ import {
   type ImportResult,
 } from '../storage'
 
-// The custom library (DESIGN.md §4): user-built voicing rules and presets,
+// The custom library (PIANO.md §4): user-built voicing rules and presets,
 // persisted in the versioned schema. The practice store folds these into
 // its preset list / rule lookup and re-resolves on every change here.
 

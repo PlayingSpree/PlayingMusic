@@ -1,4 +1,4 @@
-// The answer pad (DESIGN.md §7.3): all 12 degrees in a fixed, piano-like
+// The answer pad (MELODIES.md §7.3): all 12 degrees in a fixed, piano-like
 // layout — naturals on the bottom row, the flats and sharp raised between
 // them. Degrees outside the preset are blank and the not-yet-unlocked ones
 // dimmed, but nothing ever moves, so the thumb learns the positions. During
@@ -9,7 +9,7 @@
 // column c always starts at half-column c + 1.
 
 import { degreeLabel, PAD_LAYOUT, type Degree } from '../theory'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 
 export type KeyMark = 'right' | 'wrong' | 'answer'
 

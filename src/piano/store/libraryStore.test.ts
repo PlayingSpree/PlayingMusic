@@ -13,9 +13,6 @@ function fakeKV(): KeyValueStore & { data: Map<string, string> } {
       data.set(key, value)
       return true
     },
-    remove(key) {
-      data.delete(key)
-    },
   }
 }
 

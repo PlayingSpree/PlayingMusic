@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { frequencyOf, Piano } from './piano'
-import { FakeAudioContext, sharedOn } from './fakeAudio'
+import { FakeAudioContext, sharedOn } from '../../shared/audio/fakeAudio'
 
 function pianoOn(ctx: FakeAudioContext): Piano {
   return new Piano(sharedOn(ctx))

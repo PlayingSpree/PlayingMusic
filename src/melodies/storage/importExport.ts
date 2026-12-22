@@ -1,4 +1,4 @@
-// JSON export/import of the whole persisted state (DESIGN.md §2, §7.5):
+// JSON export/import of the whole persisted state (MELODIES.md §2, §7.5):
 // localStorage holds the only copy of the player's stats, so the backup is
 // all of it. Pure TS — the file download/upload lives in the UI.
 

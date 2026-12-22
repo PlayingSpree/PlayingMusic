@@ -17,7 +17,7 @@ import {
   scaleStaffLine,
   spellScale,
 } from '../theory'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 
 // VexFlow + music font are a heavy chunk; staff-off users (a first-class
 // way to run the app, §3.4) never download it.
@@ -58,7 +58,7 @@ const CHIP_SIZE_CLASSES: Record<ChordNameSize, string> = {
   xl: 'text-2xl',
 }
 
-// The prompt area (DESIGN.md §7.3): the chord NAME is primary, large and
+// The prompt area (PIANO.md §7.3): the chord NAME is primary, large and
 // readable from a distance, with the next 2 upcoming combos inline at
 // decreasing sizes. The voicing being drilled appears as a separate label
 // (omitted for the `any` rule). Song mode swaps the preview for its

@@ -1,6 +1,6 @@
 import { gradeScaleOf, type PromptOutcome } from './stats'
 
-// Session modes (DESIGN.md §7): Learn shows the example voicing from the
+// Session modes (PIANO.md §7): Learn shows the example voicing from the
 // start and is stats-neutral — completed prompts feed neither the per-combo
 // records nor the session tallies (§5), though active minutes still count.
 // The two practice modes hide the voicing and record everything: **daily**

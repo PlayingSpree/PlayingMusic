@@ -1,19 +1,15 @@
-// Home (DESIGN.md §7.1): the streak and today's minutes against the goal,
-// then a tab per mode, each with one card per preset showing that mode's
-// ratings: Notes its letter grades, Speed its stars, Melody its melody grade.
-// Tapping an open card opens its session sheet in the tab's mode; a card
-// whose mode is still locked says what opens it. Notes ends on Mix-ups, built
-// from the recent confusions. The gear opens Settings. A card on top offers a
-// reload when a new version of the app is waiting.
+// The Melodies side's Home (MELODIES.md §7.1), under the app's switch: a tab
+// per mode, each with one card per preset showing that mode's ratings: Notes
+// its letter grades, Speed its stars, Melody its melody grade. Tapping an open
+// card opens its session sheet in the tab's mode; a card whose mode is still
+// locked says what opens it. Notes ends on Mix-ups, built from the recent
+// confusions. The goal, the streak and Settings are the app's (DESIGN.md §2).
 
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   buildMixups,
-  computeStreak,
   freshProgress,
   isModeOpen,
-  localDateKey,
   MELODY_OPENS_AT,
   melodyGrade,
   mixupPairCount,
@@ -29,8 +25,7 @@ import {
   type Mode,
   type Star,
 } from '../practice'
-import { reloadToUpdate, useUpdateReady } from '../pwa'
-import { practiceStore, usePractice, useSettings } from '../store'
+import { practiceStore, usePractice } from '../store'
 import {
   degreeLabel,
   isBuiltInPresetId,
@@ -39,94 +34,36 @@ import {
   type Preset,
   type PresetId,
 } from '../theory'
-import { cx } from './cx'
-import {
-  formatMinutes,
-  gradeLabel,
-  gradeText,
-  MODE_LABELS,
-  STAR_TEXT,
-} from './labels'
-import { Card, RaisedButton, Tabs } from './ui'
+import { cx } from '../../shared/ui/cx'
+import { gradeLabel, gradeText, MODE_LABELS, STAR_TEXT } from './labels'
+import { Card, Tabs } from '../../shared/ui/ui'
 
-export function Home({
+export function MelodiesHome({
   onOpen,
-  onSettings,
 }: {
   onOpen: (presetId: PresetId) => void
-  onSettings: () => void
 }) {
-  const records = usePractice((s) => s.records)
-  const goal = useSettings((s) => s.settings.goalMinutes)
   // The open tab is the session sheet's remembered mode (§7.1).
   const mode = usePractice((s) => s.lastOptions.mode)
-  const updateReady = useUpdateReady()
-
-  // Read once per mount; Home and the Report remount after every session.
-  const [todayKey] = useState(() => localDateKey(new Date()))
-  const today = records.dailyRecords[todayKey]?.activeMinutes ?? 0
-  const streak = computeStreak(records.dailyRecords, goal, todayKey)
-  const goalShare = Math.min(1, today / goal)
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            PlayingMelodies
-          </h1>
-          <span className="text-xs font-semibold text-ink-faint">
-            v{__APP_VERSION__}
-            {__APP_BRANCH__ &&
-              __APP_BRANCH__ !== 'master' &&
-              ` · ${__APP_BRANCH__}`}
-          </span>
-        </div>
-        <RaisedButton size="sm" aria-label="Settings" onClick={onSettings}>
-          ⚙
-        </RaisedButton>
-      </header>
-
-      {updateReady && (
-        <Card className="flex items-center justify-between gap-3 border-info-border bg-info-tint p-4">
-          <span className="font-semibold text-info-light">Update ready</span>
-          <RaisedButton size="sm" variant="primary" onClick={reloadToUpdate}>
-            Reload
-          </RaisedButton>
-        </Card>
-      )}
-
-      <Card className="flex flex-col gap-3 p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-lg font-extrabold">
-            {streak > 0 ? `🔥 ${streak}-day streak` : 'No streak yet'}
-          </span>
-          <span className="font-semibold text-ink-soft tabular-nums">
-            {formatMinutes(today)} / {goal} min today
-          </span>
-        </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-track">
-          <div
-            className="h-full rounded-full bg-primary"
-            style={{ width: `${goalShare * 100}%` }}
-          />
-        </div>
-      </Card>
-
       <Tabs
         tabs={MODES.map((id) => ({ id, label: MODE_LABELS[id] }))}
         value={mode}
         onChange={(id) => practiceStore.getState().chooseMode(id)}
       />
-      {PRESETS.map((preset) => (
-        <PresetCard
-          key={preset.id}
-          preset={preset}
-          mode={mode}
-          onOpen={() => onOpen(preset.id)}
-        />
-      ))}
-      {mode === 'notes' && <MixupsCard onOpen={() => onOpen(MIXUPS_ID)} />}
+      <div className="grid gap-5 md:grid-cols-2">
+        {PRESETS.map((preset) => (
+          <PresetCard
+            key={preset.id}
+            preset={preset}
+            mode={mode}
+            onOpen={() => onOpen(preset.id)}
+          />
+        ))}
+        {mode === 'notes' && <MixupsCard onOpen={() => onOpen(MIXUPS_ID)} />}
+      </div>
     </div>
   )
 }

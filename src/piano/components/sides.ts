@@ -1,7 +1,7 @@
 import type { SessionMode, Side } from '../practice'
 import { PRESET_MODE_ORDER } from './modes'
 
-// The two sides of the app (DESIGN.md §7, §7.1), in Home's switch order.
+// The two sides of the app (PIANO.md §7, §7.1), in Home's switch order.
 export const SIDES: readonly Side[] = ['chords', 'scales']
 
 export const SIDE_LABELS: Record<Side, string> = {

@@ -1,7 +1,7 @@
 import { pitchClass, type PitchClass } from './notes'
 import type { ChordInterval } from './chordTypes'
 
-// Scale types are data, beside the chord types (DESIGN.md §3.6): id, display
+// Scale types are data, beside the chord types (PIANO.md §3.6): id, display
 // name, family (a scale, or an arpeggio — a triad played as a run), tonality
 // (which key-naming rule spells the tonic, §3.6 Spelling), intervals with
 // their degrees (as chord intervals carry, §3.2) and the fingering per root.

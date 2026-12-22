@@ -1,4 +1,4 @@
-// The learn loop (DESIGN.md §5.4): pick a few chords, drill them until each one
+// The learn loop (PIANO.md §5.4): pick a few chords, drill them until each one
 // grades D or better, then the session is over. Pure TS — this decides which
 // chords the loop deals and when it is finished; the store owns the session-local
 // stats the grades come from.

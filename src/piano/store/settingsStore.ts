@@ -3,7 +3,7 @@ import { useStore } from 'zustand'
 import { sanitizeSettings, type PracticeSettings } from '../practice'
 import { appStorage } from '../storage'
 
-// Practice settings (DESIGN.md §6.2/§6.3), persisted in the versioned
+// Practice settings (PIANO.md §6.2/§6.3), persisted in the versioned
 // schema (§8) — the Phase 4 plain key migrates on first load.
 export interface SettingsMemory {
   load(): PracticeSettings

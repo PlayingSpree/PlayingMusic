@@ -1,13 +1,13 @@
 import { pitchClass, type PitchClass } from './notes'
 
 // A chord tone: semitone offset from the root plus the scale degree it spells
-// as (DESIGN.md §3.5 — the ♯5 of aug must spell as ♯5, never ♭6).
+// as (PIANO.md §3.5 — the ♯5 of aug must spell as ♯5, never ♭6).
 export interface ChordInterval {
   semitones: number
   degree: number // 1 = root, 3 = third, 7 = seventh, 9/11/13 = extensions
 }
 
-// Chord types are data (DESIGN.md §3.2): id, display name,
+// Chord types are data (PIANO.md §3.2): id, display name,
 // [semitones from root, scale degree] per chord tone.
 const TABLE = [
   [
@@ -239,7 +239,7 @@ export function chordPitchClasses(chord: Chord): PitchClass[] {
 
 // The chord tone at an interval index (0 = root, 1 = the tone a 1st-inversion
 // bass constraint targets, ...); undefined when the index is out of range for
-// this chord type — that combination is unsatisfiable (DESIGN.md §4).
+// this chord type — that combination is unsatisfiable (PIANO.md §4).
 export function chordToneAt(
   chord: Chord,
   index: number,

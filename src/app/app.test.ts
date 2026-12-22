@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import {
+  AppStorage as PianoStorage,
+  defaultState as pianoDefaults,
+  exportBackupJson,
+} from '../piano/storage'
+import {
+  AppStorage as MelodiesStorage,
+  defaultState as melodiesDefaults,
+  exportStateJson,
+} from '../melodies/storage'
+import type { KeyValueStore } from '../shared/kv'
+import { exportAppBackup, parseAppBackup } from './backup'
+import { goalDown, goalUp } from './goalSteps'
+import { defaultPart } from './part'
+import { restoreBackup } from './restore'
+
+const NOW = new Date('2026-12-22T09:30:00Z')
+const DAY = { '2026-12-20': { date: '2026-12-20', activeMinutes: 12 } }
+const piano = {
+  ...pianoDefaults(),
+  bestComboStreak: 17,
+  lastMidiDevice: { id: 'there', name: 'Studio piano' },
+}
+const melodies = { ...melodiesDefaults(), dailyRecords: DAY }
+
+function memoryKV(accepts: (value: string) => boolean = () => true) {
+  const data = new Map<string, string>()
+  const kv: KeyValueStore = {
+    get: (key) => data.get(key) ?? null,
+    set: (key, value) => {
+      if (!accepts(value)) return false
+      data.set(key, value)
+      return true
+    },
+  }
+  return kv
+}
+
+function parsed(json: string) {
+  const result = parseAppBackup(json)
+  if (!result.ok) throw new Error(result.error)
+  return result.backup
+}
+
+describe('backup', () => {
+  it('round-trips the goal and both sides', () => {
+    expect(parsed(exportAppBackup(15, piano, melodies, NOW))).toEqual({
+      exportedAt: '2026-12-22T09:30:00.000Z',
+      goalMinutes: 15,
+      piano,
+      melodies,
+    })
+  })
+
+  it('reads either separate app’s file as that side alone', () => {
+    const chord = parsed(exportBackupJson(piano, NOW))
+    expect(chord).toMatchObject({ piano, melodies: null, goalMinutes: null })
+    const ear = parsed(exportStateJson(melodies))
+    expect(ear).toMatchObject({ piano: null, melodies, goalMinutes: null })
+  })
+
+  it('refuses junk, other files, a newer version and half a file', () => {
+    const file = JSON.parse(exportAppBackup(15, piano, melodies, NOW)) as object
+    for (const json of [
+      '{nope',
+      'null',
+      '[]',
+      '{"kind":"playingchord-library","version":2}',
+      JSON.stringify({ ...file, version: 2 }),
+      JSON.stringify({ ...file, melodies: undefined }),
+      JSON.stringify({ ...file, piano: { kind: 'playingchord-backup' } }),
+    ]) {
+      expect(parseAppBackup(json).ok, json.slice(0, 60)).toBe(false)
+    }
+  })
+})
+
+describe('restoreBackup', () => {
+  it('replaces both sides and the goal, keeping this machine’s keyboard', () => {
+    const p = new PianoStorage(memoryKV())
+    const m = new MelodiesStorage(memoryKV())
+    const goals: number[] = []
+    const backup = parsed(exportAppBackup(15, piano, melodies, NOW))
+    expect(restoreBackup(backup, p, m, (goal) => goals.push(goal))).toBe(true)
+    expect(p.state).toEqual({ ...piano, lastMidiDevice: null })
+    expect(m.state).toEqual(melodies)
+    expect(goals).toEqual([15])
+  })
+
+  it('leaves the side and goal a file doesn’t hold', () => {
+    const p = new PianoStorage(memoryKV())
+    p.replace(piano)
+    const m = new MelodiesStorage(memoryKV())
+    const goals: number[] = []
+    restoreBackup(parsed(exportStateJson(melodies)), p, m, (g) => goals.push(g))
+    expect(p.state).toEqual(piano)
+    expect(m.state).toEqual(melodies)
+    expect(goals).toEqual([])
+  })
+
+  it('puts the first side back when the second can’t be saved', () => {
+    const p = new PianoStorage(memoryKV())
+    const m = new MelodiesStorage(memoryKV((v) => !v.includes('2026-12-20')))
+    const goals: number[] = []
+    const backup = parsed(exportAppBackup(15, piano, melodies, NOW))
+    expect(restoreBackup(backup, p, m, (goal) => goals.push(goal))).toBe(false)
+    expect(p.state).toEqual(pianoDefaults())
+    expect(m.state).toEqual(melodiesDefaults())
+    expect(goals).toEqual([])
+  })
+})
+
+describe('defaultPart', () => {
+  it('opens on Melodies without MIDI, or when only it was practiced', () => {
+    expect(defaultPart(false, DAY, {})).toBe('melodies')
+    expect(defaultPart(true, {}, DAY)).toBe('melodies')
+    expect(defaultPart(true, DAY, DAY)).toBe('piano')
+    expect(defaultPart(true, {}, {})).toBe('piano')
+  })
+})
+
+describe('goal steps', () => {
+  it('goes minute by minute up to 5, then in fives', () => {
+    expect([1, 4, 5, 7, 10].map(goalUp)).toEqual([2, 5, 10, 10, 15])
+    expect([1, 5, 7, 10, 15].map(goalDown)).toEqual([1, 4, 5, 5, 10])
+  })
+})

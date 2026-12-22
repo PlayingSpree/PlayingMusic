@@ -1,15 +1,28 @@
-# Idea
+# Ideas
 
-## Major
+What's next, in order. Open tasks live in TickTick; this is the shape of the road.
 
-- ~~Practice loop - Split practice mode into daily practice (All learned chord + cap at set time) + free practice (custom preset + time)~~ — shipped in 9.11.0 (DESIGN.md §5.3)
-- ~~Learning loop - Learn new unlocked chord. Select few chord to learn. Practice until all chord is D or better (Keep at least 3. Filled with learned chord).~~ — shipped in 9.12.0 (DESIGN.md §5.4)
-- Preset revamp - preset page + preset maker (Maybe voicing + chord combo rework?)
-- ~~Arpeggio~~ — shipped in 10.15.0: major and minor triads (DESIGN.md §3.6)
+1. **Chord by ear** — hear a chord over a named bass and play it back.
+2. **Real progressions** in Song mode — I–V–vi–IV, ii–V–I, the minor equivalents, a
+   12-bar blues, in any key. Song draws random chords today.
+3. **Songs by ear** — a hidden progression, bass not named. Needs 1 and 2.
+4. **Left and right hand for chords** — declared and tracked, as scales do.
+5. **Smooth chord changes** — from one chord to the nearest inversion of the next.
 
-## Minor
-- Preset calibation - calibate when using preset first time to quickly unlock known chord
-- Song mode - Custom progression (Create your own song)
+## Small, any time
 
-## Extra
-- Chord identification - sound to chord name or key press
+- Random sharp/flat chord names, both counting to one record
+- More scale types: pentatonics, blues, modes, seventh-chord arpeggios
+- "What you play instead": name the wrong notes that keep coming back
+- Preset calibration: unlock known chords quickly on a preset's first use
+- Song mode with a progression of your own
+- Preset revamp: a preset page and maker
+
+## Later
+
+- Sync between devices, so the streak adds up across phone and computer
+- Melodies as part of Daily
+
+## Decided against
+
+- Grading rhythm or evenness (PIANO.md §3.6, MELODIES.md §1)

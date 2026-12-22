@@ -1,4 +1,4 @@
-// One run of a session (DESIGN.md §7.2): everything a session accumulates
+// One run of a session (PIANO.md §7.2): everything a session accumulates
 // about itself between start and Report. Pure TS — the tallies here are the
 // session's own, so a fresh run is a construction rather than a list of
 // variables somebody has to remember to clear.

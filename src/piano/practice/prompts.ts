@@ -24,7 +24,7 @@ import {
   type ScaleCombo,
 } from './combos'
 
-// What the user is asked to play (DESIGN.md §3.4). The name is the prompt;
+// What the user is asked to play (PIANO.md §3.4). The name is the prompt;
 // `example` is one concrete voicing for the staff/hint reveal — illustrative
 // only, matching is always against the rule.
 export interface ChordPrompt {
@@ -83,7 +83,7 @@ export function createPrompt(
   const example = realizeVoicing(chord, voicing)
   if (example === null) {
     // Unsatisfiable combos are filtered out during preset expansion
-    // (DESIGN.md §4); reaching this is a programming error.
+    // (PIANO.md §4); reaching this is a programming error.
     throw new Error(
       `Unsatisfiable combo: ${chordDisplayName(chord)} × ${voicing.id}`,
     )

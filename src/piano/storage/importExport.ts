@@ -1,4 +1,4 @@
-// JSON import/export of the custom library (DESIGN.md §4): custom presets
+// JSON import/export of the custom library (PIANO.md §4): custom presets
 // plus the custom voicing rules they depend on, for backup/transfer across
 // browsers or machines. Pure TS — file download/upload lives in the UI.
 

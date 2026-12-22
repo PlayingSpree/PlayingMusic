@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* ─── v9 visual language (DESIGN.md §7) ────────────────────────────────────
+/* ─── Visual language (DESIGN.md §2) ────────────────────────────────────
    Dark navy surface, green primary, chunky 2px-bordered cards with a hard
    offset shadow, self-hosted Bricolage Grotesque. Colors are named
    semantically (surface/card/primary/info/danger), never by hex, so screens
@@ -39,15 +39,20 @@
   --color-danger: #ff8080;
   --color-danger-tint: #3a1414;
 
-  /* Warn (amber) — correct but slow (§7.3), editor validation notes */
+  /* Warn (amber) — correct but slow (PIANO.md §7.3), editor validation notes */
   --color-warn: #fbbf24;
   --color-warn-tint: #3a2a0c;
+
+  /* Speed's bronze star (gold is warn, silver ink-soft) */
+  --color-bronze: #d08a4e;
 
   /* Hard offset shadow (no blur) — cards 3px, buttons 2px, primary 4px green */
   --shadow-hard: 0 3px 0 #0a0c1a;
   --shadow-hard-sm: 0 2px 0 #0a0c1a;
   --shadow-hard-lg: 0 6px 0 #0a0c1a;
   --shadow-primary: 0 4px 0 var(--color-primary-shadow);
+  /* Soft halo around a pad key while its note sounds */
+  --shadow-glow: 0 0 36px 14px rgb(244 242 255 / 0.75);
 }
 
 /* The app is dark-only; letting the browser know keeps native widgets
@@ -57,12 +62,13 @@
 }
 
 /* Bricolage Grotesque everywhere — the display face doubles as the UI face
-   in the v9 language (§7). */
+   (DESIGN.md §2). */
 body {
   font-family: var(--font-display);
+  background-color: var(--color-surface);
 }
 
-/* One visible keyboard-focus style everywhere (a11y §6.4-adjacent: focus
+/* One visible keyboard-focus style everywhere (a11y, DESIGN.md §2: focus
    must never be color-contrast-invisible on the dark surface). Mouse/touch
    interaction stays ring-free via :focus-visible. */
 :focus-visible {
@@ -70,7 +76,7 @@ body {
   outline-offset: 2px;
 }
 
-/* Song mode (§6.5): the current progression chip pulses once per metronome
+/* Song mode (PIANO.md §6.5): the current progression chip pulses once per metronome
    beat — the element is remounted (React key = beat counter) to retrigger. */
 @keyframes beat-pulse {
   from {

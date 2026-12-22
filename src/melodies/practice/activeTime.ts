@@ -1,4 +1,4 @@
-// Active practice time (DESIGN.md §1, §7.1), the rule ported from
+// Active practice time (MELODIES.md §1, §7.1), the rule ported from
 // PlayingChord: time accrues between consecutive interaction events — a tap,
 // a replay, an undo, the Start tap — whenever the gap between two is at most
 // ACTIVE_IDLE_WINDOW_MS. A longer gap earns nothing: walking away stops the

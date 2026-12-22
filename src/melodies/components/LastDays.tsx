@@ -1,4 +1,4 @@
-// The Report's last 30 days (DESIGN.md §7.4): this week against last week,
+// The Report's last 30 days (MELODIES.md §7.4): this week against last week,
 // then a dot per practiced day in the mode's own measure — percent right in
 // Notes, percent clean in Melody, Speed's average right-answer time — with
 // passes marked in Notes. Tapping a day shows its line. One axis only:
@@ -14,9 +14,9 @@ import {
   type Mode,
 } from '../practice'
 import type { PresetId } from '../theory'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 import { formatDuration, formatSeconds } from './labels'
-import { Card, SectionLabel } from './ui'
+import { Card, SectionLabel } from '../../shared/ui/ui'
 
 // The chart's own coordinates; the SVG scales to the card's width.
 const WIDTH = 320

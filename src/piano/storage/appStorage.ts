@@ -1,27 +1,14 @@
-// The app's persisted-state holder: loads + migrates once at construction,
-// then serves reads from memory and writes through on every update. Pure TS
-// — the key-value backend is injected (localStorage in the app, a Map in
-// tests).
+// The piano side's persisted-state holder: loads + migrates once at
+// construction, then serves reads from memory and writes through on every
+// update. Pure TS — the key-value backend is injected (localStorage in the
+// app, a Map in tests).
 
-import { LEGACY_KEYS, migrateState } from './migrate'
+import { PLAYINGCHORD_KEY } from '../../shared/appState'
+import { loadSaved, type KeyValueStore } from '../../shared/kv'
+import { migrateState } from './migrate'
 import { STATE_STORAGE_KEY, type PersistedState } from './schema'
 
-export interface KeyValueStore {
-  get(key: string): string | null
-  // false when the write failed (quota, privacy mode) — persistence is then
-  // best-effort for the session, but the app keeps working from memory.
-  set(key: string, value: string): boolean
-  remove(key: string): void
-}
-
-function parseJson(raw: string | null): unknown {
-  if (raw === null) return undefined
-  try {
-    return JSON.parse(raw) as unknown
-  } catch {
-    return undefined
-  }
-}
+export type { KeyValueStore }
 
 export class AppStorage {
   private readonly kv: KeyValueStore
@@ -29,16 +16,11 @@ export class AppStorage {
 
   constructor(kv: KeyValueStore) {
     this.kv = kv
-    this.current = migrateState(parseJson(kv.get(STATE_STORAGE_KEY)), {
-      settings: parseJson(kv.get(LEGACY_KEYS.settings)),
-      device: parseJson(kv.get(LEGACY_KEYS.device)),
-      preset: parseJson(kv.get(LEGACY_KEYS.preset)),
-    })
-    // Persist the migrated shape immediately; the legacy plain keys are only
-    // dropped once the versioned write is known to have landed.
-    if (this.persist()) {
-      for (const key of Object.values(LEGACY_KEYS)) kv.remove(key)
-    }
+    this.current = migrateState(
+      loadSaved(kv, STATE_STORAGE_KEY, PLAYINGCHORD_KEY),
+    )
+    // Persist the migrated shape immediately.
+    this.persist()
   }
 
   get state(): PersistedState {

@@ -1,4 +1,4 @@
-// The tonic (DESIGN.md §3.2): random per session unless locked, and when it
+// The tonic (MELODIES.md §3.2): random per session unless locked, and when it
 // changes mid-session, always to a different one. Pure TS.
 
 import type { Rng } from './dealer'

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultState,
-  localDateKey,
   MAX_BASS_DEGREE,
   MAX_LIBRARY_NAME_LENGTH,
   sanitizeBestComboStreak,
@@ -17,6 +16,7 @@ import {
   dailyCounts,
   recordsForSide,
 } from './schema'
+import { localDateKey } from './goals'
 import {
   EDITOR_MAX_HAND_NOTES,
   EDITOR_MAX_PATTERN_DEGREE,

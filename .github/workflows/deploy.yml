@@ -1,4 +1,4 @@
-# Deploys the static build to GitHub Pages (PLAN.md Phase 10, Milestone C).
+# Deploys the static build to GitHub Pages (README, Deployment).
 # One-time setup after adding a GitHub remote: repo Settings → Pages →
 # Source: "GitHub Actions". The build uses a relative base (vite.config.ts),
 # so the project-page subpath needs no per-repo configuration.

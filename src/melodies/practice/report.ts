@@ -1,4 +1,4 @@
-// The Report (DESIGN.md §7.4), derived from a finished session: accuracy,
+// The Report (MELODIES.md §7.4), derived from a finished session: accuracy,
 // how each rating moved since Start, this session's top confusions, what was
 // newly passed or unlocked, and the average response time. Each mode reports
 // the rating it feeds (§5): Notes the degrees' grades, Speed their stars,

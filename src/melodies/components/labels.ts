@@ -1,4 +1,4 @@
-// How ratings, modes and pitches read on screen (DESIGN.md §5, §7), in one
+// How ratings, modes and pitches read on screen (MELODIES.md §5, §7), in one
 // place so a grade can't be green on Home and red on the Report.
 
 import type {

@@ -18,8 +18,8 @@ import { voicingLibrary } from '../theory'
 import { useLibrary } from '../store/libraryStore'
 import { usePractice } from '../store/practiceStore'
 import { noun, Noun } from './sides'
-import { Card, RaisedButton } from './ui'
-import { cx } from './cx'
+import { Card, RaisedButton } from '../../shared/ui/ui'
+import { cx } from '../../shared/ui/cx'
 import { gradeTint } from './grades'
 
 // The §7.5 chord stats drill-down (reached from Progress): every combo ever

@@ -1,4 +1,4 @@
-// What a session plays, as data (DESIGN.md §6): the prompt and the feedback
+// What a session plays, as data (MELODIES.md §6): the prompt and the feedback
 // after an answer, each a list of notes at offsets plus how long the cue runs
 // before the session moves on. Notes are register positions (semitones above
 // the tonic, §3.3); the audio edge adds the tonic's pitch. Pure TS.

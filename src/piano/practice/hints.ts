@@ -14,7 +14,7 @@ import {
 } from '../theory'
 import type { Prompt } from './prompts'
 
-// Progressive hints (DESIGN.md §6.4): recall first, answer later. Misses 1–2
+// Progressive hints (PIANO.md §6.4): recall first, answer later. Misses 1–2
 // mark the wrong played keys — or, when every played key is a chord tone,
 // name the failed constraint as text; miss 3+ reveals the example voicing.
 export const REVEAL_AFTER_MISSES = 3
@@ -71,7 +71,7 @@ export function computeHint(
   }
 }
 
-// Pattern rules are exact by nature (DESIGN.md §3.3) — the doubling/strict-
+// Pattern rules are exact by nature (PIANO.md §3.3) — the doubling/strict-
 // extra-notes settings don't apply. A held note whose pitch class isn't
 // anywhere in the pattern is unambiguously wrong (wrong-keys, same UX as the
 // constraint case); otherwise the pcs are all valid members but the *order*

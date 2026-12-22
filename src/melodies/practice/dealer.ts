@@ -1,4 +1,4 @@
-// What Notes and Speed deal next (DESIGN.md §5): a weighted draw from the
+// What Notes and Speed deal next (MELODIES.md §5): a weighted draw from the
 // dealable degrees, biased subtly toward recent misses and the degrees they
 // were confused with, never excluding any. Stateless — the session keeps the
 // played history and passes it in. Pure TS.

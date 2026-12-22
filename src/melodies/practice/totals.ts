@@ -1,4 +1,4 @@
-// All-time totals (DESIGN.md §5): how much each preset has been practiced in
+// All-time totals (MELODIES.md §5): how much each preset has been practiced in
 // each mode — sessions, answers, right answers and active time. Unlike the
 // stats they never roll off, and they rate nothing. Pure TS.
 

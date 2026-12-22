@@ -1,4 +1,4 @@
-// The session sheet's options (DESIGN.md §7.2), with the sanitizer that
+// The session sheet's options (MELODIES.md §7.2), with the sanitizer that
 // coerces whatever was saved into valid values field by field. Pure TS.
 
 import { DEFAULT_MELODY_LENGTH, MELODY_LENGTHS } from './melody'

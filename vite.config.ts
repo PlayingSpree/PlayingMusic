@@ -11,7 +11,7 @@ const pkg = JSON.parse(
 ) as { version: string }
 
 // The branch a build came from, so a deployed preview can say so on screen
-// (§7.1). GitHub Actions knows it without a git call; locally, ask git and
+// (DESIGN.md §2). GitHub Actions knows it without a git call; locally, ask git and
 // accept an empty string if this isn't a checkout.
 function currentBranch(): string {
   if (process.env.GITHUB_REF_NAME) return process.env.GITHUB_REF_NAME
@@ -29,8 +29,7 @@ function currentBranch(): string {
 // https://vite.dev/config/
 export default defineConfig({
   // Relative base so the built site works from any path — a GitHub Pages
-  // project page (/PlayingChord/), Netlify, or a plain file server (§2:
-  // "static site, deployable to GitHub Pages / Netlify").
+  // project page (/PlayingMusic/), Netlify, or a plain file server.
   base: './',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -39,19 +38,20 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // Installable and offline (§2). 'prompt' leaves a new service worker
+    // Installable and offline (DESIGN.md §5). 'prompt' leaves a new service worker
     // waiting instead of skipWaiting-and-reload, so an update never lands
-    // mid-session: it takes over once every window of the app has closed.
+    // mid-session: Home offers a reload (src/shared/pwa.ts registers it), or it
+    // takes over once every window of the app has closed.
     VitePWA({
       registerType: 'prompt',
-      injectRegister: 'script-defer',
+      injectRegister: false,
       // public/ PNGs (favicon, icons) come in through the glob below.
       includeManifestIcons: false,
       manifest: {
-        name: 'PlayingChord',
-        short_name: 'PlayingChord',
+        name: 'PlayingMusic',
+        short_name: 'PlayingMusic',
         description:
-          'Practice piano chords and scales with your MIDI keyboard. Runs entirely in the browser.',
+          'Practice piano chords and scales with your MIDI keyboard, and train your ear for melodies on any phone. Runs entirely in the browser.',
         start_url: './',
         scope: './',
         display: 'standalone',

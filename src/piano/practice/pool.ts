@@ -1,4 +1,4 @@
-// The pool a session draws from (DESIGN.md §4, §5): a preset resolved against
+// The pool a session draws from (PIANO.md §4, §5): a preset resolved against
 // the current library, expanded into combos, ordered for the unlock queue, and
 // paired with the §5.1 progress record that says which of it is in play.
 //

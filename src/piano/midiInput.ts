@@ -1,0 +1,118 @@
+// The piano side's platform edge (PIANO.md §8): the MIDI source, and what
+// listens to it. The stores stay decoupled — practice knows nothing about
+// MIDI, only about held-note sets.
+
+import {
+  SimulatedMidiSource,
+  WebMidiSource,
+  attachQwertyKeys,
+  type MidiSource,
+} from './midi'
+import { chime, metronome, piano, primeOnFirstGesture } from './audio'
+import { midiStore } from './store/midiStore'
+import { practiceStore } from './store/practiceStore'
+import { settingsStore } from './store/settingsStore'
+
+const simulated =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('midi') === 'sim'
+
+export function midiAvailable(): boolean {
+  return (
+    simulated ||
+    (typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator)
+  )
+}
+
+function createSource(): MidiSource {
+  if (simulated) {
+    const sim = new SimulatedMidiSource([
+      { id: 'sim', name: "Simulated keyboard (QWERTY A–', Z/X octave)" },
+    ])
+    attachQwertyKeys(sim)
+    return sim
+  }
+  return new WebMidiSource()
+}
+
+// Module-level singleton, like the stores: a source created per mount would
+// mean the piano sound's subscription and midiStore's own initialize() could
+// end up on two different instances under StrictMode's double-invoke.
+let source: MidiSource | null = null
+
+// Asks for the keyboard. Called when the piano side is opened rather than at
+// startup, so a Melodies-only player never sees the MIDI permission prompt
+// (DESIGN.md §2). Safe to call again.
+export function startMidi(): void {
+  if (source !== null) return
+  source = createSource()
+  void midiStore.getState().initialize(source)
+
+  // Piano: voices the user's own key presses with velocity (§9); noteOff
+  // always forwards regardless of the setting so toggling it off mid-hold
+  // can't leave a note ringing.
+  source.subscribe((event) => {
+    if (event.kind === 'noteOn') {
+      if (settingsStore.getState().settings.pianoSoundEnabled) {
+        piano.noteOn(event.note, event.velocity)
+      }
+    } else if (event.kind === 'noteOff') {
+      piano.noteOff(event.note)
+    }
+  })
+
+  // The context is primed on the first gesture because autoplay policy
+  // doesn't count MIDI input as one, and priming is shared by every
+  // instrument (§9).
+  if (midiAvailable()) primeOnFirstGesture()
+}
+
+// Every held-set change is judged (§6.2) and feeds active-time tracking (§7).
+// `elsewhere` says a session is running on the other side: keys played along
+// with it must not count its minutes twice (DESIGN.md §3). Returns a cleanup.
+export function connectPiano(elsewhere: () => boolean): () => void {
+  const unsubscribeMidi = midiStore.subscribe((state, prev) => {
+    if (state.heldNotes !== prev.heldNotes && !elsewhere()) {
+      practiceStore.getState().onHeldChange(state.heldNotes)
+    }
+    // A device switch (or unplug) means the old device's noteOffs will
+    // never arrive — silence anything still ringing from it.
+    if (state.activeDeviceId !== prev.activeDeviceId) {
+      piano.allNotesOff()
+    }
+  })
+
+  // Correct-chime: the transition into 'advancing' is exactly the ✔
+  // moment (§6.2). Fire-and-forget, so the flash never waits on audio. Song
+  // mode (§6.5) never enters 'advancing'; its beats drive the metronome click
+  // and a bar's first match plays the same ✔ chime, both keyed off the
+  // engine's monotonic counters.
+  const unsubscribePractice = practiceStore.subscribe((state, prev) => {
+    const chimeEnabled = () => settingsStore.getState().settings.chimeEnabled
+    if (
+      state.phase === 'advancing' &&
+      prev.phase !== 'advancing' &&
+      chimeEnabled()
+    ) {
+      chime.play()
+    }
+    if (state.song !== null) {
+      if (state.song.beat !== prev.song?.beat) {
+        metronome.tick(state.song.beatInBar === 0)
+      }
+      if (
+        prev.song !== null &&
+        state.song.hitCount > prev.song.hitCount &&
+        chimeEnabled()
+      ) {
+        chime.play()
+      }
+    }
+  })
+
+  return () => {
+    unsubscribeMidi()
+    unsubscribePractice()
+  }
+}

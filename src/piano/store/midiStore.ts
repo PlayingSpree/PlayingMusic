@@ -8,7 +8,7 @@ import type {
 } from '../midi'
 import { appStorage } from '../storage'
 
-// Remembers the last used device (DESIGN.md §6.1). Device ids can be
+// Remembers the last used device (PIANO.md §6.1). Device ids can be
 // unstable across sessions on some OSes, so matching falls back to the
 // device name. Persisted in the versioned schema (§8) — the Phase 2 plain
 // key migrates on first load.
@@ -30,7 +30,7 @@ export interface MidiStoreState {
   support: 'pending' | MidiSupport
   devices: MidiDeviceInfo[]
   // null while no device is connected — the practice view is replaced by a
-  // blocking "connect a keyboard" screen (DESIGN.md §6.1).
+  // blocking "connect a keyboard" screen (PIANO.md §6.1).
   activeDeviceId: string | null
   heldNotes: ReadonlySet<number>
   initialize(source: MidiSource): Promise<void>

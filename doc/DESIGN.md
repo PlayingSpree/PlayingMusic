@@ -1,0 +1,154 @@
+# PlayingMusic — Design Document
+
+One web app for learning music. **Chords** and **Scales** are practiced on a MIDI
+keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
+one streak count all of it.
+
+Spec version: **1.0.0** (2026-12-22). Revision history lives in
+[CHANGELOG.md](CHANGELOG.md).
+
+This document covers what the whole app shares. Each side has its own spec:
+
+- **[PIANO.md](PIANO.md)** — Chords and Scales, formerly PlayingChord.
+- **[MELODIES.md](MELODIES.md)** — Melodies, formerly PlayingMelodies.
+
+Where a side's spec and this one disagree, this one wins.
+
+---
+
+## 1. Goals
+
+- Be the one place to practice, whichever skill is up today, with one habit to keep.
+- Keep each side as good as it was alone. They share a Home, not a session flow: a
+  piano session is read from a music stand and a Melodies session is thumbed on a
+  phone, and one flow for both would suit neither.
+
+### Non-goals
+
+- **No backend or accounts.** Everything persists in the browser; moving it is a
+  backup file (§4). So the streak only adds up minutes from the *same* browser:
+  piano on a computer and Melodies on a phone are two streaks until there is a sync.
+- **No shared grades or progress.** A chord's grade and a degree's grade measure
+  different things, so nothing averages them.
+
+---
+
+## 2. Home, Settings and the shell
+
+```
+Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ Report ──▶ Home
+      ├─ Melodies ──▶ Melodies session (MELODIES.md §7) ──▶ Report ──▶ Home
+      └─ Settings
+```
+
+**Home** holds, top to bottom:
+
+- the name, the **build tag** (the spec version, plus the branch when it isn't
+  `master`, since previews deploy to the production URL), the MIDI device on the
+  piano side, and Settings;
+- **Update ready**, when a new version is waiting (§5). Only Home shows it, so it
+  never interrupts a session;
+- the **goal card** (§3): streak, today against the goal, the last 14 days;
+- the **Chords | Scales | Melodies** switch, then that side's own Home.
+
+**One switch of three, not two of two.** Piano | Ear with Chords | Scales under it
+stacks two switches to answer one question. "Ear" would also mean two things once
+chords are practiced by ear, which happens on the piano side.
+
+**Which one opens.** The last one picked. Before any pick: Melodies in a browser
+without Web MIDI (every iPhone), or where only Melodies was ever practiced;
+otherwise Chords.
+
+**MIDI is asked for when the piano side opens**, not at startup, so a Melodies-only
+player never sees the browser's permission prompt. Without MIDI the piano side can
+still be looked at — progress, settings — and starting a session says what's missing
+and that Melodies works.
+
+**Settings** opens with what is the whole app's, the daily goal and the backup (§4),
+then a tab for each side's own. It opens on the side Home was on.
+
+**Visual language** (reference mock: `doc/Prototype.dc.html`): dark navy surface,
+green primary action, chunky 2px-bordered cards with a hard offset shadow, Bricolage
+Grotesque, self-hosted. Feedback never relies on color alone.
+
+---
+
+## 3. The daily goal and the streak
+
+- One goal, in **active minutes** (default 10), and one streak: consecutive local
+  days that met it. A today that hasn't met it yet doesn't break the streak.
+- **Minutes from both sides add up.** Six on scales and four on melodies meet a
+  ten-minute goal.
+- Each side keeps its own rule for what counts as active (PIANO.md §7.6, MELODIES.md
+  §5), and its own daily records; the total is always derived, never stored, so it
+  can't disagree with them.
+- **No minute counts twice.** Piano keys played during a Melodies session sound, but
+  add nothing: that session is already counting.
+- Melodies' *Daily* length (MELODIES.md §7.2) runs for what is left of this goal,
+  piano minutes included. The piano side's *Daily* (PIANO.md §5.3) is a drill with a
+  length of its own and is not affected.
+
+---
+
+## 4. Saved data
+
+Three keys in `localStorage`: one per side, each with its own schema version and
+migrations, and one for the goal and the open side. Separate keys keep a side's
+migration from ever touching the other's data.
+
+**First launch takes over the separate apps' progress.** PlayingChord and
+PlayingMelodies are served from the same origin, so their saved state is readable.
+Each side copies its predecessor's while it has none of its own.
+
+- The old state is **only read**. The old apps keep working from their own copy, and
+  what is practiced there afterwards doesn't come over; a backup file from them does.
+- Where the two goals differ, **the lower one** is kept. Any day that met either goal
+  alone still meets it, so neither streak gets shorter. An app that was opened but
+  never practiced in has no say.
+- An iPhone home-screen app has storage of its own, so there the way over is a backup
+  file exported from the old app.
+
+**One backup file** holds the goal and both sides, each in the format its own app
+wrote. Files from either old app therefore restore too, replacing that side alone. A
+restore replaces rather than merges, says what it will replace, and asks first; it
+lands on both sides or neither. This machine's MIDI device is kept. Files from a
+newer version are refused rather than reset.
+
+---
+
+## 5. Platform
+
+- **Chords and Scales** need Web MIDI: Chrome, Edge, Opera, or Firefox with
+  permission; not Safari. **Melodies** needs only Web Audio, iPhone Safari first-class.
+- **Installable and offline.** A service worker precaches the whole build. The app
+  asks for persistent storage, since `localStorage` is the only copy of the stats.
+- **Updates never land mid-session.** A new version waits; Home's card switches to
+  it, or it takes over once every window has closed. The app looks for one on launch
+  and on returning to the foreground, since iOS resumes an installed app rather than
+  relaunching it.
+- **Audio** goes through one shared context, unlocked by the first tap. On iOS it is
+  declared as playback, so the silent switch doesn't mute it.
+
+---
+
+## 6. Structure
+
+`src/piano` and `src/melodies` **never import each other**. Both may use
+`src/shared`; only `src/app` knows both. Within a side, `theory/`, `practice/` and
+`storage/` stay pure TypeScript, tested directly.
+
+Same-named files on the two sides (`dealer`, `progress`, `stats`, `session`) are
+deliberately not merged: they solve different problems with the same words. Something
+moves to `shared/` when both sides need it to *be* the same, as the streak does, not
+because it looks alike.
+
+---
+
+## 7. Resolved Questions
+
+1. **One app, or two?** — *One.* They were split because Melodies needs iPhone Safari
+   and PlayingChord blocked browsers without MIDI. That block only ever stood in front
+   of a session, so inside one app it can stand in front of the piano sessions alone.
+2. **A launcher, one Home, or one merged flow?** — *One Home with a shared goal.* A
+   launcher is still two apps; one flow would need a session that suits both a music
+   stand and a thumb.

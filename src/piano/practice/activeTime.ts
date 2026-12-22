@@ -1,4 +1,4 @@
-// Active practice time (DESIGN.md §7, the Phase 7 "active minutes" rule):
+// Active practice time (PIANO.md §7, the Phase 7 "active minutes" rule):
 //
 //   Time accrues between consecutive interaction events — held-note-set
 //   changes reaching the practice store — whenever the gap between two

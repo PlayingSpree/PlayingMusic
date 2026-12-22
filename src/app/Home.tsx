@@ -1,0 +1,216 @@
+// Home (DESIGN.md §2): what belongs to the whole app on top — the build, a
+// waiting update, the goal and streak — then the Chords | Scales | Melodies
+// switch, and under it that side's own Home.
+
+import { useState } from 'react'
+import { DevicePicker } from '../piano/components/DevicePicker'
+import { PianoHome } from '../piano/components/PianoHome'
+import { usePractice as usePiano } from '../piano/store/practiceStore'
+import type { Side } from '../piano/practice'
+import { MelodiesHome } from '../melodies/components/MelodiesHome'
+import type { PresetId } from '../melodies/theory'
+import type { Part } from '../shared/appState'
+import { allDays, useApp } from '../shared/appStore'
+import {
+  computeStreak,
+  goalMinutesLeft,
+  lastDateKeys,
+  localDateKey,
+  meetsGoal,
+  minutesOn,
+} from '../shared/days'
+import { reloadToUpdate, useUpdateReady } from '../shared/pwa'
+import { cx } from '../shared/ui/cx'
+import { Card, RaisedButton } from '../shared/ui/ui'
+
+export function Home({
+  part,
+  onSettings,
+  onStartPiano,
+  onPianoSheet,
+  onProgress,
+  onMelodiesPreset,
+}: {
+  part: Part
+  onSettings: () => void
+  onStartPiano: () => void
+  onPianoSheet: () => void
+  onProgress: () => void
+  onMelodiesPreset: (id: PresetId) => void
+}) {
+  const updateReady = useUpdateReady()
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            PlayingMusic
+          </h1>
+          <BuildTag />
+        </div>
+        <span className="flex-1" />
+        {part === 'piano' && <DevicePicker />}
+        <RaisedButton size="sm" aria-label="Settings" onClick={onSettings}>
+          ⚙
+        </RaisedButton>
+      </header>
+
+      {updateReady && (
+        <Card className="flex items-center justify-between gap-3 border-info-border bg-info-tint p-4">
+          <span className="font-semibold text-info-light">Update ready</span>
+          <RaisedButton size="sm" variant="primary" onClick={reloadToUpdate}>
+            Reload
+          </RaisedButton>
+        </Card>
+      )}
+
+      <GoalCard />
+      <HomeSwitch part={part} />
+
+      {part === 'piano' ? (
+        <PianoHome
+          onStart={onStartPiano}
+          onOpenSheet={onPianoSheet}
+          onProgress={onProgress}
+        />
+      ) : (
+        <MelodiesHome onOpen={onMelodiesPreset} />
+      )}
+    </div>
+  )
+}
+
+// The spec version this build implements, under the wordmark. A build off any
+// branch but master also names the branch — that is the whole point on a
+// deployed preview, where the URL is the same as production's.
+function BuildTag() {
+  const preview = __APP_BRANCH__ !== '' && __APP_BRANCH__ !== 'master'
+  return (
+    <span className="text-[11px] font-semibold text-ink-muted sm:pb-1">
+      v{__APP_VERSION__}
+      {preview && (
+        <>
+          {' · '}
+          <b className="text-info">{__APP_BRANCH__}</b>
+        </>
+      )}
+    </span>
+  )
+}
+
+const CALENDAR_DAYS = 14
+
+// The streak, today against the goal, and the last two weeks (DESIGN.md §3):
+// minutes from either side, so it sits above the switch between them.
+function GoalCard() {
+  const goal = useApp((s) => s.goalMinutes)
+  // Read once per mount; Home remounts after every session.
+  const [{ days, todayKey }] = useState(() => ({
+    days: allDays(),
+    todayKey: localDateKey(new Date()),
+  }))
+  const today = minutesOn(days, todayKey)
+  const streak = computeStreak(days, goal, todayKey)
+  const left = goalMinutesLeft(days, goal, todayKey)
+
+  return (
+    <Card
+      aria-label="Daily goal"
+      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-8 sm:px-6"
+    >
+      <div className="flex flex-1 flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-lg font-extrabold">
+            {streak > 0 ? `🔥 ${streak}-day streak` : 'No streak yet'}
+          </span>
+          <span className="font-semibold text-ink-soft tabular-nums">
+            {Math.floor(today)} / {goal} min today
+          </span>
+        </div>
+        <div className="h-2.5 overflow-hidden rounded-full bg-track">
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${Math.min(100, (100 * today) / goal)}%` }}
+          />
+        </div>
+        <span className="text-sm text-ink-muted">
+          {left <= 0
+            ? 'Goal met for today'
+            : `${Math.ceil(left)} more min today ${streak > 0 ? 'keeps' : 'starts'} the streak`}
+        </span>
+      </div>
+      <div
+        role="img"
+        aria-label={`Goal met on ${
+          lastDateKeys(todayKey, CALENDAR_DAYS).filter((key) =>
+            meetsGoal(days[key], goal),
+          ).length
+        } of the last ${CALENDAR_DAYS} days`}
+        className="grid grid-cols-14 gap-[5px] sm:grid-cols-7"
+      >
+        {lastDateKeys(todayKey, CALENDAR_DAYS).map((key) => (
+          <span
+            key={key}
+            className={cx(
+              'block aspect-square rounded-md sm:w-[22px]',
+              meetsGoal(days[key], goal)
+                ? 'bg-primary'
+                : minutesOn(days, key) > 0
+                  ? 'bg-primary-tint'
+                  : 'bg-track',
+              key === todayKey && 'border-2 border-dashed border-info',
+            )}
+          />
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+const TABS: readonly { id: Side | 'melodies'; label: string }[] = [
+  { id: 'chords', label: 'Chords' },
+  { id: 'scales', label: 'Scales' },
+  { id: 'melodies', label: 'Melodies' },
+]
+
+// One switch for all three (DESIGN.md §2). Chords and Scales are the piano
+// store's own two sides, each with its own preset, so picking one sets both.
+function HomeSwitch({ part }: { part: Part }) {
+  const side = usePiano((s) => s.side)
+  const setSide = usePiano((s) => s.setSide)
+  const setPart = useApp((s) => s.setPart)
+  const open = part === 'piano' ? side : 'melodies'
+  const pick = (id: Side | 'melodies') => {
+    if (id === 'melodies') {
+      setPart('melodies')
+    } else {
+      setSide(id)
+      setPart('piano')
+    }
+  }
+  return (
+    <div
+      role="radiogroup"
+      aria-label="What to practice"
+      className="flex w-full max-w-[480px] flex-none overflow-hidden rounded-[14px] border-2 border-card-border"
+    >
+      {TABS.map(({ id, label }) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={open === id}
+          onClick={() => pick(id)}
+          className={cx(
+            'flex-1 py-2.5 text-[15px] transition-colors',
+            open === id
+              ? 'bg-primary font-extrabold text-primary-ink'
+              : 'font-semibold text-ink-muted hover:text-ink-soft',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}

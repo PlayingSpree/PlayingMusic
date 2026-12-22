@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { useMidi } from '../store/midiStore'
-import { Card, RaisedButton } from './ui'
+import { Card, RaisedButton } from '../../shared/ui/ui'
 
-// Gates the practice view behind MIDI availability (DESIGN.md §2, §6.1):
+// Gates the practice view behind MIDI availability (PIANO.md §2, §6.1):
 // unsupported browsers and no-device states get blocking screens — there is
 // no fallback input mode. Hot-plugging a device resumes automatically, and
 // the session it interrupted resumes with it (the store keeps it live across
@@ -31,8 +31,8 @@ export function MidiGate({
   if (support === 'unsupported') {
     return (
       <BlockingScreen
-        title="Web MIDI not supported"
-        body="This app needs the Web MIDI API — try Chrome or Edge."
+        title="Chords and scales need MIDI"
+        body="This browser can’t connect a MIDI keyboard — try Chrome or Edge. Melodies works right here."
         onBack={onBack}
       />
     )

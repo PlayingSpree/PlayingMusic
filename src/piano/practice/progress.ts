@@ -1,4 +1,4 @@
-// Flashcard-style unlock progress (DESIGN.md §5): a preset starts with only
+// Flashcard-style unlock progress (PIANO.md §5): a preset starts with only
 // its first few chords in play, and each pass — a grade risen to D or better
 // (§5.1) — opens the next, so a fixed number of not-yet-passed chords is
 // always being learned. The player can also open and

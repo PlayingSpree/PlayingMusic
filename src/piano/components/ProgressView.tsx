@@ -10,7 +10,6 @@ import {
   parseDateKey,
   PersistedComboStats,
   recordsForSide,
-  type DailyRecord,
 } from '../storage'
 import {
   allComboRows,
@@ -24,21 +23,22 @@ import {
   type HandStanding,
 } from '../practice'
 import { voicingLibrary } from '../theory'
-import { useSettings } from '../store/settingsStore'
+import { allDays, useApp } from '../../shared/appStore'
+import type { PracticeDays } from '../../shared/days'
 import { useLibrary } from '../store/libraryStore'
 import { usePractice } from '../store/practiceStore'
 import { noun, Noun } from './sides'
-import { Card, RaisedButton, SectionLabel } from './ui'
-import { cx } from './cx'
+import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
+import { cx } from '../../shared/ui/cx'
 
-// The Progress view (DESIGN.md §7.5, formerly History): persisted trends
+// The Progress view (PIANO.md §7.5, formerly History): persisted trends
 // across all sessions — the header stat cards, accuracy and time-to-correct
 // per day, the streak calendar, most-improved / needs-work chords, and the
 // lifetime best combo streak. Reads the persisted records once per mount;
 // practice is paused while it's open. It is the switched-to side's (§7.1),
-// titled so the side is never a guess: the header's streak, time and days are
-// shared — they come from the shared goal — and everything else, total
-// prompts included, is the side's own.
+// titled so the side is never a guess. The streak and the goal calendar are
+// the whole app's; time and days count chords and scales together, and
+// everything else, total prompts included, is the side's own.
 
 const TREND_DAYS = 30
 const CALENDAR_WEEKS = 12
@@ -69,7 +69,7 @@ export function ProgressView({
   onBack: () => void
   onChordStats: () => void
 }) {
-  const goalMinutes = useSettings((s) => s.settings.dailyGoalMinutes)
+  const goalMinutes = useApp((s) => s.goalMinutes)
   const customRules = useLibrary((s) => s.customRules)
   const side = usePractice((s) => s.side)
 
@@ -118,13 +118,16 @@ export function ProgressView({
     const standings = side === 'scales' ? handStandings(rows) : []
     const stats = new PersistedComboStats(appStorage)
     const allRecords = Object.values(dailyRecords)
+    // The goal, the streak and its calendar are the whole app's (DESIGN.md
+    // §3); the rest of this page is the piano's.
+    const days = allDays()
     return {
       accuracyDays,
       timeDays,
       calendarKeys: lastDateKeys(todayKey, CALENDAR_WEEKS * 7),
-      dailyRecords,
-      streak: computeStreak(dailyRecords, goalMinutes, todayKey),
-      bestStreak: computeBestStreak(dailyRecords, goalMinutes),
+      days,
+      streak: computeStreak(days, goalMinutes, todayKey),
+      bestStreak: computeBestStreak(days, goalMinutes),
       bestComboStreak:
         side === 'scales'
           ? appStorage.state.bestScaleComboStreak
@@ -159,14 +162,19 @@ export function ProgressView({
     <main className="min-h-screen bg-surface px-6 py-6 text-ink">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <header className="flex items-center gap-3.5">
-          <RaisedButton variant="outline" size="sm" onClick={onBack}>
+          <RaisedButton
+            variant="outline"
+            size="sm"
+            className="whitespace-nowrap"
+            onClick={onBack}
+          >
             ← Home
           </RaisedButton>
           <span className="text-2xl font-extrabold">
             {Noun(side, 1)} progress
           </span>
           <span className="flex-1" />
-          <span className="flex items-center gap-2 rounded-[14px] border-2 border-card-border bg-card px-3.5 py-1.5 text-sm font-extrabold">
+          <span className="flex items-center gap-2 whitespace-nowrap rounded-[14px] border-2 border-card-border bg-card px-3.5 py-1.5 text-sm font-extrabold">
             🔥 {data.streak}
           </span>
         </header>
@@ -180,11 +188,11 @@ export function ProgressView({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatCard label="Best streak" value={`${data.bestStreak} days`} />
               <StatCard
-                label="Total practice time"
+                label="Time at the piano"
                 value={formatHours(data.totalMinutes)}
               />
               <StatCard
-                label="Days practiced"
+                label="Days at the piano"
                 value={String(data.daysPracticed)}
               />
               <StatCard
@@ -221,7 +229,7 @@ export function ProgressView({
             <div className="grid gap-3 lg:grid-cols-[auto_1fr_1fr]">
               <StreakCalendar
                 days={data.calendarKeys}
-                records={data.dailyRecords}
+                records={data.days}
                 goalMinutes={goalMinutes}
               />
               <ComboList
@@ -364,7 +372,7 @@ function StreakCalendar({
   goalMinutes,
 }: {
   days: string[]
-  records: Readonly<Record<string, DailyRecord>>
+  records: PracticeDays
   goalMinutes: number
 }) {
   const firstDay = days[0]
@@ -390,9 +398,7 @@ function StreakCalendar({
         ))}
         {days.map((key) => {
           const record = records[key]
-          const practiced =
-            record !== undefined &&
-            (record.activeMinutes > 0 || record.prompts > 0)
+          const practiced = record !== undefined && record.activeMinutes > 0
           const met = meetsGoal(record, goalMinutes)
           const minutes = Math.round(record?.activeMinutes ?? 0)
           const label = `${shortDate(key)} — ${

@@ -1,4 +1,4 @@
-// Zustand app state (DESIGN.md §8).
+// Zustand app state (PIANO.md §8).
 export * from './midiStore'
 export * from './practiceStore'
 export * from './settingsStore'

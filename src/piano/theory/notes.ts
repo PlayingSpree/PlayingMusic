@@ -1,4 +1,4 @@
-// Pitch fundamentals (DESIGN.md §3.1): everything is MIDI note numbers
+// Pitch fundamentals (PIANO.md §3.1): everything is MIDI note numbers
 // (60 = middle C); a pitch class is 0–11 with C = 0.
 
 export type PitchClass = number

@@ -1,6 +1,6 @@
 import type { SessionMode } from '../practice'
 
-// The four session modes as the UI names them (DESIGN.md §7): Home's
+// The four session modes as the UI names them (PIANO.md §7): Home's
 // selector, the session sheet's segmented row and the Stage's session label
 // all read from here, so a mode is called the same thing wherever it appears.
 export const MODE_LABELS: Record<SessionMode, string> = {

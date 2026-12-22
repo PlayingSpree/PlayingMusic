@@ -1,4 +1,4 @@
-// The Report (DESIGN.md §7.4): accuracy; the preset's all-time totals in this
+// The Report (MELODIES.md §7.4): accuracy; the preset's all-time totals in this
 // mode and its last 30 days; the ratings this mode feeds, before and after;
 // the top 3 confusions;
 // anything newly passed or unlocked; the average response time; and the goal
@@ -15,9 +15,11 @@ import {
   type Star,
   type Totals,
 } from '../practice'
-import { practiceStore, usePractice, useSettings } from '../store'
+import { allDays, useApp } from '../../shared/appStore'
+import { minutesOn } from '../../shared/days'
+import { practiceStore, usePractice } from '../store'
 import { degreeLabel, type Degree } from '../theory'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 import { LastDays } from './LastDays'
 import {
   formatDuration,
@@ -28,7 +30,7 @@ import {
   MODE_LABELS,
   STAR_TEXT,
 } from './labels'
-import { Card, Chip, RaisedButton, SectionLabel } from './ui'
+import { Card, Chip, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -119,15 +121,18 @@ export function Report() {
   const session = usePractice((s) => s.session)
   const dailyRecords = usePractice((s) => s.records.dailyRecords)
   const allTotals = usePractice((s) => s.records.totals)
-  const goal = useSettings((s) => s.settings.goalMinutes)
+  const goal = useApp((s) => s.goalMinutes)
   // Read once per mount; Home and the Report remount after every session.
   const [todayKey] = useState(() => localDateKey(new Date()))
   if (session === null) return null
 
   const report = sessionReport(session)
   const { preset, options } = session.setup
-  const today = dailyRecords[todayKey]?.activeMinutes ?? 0
-  const streak = computeStreak(dailyRecords, goal, todayKey)
+  // Read each render: `dailyRecords` above re-renders it when a last minute
+  // lands.
+  const days = allDays()
+  const today = minutesOn(days, todayKey)
+  const streak = computeStreak(days, goal, todayKey)
   const { ratings } = report
   const totals = totalsOf(allTotals, preset.id, options.mode)
   const { close, start } = practiceStore.getState()

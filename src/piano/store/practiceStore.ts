@@ -69,8 +69,6 @@ import {
 } from '../theory'
 import {
   appStorage,
-  computeStreak,
-  localDateKey,
   PersistedBestStreak,
   PersistedComboStats,
   PersistedDailyActivity,
@@ -80,6 +78,13 @@ import {
   type DailyActivitySource,
   type PresetProgressSource,
 } from '../storage'
+import { allDays, goalMinutesNow } from '../../shared/appStore'
+import {
+  computeStreak,
+  localDateKey,
+  minutesOn,
+  type PracticeDays,
+} from '../../shared/days'
 import { settingsStore } from './settingsStore'
 import { libraryStore, type LibraryStoreState } from './libraryStore'
 
@@ -399,6 +404,10 @@ export interface PracticeStoreDeps {
   rng?: Rng
   now?: () => number
   settings?: () => PracticeSettings
+  // The goal and the days it is measured on are the whole app's: minutes on
+  // the melodies side count here too (DESIGN.md §3).
+  goalMinutes?: () => number
+  days?: () => PracticeDays
 }
 
 export function createPracticeStore({
@@ -412,6 +421,8 @@ export function createPracticeStore({
   rng = Math.random,
   now = Date.now,
   settings = () => settingsStore.getState().settings,
+  goalMinutes = goalMinutesNow,
+  days = () => activity.records(),
 }: PracticeStoreDeps = {}) {
   // What gets dealt next (§5): the upcoming preview, the no-repeat history it
   // is drawn against and the chords a mid-session unlock holds back (§5.1).
@@ -477,14 +488,14 @@ export function createPracticeStore({
   if (initialId === null) throw new Error('No presets defined')
   const initialPresets = sidePresets(side, initialKey)
 
-  const currentGoal = (): GoalProgress => ({
-    todayMinutes: activity.todayMinutes(),
-    streak: computeStreak(
-      activity.records(),
-      settings().dailyGoalMinutes,
-      localDateKey(new Date(now())),
-    ),
-  })
+  const currentGoal = (): GoalProgress => {
+    const all = days()
+    const todayKey = localDateKey(new Date(now()))
+    return {
+      todayMinutes: minutesOn(all, todayKey),
+      streak: computeStreak(all, goalMinutes(), todayKey),
+    }
+  }
 
   return createStore<PracticeStoreState>()((set, get) => {
     // One resolver per side, so a vanished preset falls back to one of its
@@ -1515,6 +1526,7 @@ const appVoicings = (): VoicingLibrary =>
 export const practiceStore = createPracticeStore({
   presets: appPresets,
   voicings: appVoicings,
+  days: allDays,
 })
 
 // Resolving a pool the app hasn't switched to (§7.2): what the session sheet

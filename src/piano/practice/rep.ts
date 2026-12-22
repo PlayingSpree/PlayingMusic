@@ -1,4 +1,4 @@
-// A rep, completed (DESIGN.md §3, §6.2, §7.3): one prompt from shown to its ✔.
+// A rep, completed (PIANO.md §3, §6.2, §7.3): one prompt from shown to its ✔.
 //
 // The ✔ is the moment everything about the rep is decided *and* recorded — the
 // flash, the per-combo record, the pass it may earn, the Report's log line — so

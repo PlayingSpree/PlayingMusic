@@ -1,5 +1,5 @@
 // Web Audio piano synth, ported from PlayingChord: the piano-ish voice for
-// test notes (DESIGN.md §8). PlayingChord's noteOn/noteOff followed a MIDI
+// test notes (MELODIES.md §8). PlayingChord's noteOn/noteOff followed a MIDI
 // keyboard; here every note's start and length are known up front, so a whole
 // cue is scheduled on the audio clock at once.
 
@@ -7,7 +7,7 @@ import {
   sharedAudioContext,
   volumeGain,
   type SharedAudioContext,
-} from './context'
+} from '../../shared/audio/context'
 
 // A note to play, `atMs` after the call.
 export interface PianoNote {

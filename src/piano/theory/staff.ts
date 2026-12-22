@@ -16,7 +16,7 @@ import {
   type SpelledNote,
 } from './spelling'
 
-// Grand-staff layout for a concrete voicing (DESIGN.md §3.4/§3.5): the pure
+// Grand-staff layout for a concrete voicing (PIANO.md §3.4/§3.5): the pure
 // half of the Phase 8 staff. The VexFlow component consumes this without any
 // spelling math of its own, so the "third of B major is D♯" class of logic
 // stays unit-testable here.

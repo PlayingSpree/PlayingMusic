@@ -1,4 +1,4 @@
-// MIDI wrapper contract (DESIGN.md §6.1): the app only ever talks to a
+// MIDI wrapper contract (PIANO.md §6.1): the app only ever talks to a
 // MidiSource, so real hardware and the simulated dev/test source are
 // interchangeable.
 

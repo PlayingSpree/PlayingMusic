@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PRACTICE_SETTINGS } from '../practice'
+import { PLAYINGCHORD_KEY } from '../../shared/appState'
 import { AppStorage, type KeyValueStore } from './appStorage'
-import { LEGACY_KEYS } from './migrate'
 import { defaultState, STATE_STORAGE_KEY } from './schema'
 
 function fakeKV(
@@ -17,9 +16,6 @@ function fakeKV(
       data.set(key, value)
       return true
     },
-    remove(key) {
-      data.delete(key)
-    },
   }
 }
 
@@ -31,35 +27,15 @@ describe('AppStorage', () => {
     expect(JSON.parse(kv.data.get(STATE_STORAGE_KEY)!)).toEqual(defaultState())
   })
 
-  it('migrates the legacy plain keys and removes them after a good write', () => {
-    const kv = fakeKV({
-      [LEGACY_KEYS.settings]: JSON.stringify({
-        ...DEFAULT_PRACTICE_SETTINGS,
-        autoAdvanceMs: 1200,
-      }),
-      [LEGACY_KEYS.device]: JSON.stringify({ id: 'd', name: 'Piano' }),
-      [LEGACY_KEYS.preset]: JSON.stringify({
-        presetId: 'diatonic',
-        diatonicKey: 7,
-      }),
-    })
+  it('takes over PlayingChord’s saved state, leaving the original alone', () => {
+    const saved = JSON.stringify({ ...defaultState(), bestComboStreak: 9 })
+    const kv = fakeKV({ [PLAYINGCHORD_KEY]: saved })
     const storage = new AppStorage(kv)
-    expect(storage.state.settings.autoAdvanceMs).toBe(1200)
-    expect(storage.state.lastMidiDevice?.name).toBe('Piano')
-    expect(storage.state.presetSelection?.presetId).toBe('diatonic')
-    expect(kv.data.has(LEGACY_KEYS.settings)).toBe(false)
-    expect(kv.data.has(LEGACY_KEYS.device)).toBe(false)
-    expect(kv.data.has(LEGACY_KEYS.preset)).toBe(false)
-  })
-
-  it('keeps the legacy keys when the versioned write fails', () => {
-    const kv = fakeKV(
-      { [LEGACY_KEYS.device]: JSON.stringify({ id: 'd', name: 'Piano' }) },
-      { failWrites: true },
-    )
-    const storage = new AppStorage(kv)
-    expect(storage.state.lastMidiDevice?.name).toBe('Piano') // still usable
-    expect(kv.data.has(LEGACY_KEYS.device)).toBe(true)
+    expect(storage.state.bestComboStreak).toBe(9)
+    storage.update((state) => ({ ...state, bestComboStreak: 12 }))
+    expect(kv.data.get(PLAYINGCHORD_KEY)).toBe(saved)
+    // From then on its own copy wins, whatever the old app goes on to do.
+    expect(new AppStorage(kv).state.bestComboStreak).toBe(12)
   })
 
   it('survives corrupted JSON at the state key', () => {

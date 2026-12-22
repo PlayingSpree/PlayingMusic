@@ -1,4 +1,4 @@
-// Per-preset unlock progress (DESIGN.md §4) and the mode gates it drives
+// Per-preset unlock progress (MELODIES.md §4) and the mode gates it drives
 // (§6). A fresh preset opens its starting degrees; once every open degree has
 // passed, the next one opens. Passing reads the newest end of the degree's
 // Notes outcomes in the preset (§4, §5), so a degree passed in Major still has

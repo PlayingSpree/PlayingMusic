@@ -1,4 +1,4 @@
-// What gets dealt next (DESIGN.md §5): the upcoming preview, the no-repeat
+// What gets dealt next (PIANO.md §5): the upcoming preview, the no-repeat
 // history it is drawn against, and the chords a mid-session unlock holds back
 // until the next session (§5.1). Pure TS.
 //

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SharedAudioContext } from './context'
+import { SharedAudioContext } from '../../shared/audio/context'
 import { Metronome } from './metronome'
 
 // A minimal structural fake of the Web Audio surface the metronome touches.

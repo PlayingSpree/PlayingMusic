@@ -3,8 +3,8 @@ import type { SimulatedMidiSource } from './simulatedMidiSource'
 // Dev-only helper (enabled via ?midi=sim): plays the simulated source from
 // the QWERTY home row, Ableton-style — A=C4 up to ' = F5, black keys on the
 // row above — with Z / X shifting the whole row an octave down / up, so the
-// two- and three-octave scale runs (DESIGN.md §3.6) are playable too. Not a
-// user-facing input mode (DESIGN.md non-goal §1).
+// two- and three-octave scale runs (PIANO.md §3.6) are playable too. Not a
+// user-facing input mode (PIANO.md non-goal §1).
 const KEY_TO_NOTE: Record<string, number> = {
   a: 60,
   w: 61,

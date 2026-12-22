@@ -1,4 +1,4 @@
-// Two-hand pattern voicing rules (DESIGN.md §3.3): a rule spells the voicing
+// Two-hand pattern voicing rules (PIANO.md §3.3): a rule spells the voicing
 // out as chord degrees from the bottom, per hand — e.g. LH 1-5, RH 1-2-5 —
 // rather than composing bass/span/doubling constraints. Pure degree
 // resolution and matching logic; realize.ts and matcher.ts hold the branches
@@ -57,7 +57,7 @@ export function resolvePattern(
 // could still become a full match by adding more notes, never removing any
 // — i.e. it embeds as an in-order subsequence of `target`. A held sequence
 // that isn't a subsequence has a note whose relative position can never be
-// fixed by pressing more keys (DESIGN.md §6.2's "no additional key press
+// fixed by pressing more keys (PIANO.md §6.2's "no additional key press
 // could fix it"). Also true for a length-equal exact match, since a
 // sequence is trivially a subsequence of itself.
 export function patternIsExtendable(

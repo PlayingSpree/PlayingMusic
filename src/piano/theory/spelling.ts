@@ -2,7 +2,7 @@ import { pitchClass, type PitchClass } from './notes'
 import { chordPitchClasses, type Chord, type ChordInterval } from './chordTypes'
 import type { Scale } from './scaleTypes'
 
-// Notation spelling (DESIGN.md §3.5): pitch classes alone can't drive the
+// Notation spelling (PIANO.md §3.5): pitch classes alone can't drive the
 // staff — the third of B major is D♯, not E♭. Letters and accidentals are
 // derived from the root's letter plus each interval's scale degree.
 
@@ -163,7 +163,7 @@ export function vexflowKeySpec(tonic: NoteSpelling): string {
   return `${tonic.letter}${mark}`
 }
 
-// Prompt display name (DESIGN.md §3.4): root + type id only — the voicing
+// Prompt display name (PIANO.md §3.4): root + type id only — the voicing
 // being drilled is shown separately, never folded into a slash-chord name.
 // Diatonic prompts pass their key-derived root spelling (§3.5).
 export function chordDisplayName(
@@ -210,7 +210,7 @@ export function spellVoicing(
   })
 }
 
-// Scale spelling (DESIGN.md §3.6): strictly by degree, each letter once, so
+// Scale spelling (PIANO.md §3.6): strictly by degree, each letter once, so
 // harmonic and melodic minor can need a double sharp (G♯ harmonic minor's
 // F𝄪). Tonics follow the key with the fewest accidentals — major scales the
 // major-key policy above, minor scales this one: C♯ F♯ G♯ E♭ B♭ minor. The

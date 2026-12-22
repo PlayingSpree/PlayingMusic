@@ -1,4 +1,4 @@
-// The session runner (DESIGN.md §3.2, §6): one session as a state machine,
+// The session runner (MELODIES.md §3.2, §6): one session as a state machine,
 // from Start to the Report. Pure TS with no timers and no audio — every step
 // takes the time it happens at and returns the next state plus the effects
 // the edge carries out: drone changes, cues to play, and when to call back

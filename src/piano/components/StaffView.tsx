@@ -18,7 +18,7 @@ import {
   type StaffNote,
 } from '../theory'
 
-// Grand staff for the prompt's example voicing (DESIGN.md §3.4): a
+// Grand staff for the prompt's example voicing (PIANO.md §3.4): a
 // standalone reference shown whenever the staff setting is on, in both
 // modes, independent of the keyboard's own miss-3 reveal (§6.4). All
 // spelling logic lives in theory/staff.ts — this component only turns the

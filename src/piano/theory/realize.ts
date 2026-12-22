@@ -10,7 +10,7 @@ import { resolvePattern } from './pattern'
 import type { Scale } from './scaleTypes'
 import type { ScaleShape } from './scaleShapes'
 
-// Picks one concrete, playable example voicing near middle C (DESIGN.md
+// Picks one concrete, playable example voicing near middle C (PIANO.md
 // §3.4). Deterministic; illustrative only — matching is always against the
 // rule, never against these notes. Returns null when no satisfying voicing
 // is found (the §4 preset-editor validation treats that as incompatible).
@@ -98,7 +98,7 @@ function realizePattern(
   return matches(shifted, chord, rule) ? shifted : null
 }
 
-// A scale prompt's example (DESIGN.md §3.6): the full run as MIDI notes, in
+// A scale prompt's example (PIANO.md §3.6): the full run as MIDI notes, in
 // playing order — up-and-down plays the top note once (C…C′…C). A `block`
 // gives its one octave ascending, tonic to tonic, which is also the line the
 // staff draws for every shape. The lowest tonic sits in the octave from

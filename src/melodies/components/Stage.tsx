@@ -1,4 +1,4 @@
-// The Stage (DESIGN.md §7.3): the session's progress, replay and quit on
+// The Stage (MELODIES.md §7.3): the session's progress, replay and quit on
 // top; in the middle what the session wants now — listening, an answer,
 // Melody's slots — or the feedback on the last answer;
 // the pad at the bottom, in reach of the thumb. While the app is in the
@@ -15,10 +15,10 @@ import {
 } from '../practice'
 import { practiceStore, usePractice } from '../store'
 import { degreeLabel, type Degree } from '../theory'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 import { formatMinutes } from './labels'
 import { Pad, type KeyMark } from './Pad'
-import { RaisedButton } from './ui'
+import { RaisedButton } from '../../shared/ui/ui'
 
 // Whether a prompt is open, or held open by a pause.
 function promptOpen(phase: SessionPhase): boolean {

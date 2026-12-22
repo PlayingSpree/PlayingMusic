@@ -1,4 +1,4 @@
-// Pure chord- and scale-theory core (DESIGN.md §3, §6.3): no DOM or MIDI
+// Pure chord- and scale-theory core (PIANO.md §3, §6.3): no DOM or MIDI
 // dependencies.
 export * from './notes'
 export * from './chordTypes'

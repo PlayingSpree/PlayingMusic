@@ -1,4 +1,4 @@
-// Mix-ups (DESIGN.md §4, §5): a preset whose degrees come from the player's
+// Mix-ups (MELODIES.md §4, §5): a preset whose degrees come from the player's
 // recent confusions instead of a fixed list. It reads the newest wrong answers
 // given in the other presets, takes their most frequent pairs and opens both
 // degrees of each, so confused degrees are drilled side by side. Built when a

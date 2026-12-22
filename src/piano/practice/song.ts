@@ -14,7 +14,7 @@ import type { Rng } from './generator'
 import { DIATONIC_QUALITIES, poolChords, type ChordPool } from './presets'
 import { sanitizeSongTempoBpm, type PracticeSettings } from './settings'
 
-// Song mode (DESIGN.md §6.5): a short progression drawn from the active
+// Song mode (PIANO.md §6.5): a short progression drawn from the active
 // preset's chord pool, looped against a metronome. Where the §6.2 lifecycle
 // is self-paced (the machine waits for the player), this engine is
 // clock-paced — the bar boundary judges and the music moves on whether the

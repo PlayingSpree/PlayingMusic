@@ -7,7 +7,7 @@ import {
 } from './voicingRules'
 import { patternIsExtendable, resolvePattern } from './pattern'
 
-// Global matching settings (DESIGN.md §6.3).
+// Global matching settings (PIANO.md §6.3).
 export interface MatchSettings {
   // When false, every rule's doubling behaves as 'exact'.
   allowOctaveDoubling: boolean
@@ -37,7 +37,7 @@ function effectiveDoubling(
   return settings.allowOctaveDoubling ? rule.doubling : 'exact'
 }
 
-// Rule-based matching (DESIGN.md §6.3): any voicing satisfying the rule
+// Rule-based matching (PIANO.md §6.3): any voicing satisfying the rule
 // counts — matching is never against a specific set of notes.
 export function matches(
   held: Iterable<number>,
@@ -90,7 +90,7 @@ export function matches(
   return true
 }
 
-// Definitive miss detection (DESIGN.md §6.2): true only when no *additional*
+// Definitive miss detection (PIANO.md §6.2): true only when no *additional*
 // key press could make the attempt succeed — a non-chord pitch class is held
 // (with strict extra notes on), the span max is exceeded, or doubling is
 // violated under 'exact'. Anything releasable-but-wrong (wrong bass, unmet

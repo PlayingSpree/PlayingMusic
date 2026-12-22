@@ -1,4 +1,4 @@
-// End-of-session Report derivations (DESIGN.md §7.4): pure TS, no DOM/MIDI.
+// End-of-session Report derivations (PIANO.md §7.4): pure TS, no DOM/MIDI.
 // The store gathers the raw session inputs (recorded events, daily records,
 // lifetime totals, unlock/pass tracking, goal snapshot) and this module turns
 // them into the SessionReport the ReportView renders — the session grade, the

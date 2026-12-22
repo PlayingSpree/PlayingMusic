@@ -1,8 +1,11 @@
-// Web Audio correct-chime (DESIGN.md §9): plays on ✔, independent of the
+// Web Audio correct-chime (PIANO.md §9): plays on ✔, independent of the
 // key-press piano sound. Playback is fire-and-forget so the ✔ flash never
 // waits on audio (§6.2): a context that isn't running yet (autoplay policy
 // still blocking) drops the chime instead of queueing a late one.
-import { sharedAudioContext, type SharedAudioContext } from './context'
+import {
+  sharedAudioContext,
+  type SharedAudioContext,
+} from '../../shared/audio/context'
 
 // Two quick sine partials — C6 then E6 — with a fast exponential decay: a
 // short, bright "ding" that stays pleasant at drill tempo.

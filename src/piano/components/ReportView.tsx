@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { usePractice } from '../store/practiceStore'
-import { useSettings } from '../store/settingsStore'
+import { useApp } from '../../shared/appStore'
 import {
   MODE_POLICY,
   dueDailyLeg,
@@ -8,12 +8,12 @@ import {
   type SessionReport,
   type Side,
 } from '../practice'
-import { Card, RaisedButton, SectionLabel } from './ui'
-import { cx } from './cx'
+import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
+import { cx } from '../../shared/ui/cx'
 import { gradeRing } from './grades'
 import { noun, Noun } from './sides'
 
-// The end-of-session Report (DESIGN.md §7.4): a full screen replacing the
+// The end-of-session Report (PIANO.md §7.4): a full screen replacing the
 // Draft-v5 summary modal. Headline + grade, the four stat cards with
 // trailing-baseline deltas and lifetime increments, an unlock banner, the
 // passed / still-shaky columns, the goal line, and Go again / Home. Learn
@@ -32,7 +32,7 @@ export function ReportView({
   // A session runs on one side and the Report shows before Home can switch
   // it, so the store's side is the session's (§7.4).
   const side = usePractice((s) => s.side)
-  const goalMinutes = useSettings((s) => s.settings.dailyGoalMinutes)
+  const goalMinutes = useApp((s) => s.goalMinutes)
   const setMode = usePractice((s) => s.setMode)
   const dailyPlan = usePractice((s) => s.dailyPlan)
   const prepareDaily = usePractice((s) => s.prepareDaily)

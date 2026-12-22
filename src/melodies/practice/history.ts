@@ -1,4 +1,4 @@
-// Day tallies and the last 30 days (DESIGN.md §5, §7.4): the all-time totals
+// Day tallies and the last 30 days (MELODIES.md §5, §7.4): the all-time totals
 // split by local day, per preset and mode, and what the Report's chart and
 // week-against-week headline are drawn from. Like the totals they count
 // practice that happened, rate nothing and never feed the dealer. Pure TS.

@@ -18,9 +18,6 @@ function fakeKV(): KeyValueStore {
       data.set(key, value)
       return true
     },
-    remove(key) {
-      data.delete(key)
-    },
   }
 }
 

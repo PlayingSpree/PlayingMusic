@@ -1,8 +1,11 @@
-// Web Audio metronome click for Song mode (DESIGN.md §6.5): one short tick
+// Web Audio metronome click for Song mode (PIANO.md §6.5): one short tick
 // per beat, beat 1 accented. Fire-and-forget like the chime — a context that
 // isn't running yet (autoplay policy still blocking) drops the tick instead
 // of queueing a late one; the visual beat pulse carries the tempo meanwhile.
-import { sharedAudioContext, type SharedAudioContext } from './context'
+import {
+  sharedAudioContext,
+  type SharedAudioContext,
+} from '../../shared/audio/context'
 
 // A brief high sine blip reads as a classic metronome click; the accent is
 // higher and louder so the bar turn is felt without watching the screen.

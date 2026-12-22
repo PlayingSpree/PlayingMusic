@@ -7,7 +7,7 @@ import type {
 } from './types'
 
 // Programmatic MidiSource for tests and hardware-free development
-// (DESIGN.md §6.1). Mirrors the real source's semantics: note events are
+// (PIANO.md §6.1). Mirrors the real source's semantics: note events are
 // only emitted while a device is active.
 export class SimulatedMidiSource implements MidiSource {
   private connected: MidiDeviceInfo[]

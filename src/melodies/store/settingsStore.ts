@@ -1,4 +1,4 @@
-// App settings (DESIGN.md §7.5), persisted in the versioned schema (§8). The
+// App settings (MELODIES.md §7.5), persisted in the versioned schema (§8). The
 // volumes are live: every change reaches the audio at once, mid-session too.
 
 import { createStore } from 'zustand/vanilla'
@@ -10,8 +10,6 @@ import { appStorage, type AppStorage } from '../storage'
 export interface SettingsStoreState {
   settings: Settings
   update(patch: Partial<Settings>): void
-  // Re-reads the stored settings, after an import replaced them.
-  reload(): void
 }
 
 export interface SettingsStoreDeps {
@@ -38,12 +36,6 @@ export function createSettingsStore({
       const settings = sanitizeSettings({ ...get().settings, ...patch })
       set({ settings })
       storage.update((state) => ({ ...state, settings }))
-      sound.setVolumes(volumesOf(settings))
-    },
-
-    reload() {
-      const { settings } = storage.state
-      set({ settings })
       sound.setVolumes(volumesOf(settings))
     },
   }))

@@ -1,4 +1,4 @@
-// Custom-content helpers for the Phase 9 editors (DESIGN.md §4, §7): id
+// Custom-content helpers for the Phase 9 editors (PIANO.md §4, §7): id
 // generation for user-created rules/presets and the preset-editor
 // compatibility validation. Pure TS — the editors render what this reports.
 

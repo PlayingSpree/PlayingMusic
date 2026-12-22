@@ -1,4 +1,4 @@
-// The practice core (DESIGN.md §3.2–§6): stats, confusions, Mix-ups, unlocking, the
+// The practice core (MELODIES.md §3.2–§6): stats, confusions, Mix-ups, unlocking, the
 // dealer, melodies, grading, the session runner, daily and active time, and
 // settings. Pure TS.
 export * from './stats'

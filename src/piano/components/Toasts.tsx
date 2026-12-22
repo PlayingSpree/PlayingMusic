@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { usePractice } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
 import { MODE_POLICY } from '../practice'
-import { cx } from './cx'
+import { cx } from '../../shared/ui/cx'
 import { noun } from './sides'
 
-// The transient in-session notice (DESIGN.md §7.3): the §5 unlock toast naming
+// The transient in-session notice (PIANO.md §7.3): the §5 unlock toast naming
 // the chords an unlock just opened. Hidden in Song mode, which isn't
 // unlock-gated (§6.5). The grade-up notice used to share this slot on a timer
 // of its own; it now rides the ✔ flash under the feedback pill (§7.3), where

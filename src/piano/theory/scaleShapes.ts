@@ -1,6 +1,6 @@
 import type { ScaleType } from './scaleTypes'
 
-// Shapes are the scale's counterpart of a voicing rule (DESIGN.md §3.6):
+// Shapes are the scale's counterpart of a voicing rule (PIANO.md §3.6):
 // *how* a scale is played. A fixed built-in library — the space is small and
 // every point in it is listed, so there is no shape builder.
 

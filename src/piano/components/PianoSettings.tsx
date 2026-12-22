@@ -8,7 +8,6 @@ import {
   DAILY_CHORD_SHARES,
   LEARNING_AT_ONCE,
   describeVoicingRule,
-  MAX_DAILY_GOAL_MINUTES,
   MAX_DELAY_MS,
   poolChords,
   type ChordNameSize,
@@ -16,16 +15,7 @@ import {
   poolScales,
   type Preset,
 } from '../practice'
-import {
-  appStorage,
-  exportBackupJson,
-  localDateKey,
-  parseBackup,
-  restoredState,
-  type BackupParseResult,
-  type ImportResult,
-  type PersistedState,
-} from '../storage'
+import type { ImportResult } from '../storage'
 import { useSettings } from '../store/settingsStore'
 import { useLibrary } from '../store/libraryStore'
 import { practiceStore } from '../store/practiceStore'
@@ -33,57 +23,52 @@ import { DevicePicker } from './DevicePicker'
 import { VoicingBuilder } from './VoicingBuilder'
 import { PresetEditor } from './PresetEditor'
 import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
-import { Card, Chip, RaisedButton, Stepper, Toggle } from './ui'
-import { cx } from './cx'
+import { Card, Chip, Stepper, Toggle } from '../../shared/ui/ui'
+import { saveFile } from '../../shared/ui/saveFile'
+import { cx } from '../../shared/ui/cx'
 import { formatMinutes } from './daily'
 
-// The §7.6 settings screen, grouped into cards: Sound / Notation / Matching &
-// timing / Goal & unlocks / Voicing rules / Presets. Mode sub-settings and the
-// session length live in the session sheet (§7.2), not here — except daily
-// practice's cap, since daily isn't started from the sheet (§5.3). The Phase 9
-// library — voicing builder, preset editor, JSON import/export — keeps its
-// behavior; only the chrome is restyled.
+// The piano side's settings (PIANO.md §7.6), a tab of the app's Settings,
+// grouped into cards: Sound / Notation / Matching & timing / Daily practice &
+// unlocks / Voicing rules / Presets / Preset library. The daily goal and the
+// backup are the app's (DESIGN.md §2). Mode sub-settings and the session
+// length live in the session sheet (§7.2), not here — except daily practice's
+// cap, since daily isn't started from the sheet (§5.3).
 
 type Editing =
   | { kind: 'rule'; rule: VoicingRule | null } // null = new
   | { kind: 'preset'; preset: Preset | null }
   | null
 
-export function SettingsView({ onBack }: { onBack: () => void }) {
+export function PianoSettings() {
   const [editing, setEditing] = useState<Editing>(null)
 
   return (
-    <main className="min-h-screen bg-surface px-6 py-6 text-ink">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-        <header className="flex items-center gap-3.5">
-          <RaisedButton variant="outline" size="sm" onClick={onBack}>
-            ← Home
-          </RaisedButton>
-          <span className="text-2xl font-extrabold">Settings</span>
-          <span className="flex-1" />
-          <DevicePicker />
-        </header>
-
-        <div className="grid gap-3 lg:grid-cols-2">
-          <SoundSection />
-          <NotationSection />
-          <MatchingSection />
-          <GoalSection />
-        </div>
-
-        <VoicingRulesSection
-          editing={editing?.kind === 'rule' ? editing : null}
-          onEdit={(rule) => setEditing({ kind: 'rule', rule })}
-          onClose={() => setEditing(null)}
-        />
-        <PresetsSection
-          editing={editing?.kind === 'preset' ? editing : null}
-          onEdit={(preset) => setEditing({ kind: 'preset', preset })}
-          onClose={() => setEditing(null)}
-        />
-        <ImportExportSection />
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3 text-sm font-semibold text-ink-soft">
+        MIDI keyboard
+        <DevicePicker />
       </div>
-    </main>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <SoundSection />
+        <NotationSection />
+        <MatchingSection />
+        <DailySection />
+      </div>
+
+      <VoicingRulesSection
+        editing={editing?.kind === 'rule' ? editing : null}
+        onEdit={(rule) => setEditing({ kind: 'rule', rule })}
+        onClose={() => setEditing(null)}
+      />
+      <PresetsSection
+        editing={editing?.kind === 'preset' ? editing : null}
+        onEdit={(preset) => setEditing({ kind: 'preset', preset })}
+        onClose={() => setEditing(null)}
+      />
+      <LibrarySection />
+    </div>
   )
 }
 
@@ -275,29 +260,11 @@ const SHARE_LABEL: Record<number, string> = {
   0: 'All scales',
 }
 
-function GoalSection() {
+function DailySection() {
   const settings = useSettings((s) => s.settings)
   const update = useSettings((s) => s.update)
-  const setGoal = (minutes: number) => {
-    update({ dailyGoalMinutes: minutes })
-    practiceStore.getState().refreshGoal() // streak is derived against the goal
-  }
   return (
-    <SettingsCard title="Goal & unlocks" hint="what keeps the streak alive">
-      <Row label="Daily goal">
-        <Stepper
-          label="daily goal minutes"
-          value={`${settings.dailyGoalMinutes} min`}
-          decDisabled={settings.dailyGoalMinutes <= 1}
-          incDisabled={settings.dailyGoalMinutes >= MAX_DAILY_GOAL_MINUTES}
-          // Clamped, not sanitized after the fact: a 5-minute goal stepping
-          // down lands on the 1-minute floor instead of asking for 0.
-          onDecrement={() =>
-            setGoal(Math.max(1, settings.dailyGoalMinutes - 5))
-          }
-          onIncrement={() => setGoal(settings.dailyGoalMinutes + 5)}
-        />
-      </Row>
+    <SettingsCard title="Daily practice & unlocks">
       {/* How long daily practice runs (§5.3), and how that time splits
           between its chord leg and its scale leg — standing preferences, so
           they live here rather than in the sheet. */}
@@ -570,24 +537,13 @@ function PresetsSection({
 }
 
 // Hands the browser a JSON file to save.
-function downloadJson(json: string, filename: string) {
-  const blob = new Blob([json], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
-
-function ImportExportSection() {
+function LibrarySection() {
   return (
     <SettingsCard
-      title="Import / export"
-      hint="library merges into this browser (§4) · backup replaces everything (§8)"
+      title="Preset library"
+      hint="share custom presets and voicing rules — an import merges into yours"
     >
       <LibraryTransferRow />
-      <BackupRow />
     </SettingsCard>
   )
 }
@@ -613,7 +569,7 @@ function LibraryTransferRow() {
         <span className="w-16 text-sm text-ink-soft">Library</span>
         <SmallButton
           onClick={() =>
-            downloadJson(exportJson(), 'playingchord-library.json')
+            void saveFile(exportJson(), 'playingmusic-library.json')
           }
           title={empty ? 'Nothing custom to export yet' : undefined}
         >
@@ -637,93 +593,6 @@ function LibraryTransferRow() {
       {result && <ImportReport result={result} />}
     </div>
   )
-}
-
-// A restore is two steps: picking a file shows what it holds, and only the
-// explicit Replace overwrites this browser's progress — then the page reloads,
-// since every store took its copy of the state at startup.
-function BackupRow() {
-  const fileInput = useRef<HTMLInputElement>(null)
-  const [parsed, setParsed] = useState<BackupParseResult | null>(null)
-  const [writeFailed, setWriteFailed] = useState(false)
-
-  const backUp = () => {
-    const now = new Date()
-    downloadJson(
-      exportBackupJson(appStorage.state, now),
-      `playingchord-backup-${localDateKey(now)}.json`,
-    )
-  }
-
-  const onFile = async (file: File | undefined) => {
-    if (!file) return
-    setWriteFailed(false)
-    setParsed(parseBackup(await file.text()))
-  }
-
-  const restore = (state: PersistedState) => {
-    if (appStorage.replace(restoredState(state, appStorage.state))) {
-      window.location.reload()
-    } else {
-      setWriteFailed(true)
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="w-16 text-sm text-ink-soft">Backup</span>
-        <SmallButton onClick={backUp}>Back up everything</SmallButton>
-        <SmallButton onClick={() => fileInput.current?.click()}>
-          Restore backup…
-        </SmallButton>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,application/json"
-          className="hidden"
-          aria-label="Restore backup file"
-          onChange={(e) => {
-            void onFile(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-      </div>
-      {parsed && !parsed.ok && (
-        <p className="text-sm text-danger">✘ {parsed.error}</p>
-      )}
-      {parsed?.ok && (
-        <div className="flex flex-col gap-2 text-sm">
-          <p className="text-ink-soft">
-            {describeBackup(parsed.state, parsed.exportedAt)}
-          </p>
-          <p className="text-info-light">
-            ⚠ Restoring replaces all progress, settings and custom presets on
-            this browser.
-          </p>
-          <div className="flex items-center gap-2">
-            <SmallButton onClick={() => restore(parsed.state)}>
-              Replace &amp; reload
-            </SmallButton>
-            <SmallButton onClick={() => setParsed(null)}>Cancel</SmallButton>
-          </div>
-          {writeFailed && (
-            <p className="text-danger">
-              ✘ Couldn’t save to this browser’s storage — nothing was changed.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function describeBackup(state: PersistedState, exportedAt: string | null) {
-  const days = Object.keys(state.dailyRecords).length
-  const presets = state.customPresets.length
-  const when =
-    exportedAt === null ? '' : ` from ${new Date(exportedAt).toLocaleString()}`
-  return `Backup${when}: ${days} practice day${days === 1 ? '' : 's'}, ${presets} custom preset${presets === 1 ? '' : 's'}.`
 }
 
 function ImportReport({ result }: { result: ImportResult }) {
