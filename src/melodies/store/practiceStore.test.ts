@@ -21,6 +21,7 @@ import {
   type Degree,
   type BuiltInPresetId,
 } from '../theory'
+import { fakeBrowser } from '../../shared/testing'
 import { createPracticeStore } from './practiceStore'
 import { memoryStorage, recordingSound } from './testing'
 
@@ -46,8 +47,11 @@ function allPassed(id: BuiltInPresetId): PresetProgress {
 // tests turn it on.
 const NO_KEY_CUE: Settings = { ...DEFAULT_SETTINGS, keyCue: false }
 
-function setup(progress?: PresetProgress, settings = NO_KEY_CUE) {
-  const storage = memoryStorage()
+function setup(
+  progress?: PresetProgress,
+  settings = NO_KEY_CUE,
+  storage = memoryStorage(),
+) {
   if (progress) {
     storage.update((state) => ({
       ...state,
@@ -610,5 +614,52 @@ describe('practiceStore', () => {
     expect(t.storage.state.presetProgress.major).toBeUndefined()
     // The totals count practice that happened, so they stay.
     expect(records.totals).toEqual({ major: { notes: totals } })
+  })
+})
+
+describe('two windows (DESIGN.md §4)', () => {
+  const open = () => {
+    const browser = fakeBrowser()
+    const window = () => setup(undefined, NO_KEY_CUE, memoryStorage(browser))
+    return { one: window(), two: window() }
+  }
+
+  it('keeps what both practiced, in the same preset at once', () => {
+    const { one, two } = open()
+    one.start()
+    two.start()
+    vi.advanceTimersByTime(SETTLE_MS)
+    one.answerWrong()
+    two.answerWrong()
+    const { totals, presetStats, confusions, dailyRecords } = two.storage.state
+    expect(one.storage.state).toEqual(two.storage.state)
+    expect(totals.major?.notes).toMatchObject({ sessions: 2, answered: 2 })
+    expect(confusions).toHaveLength(2)
+    const outcomes = Object.values(presetStats.major ?? {}).flatMap(
+      (stats) => stats.outcomes,
+    )
+    expect(outcomes).toEqual([false, false])
+    const [day] = Object.values(dailyRecords)
+    expect(day?.activeMinutes).toBeCloseTo((2 * SETTLE_MS) / 60_000)
+  })
+
+  it('shows the other window’s records', () => {
+    const { one, two } = open()
+    one.start()
+    vi.advanceTimersByTime(SETTLE_MS)
+    one.answerWrong()
+    expect(two.store.getState().records.confusions).toHaveLength(1)
+  })
+
+  it('survives the other window resetting the preset mid-Speed', () => {
+    const browser = fakeBrowser()
+    const one = setup(allPassed('major'), NO_KEY_CUE, memoryStorage(browser))
+    const two = setup(undefined, NO_KEY_CUE, memoryStorage(browser))
+    one.start({ mode: 'speed' })
+    vi.advanceTimersByTime(SETTLE_MS)
+    two.store.getState().resetPreset('major')
+    one.answerRight()
+    vi.advanceTimersByTime(RIGHT_FEEDBACK_MS)
+    expect(one.phase()?.kind).toBe('answering')
   })
 })

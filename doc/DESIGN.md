@@ -4,7 +4,7 @@ One web app for learning music. **Chords** and **Scales** are practiced on a MID
 keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.0.0** (2026-12-22). Revision history lives in
+Spec version: **1.1.0** (2026-12-22). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -83,7 +83,8 @@ Grotesque, self-hosted. Feedback never relies on color alone.
   §5), and its own daily records; the total is always derived, never stored, so it
   can't disagree with them.
 - **No minute counts twice.** Piano keys played during a Melodies session sound, but
-  add nothing: that session is already counting.
+  add nothing: that session is already counting. With the app open in several windows
+  the keyboard plays into the one used last, since all of them hear it.
 - Melodies' *Daily* length (MELODIES.md §7.2) runs for what is left of this goal,
   piano minutes included. The piano side's *Daily* (PIANO.md §5.3) is a drill with a
   length of its own and is not affected.
@@ -95,6 +96,11 @@ Grotesque, self-hosted. Feedback never relies on color alone.
 Three keys in `localStorage`: one per side, each with its own schema version and
 migrations, and one for the goal and the open side. Separate keys keep a side's
 migration from ever touching the other's data.
+
+**Several windows share them.** Each window works from its own copy, so before saving
+it takes over what another has saved since, and a running session carries on from the
+combined records. A window left open across an update that changed a schema stops
+saving rather than resetting data it can't read.
 
 **First launch takes over the separate apps' progress.** PlayingChord and
 PlayingMelodies are served from the same origin, so their saved state is readable.
@@ -109,7 +115,9 @@ Each side copies its predecessor's while it has none of its own.
   file exported from the old app.
 
 **One backup file** holds the goal and both sides, each in the format its own app
-wrote. Files from either old app therefore restore too, replacing that side alone. A
+wrote. Files from either old app therefore restore too, replacing that side alone and
+bringing their goal by the first launch's rule: the lower one where the other side was
+practiced, else the file's. A
 restore replaces rather than merges, says what it will replace, and asks first; it
 lands on both sides or neither. This machine's MIDI device is kept. Files from a
 newer version are refused rather than reset.

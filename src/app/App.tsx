@@ -25,6 +25,7 @@ import {
 import { appStorage as melodiesStorage } from '../melodies/storage'
 import type { PresetId } from '../melodies/theory'
 import { useApp } from '../shared/appStore'
+import { windowInUse } from '../shared/windowInUse'
 import { Home } from './Home'
 import { defaultPart } from './part'
 import { Screen } from './Screen'
@@ -56,7 +57,7 @@ export default function App() {
   )
   const part = useApp((s) => s.part) ?? guess
 
-  useEffect(() => connectPiano(melodiesRunning), [])
+  useEffect(() => connectPiano(() => melodiesRunning() || !windowInUse()), [])
   useEffect(() => {
     if (part === 'piano') startMidi()
   }, [part])

@@ -18,6 +18,7 @@ import {
   feedbackSettings,
   freshProgress,
   goalMinutesLeft,
+  isModeOpen,
   resolvePreset,
   isEmptyDayTally,
   isEmptyTotals,
@@ -44,6 +45,7 @@ import {
   type Cue,
   type CueSlot,
   type Mode,
+  type PresetProgress,
   type Settings,
 } from '../practice'
 import { appStorage, type AppStorage, type PersistedState } from '../storage'
@@ -52,6 +54,7 @@ import {
   isBuiltInPresetId,
   type BuiltInPresetId,
   type Degree,
+  type Preset,
   type PresetId,
 } from '../theory'
 import { allDays, goalMinutesNow } from '../../shared/appStore'
@@ -124,6 +127,22 @@ function recordsOf(state: PersistedState): PracticeRecords {
   return { presetStats, confusions, presetProgress, totals, dailyRecords }
 }
 
+// The records a session in this preset works on. Mix-ups saves no progress,
+// so its own is passed in.
+function practiceIn(
+  records: PracticeRecords,
+  preset: Preset,
+  unsaved: PresetProgress,
+): PracticeSlice {
+  return {
+    degreeStats: statsOf(records.presetStats, preset.id),
+    confusions: records.confusions,
+    progress: isBuiltInPresetId(preset.id)
+      ? (records.presetProgress[preset.id] ?? freshProgress(preset))
+      : unsaved,
+  }
+}
+
 export function createPracticeStore({
   storage = appStorage,
   sound = appSound,
@@ -133,7 +152,7 @@ export function createPracticeStore({
   now = () => Date.now(),
   rng = Math.random,
 }: PracticeStoreDeps = {}) {
-  return createStore<PracticeStoreState>()((set, get) => {
+  const store = createStore<PracticeStoreState>()((set, get) => {
     const timers = new Set<ReturnType<typeof setTimeout>>()
 
     function clearTimers(): void {
@@ -262,6 +281,7 @@ export function createPracticeStore({
     }
 
     function step(run: (state: SessionState) => SessionStep): void {
+      storage.refresh() // before the session's own copy of the records is used
       const before = get().session
       if (before === null) return
       const { state, effects } = run(before)
@@ -284,18 +304,12 @@ export function createPracticeStore({
       start(presetId, options) {
         clearTimers()
         sound.silence()
+        storage.refresh()
         const { records } = get()
         const preset = resolvePreset(presetId, records.confusions)
         if (preset === null) return
         // Mix-ups keeps no progress: each session opens its degrees fresh.
-        const stored = isBuiltInPresetId(presetId)
-          ? records.presetProgress[presetId]
-          : undefined
-        const practice: PracticeSlice = {
-          degreeStats: statsOf(records.presetStats, presetId),
-          confusions: records.confusions,
-          progress: stored ?? freshProgress(preset),
-        }
+        const practice = practiceIn(records, preset, freshProgress(preset))
         const { register, keyCue } = settings()
         const todayKey = localDateKey(new Date(now()))
         const left = goalMinutesLeft(days(), goalMinutes(), todayKey)
@@ -373,6 +387,22 @@ export function createPracticeStore({
       },
     }
   })
+
+  // Another window saved (DESIGN.md §4). A running session goes on from the
+  // new records: every answer it graded is in them already, and writing its
+  // own older copy back would undo the other window's. Unless they no longer
+  // allow its mode — the preset was reset there — which it plays out first.
+  storage.onAdopt(() => {
+    const records = recordsOf(storage.state)
+    store.setState({ records })
+    const { session } = store.getState()
+    if (session === null) return
+    const { preset, options } = session.setup
+    const practice = practiceIn(records, preset, session.practice.progress)
+    if (!isModeOpen(preset, practice.progress, options.mode)) return
+    store.setState({ session: { ...session, practice } })
+  })
+  return store
 }
 
 export const practiceStore = createPracticeStore({ days: allDays })

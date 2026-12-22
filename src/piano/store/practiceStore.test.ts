@@ -1861,6 +1861,40 @@ describe('practiceStore — daily practice (§5.3)', () => {
     expect(activity.todayDailyMinutes().scales).toBe(0)
   })
 
+  it('credits a leg only with what is played in its session', () => {
+    const activity = new InMemoryDailyActivity()
+    const s = setup(
+      {
+        presets: withScales,
+        progress: bothPassed(),
+        settings: splitSettings(0.5),
+        activity,
+      },
+      false,
+    )
+    const noodle = () => {
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(20_000)
+        s.press(60)
+        s.releaseAll()
+      }
+    }
+    s.store.getState().prepareDaily()
+    s.press(60)
+    s.releaseAll()
+    vi.advanceTimersByTime(4_000) // short of a flush, so still buffered
+    s.press(60)
+    s.releaseAll()
+    enterStage(s)
+    s.store.getState().endSession()
+    expect(activity.todayDailyMinutes().chords).toBe(0)
+
+    s.store.getState().dismissReport()
+    noodle() // on the Report or Home, Daily still the mode
+    expect(activity.todayDailyMinutes()).toEqual({ chords: 0, scales: 0 })
+    expect(activity.todayMinutes()).toBeCloseTo(2, 0) // the goal still counts it
+  })
+
   it('switches to the due leg and back to the side Home was on (§7.1)', () => {
     const activity = new InMemoryDailyActivity()
     const s = setup(

@@ -9,6 +9,20 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.1.0 — 2026-12-22 — Progress that stays put
+
+Fixes to what is saved and counted, from a bug hunt after the merge.
+
+- Several open windows no longer overwrite each other's progress, settings or goal
+  (§4), and the keyboard plays only into the one used last (§3).
+- Restoring an old app's backup brings its daily goal, so its streak survives (§4).
+- Melodies: listening counts as practice, so long, slow melodies no longer lose their
+  time (MELODIES.md §5).
+- Playing after a Daily session no longer counts towards its legs (PIANO.md §5.3).
+- A stand-in MIDI device no longer replaces the remembered keyboard (PIANO.md §6.1).
+- Song counts in again after the computer sleeps instead of recording misses
+  (PIANO.md §6.5).
+
 ## 1.0.0 — 2026-12-22 — One app
 
 PlayingChord 10.17.0 and PlayingMelodies 0.21.0 become PlayingMusic.

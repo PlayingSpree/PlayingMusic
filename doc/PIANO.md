@@ -682,7 +682,9 @@ because it is today, not because you picked anything (`practice/daily.ts`).
   has already played today** — fixed when the leg starts, since its own minutes
   count against it as it goes. A leg ended early resumes with its remainder; a
   finished one doesn't run again; Start picks up at the first leg with time
-  left, and once both are played out Daily is **done for today**. Within ten
+  left, and once both are played out Daily is **done for today**. Only its own
+  session's minutes count for a leg; playing on the Report or Home afterwards goes
+  to the goal alone. Within ten
   seconds of its share a leg counts as done, rather than coming back as a
   seconds-long session.
 - **Keep going** is what Daily offers once today's legs are done: the same
@@ -797,7 +799,10 @@ the pass bar (`practice/learnLoop.ts`).
 
 - `midi.ts` module wraps Web MIDI: device enumeration, hot-plug events, note-on/note-off
   → a reactive "currently held notes" set (`Set<number>` of MIDI note numbers).
-- Device picker UI when more than one input exists; last device remembered.
+- Device picker UI when more than one input exists; last device remembered. While that
+  one is off, another connected input stands in without being remembered, and gives way
+  when it comes back: an audio interface's always-present port must not take the
+  keyboard's place for good.
 - **No device connected:** a blocking "connect a MIDI keyboard" screen replaces the
   **Stage** (§7.3) — Home, Progress, and Settings stay browsable without a device;
   starting a session without one shows the gate instead, and hot-plug resumes
@@ -956,7 +961,9 @@ queue of §5 is not used.
 **Timing.** One chord per bar, fixed at **4 beats**; tempo is a BPM setting (default
 60, range 40–140). A metronome click (accented beat 1) runs throughout — a small
 addition to `src/audio/` beside the chime. Every new progression starts with a
-**one-bar count-in**.
+**one-bar count-in**. If the clock stood still for a bar or more — the computer slept —
+the song counts in afresh and the bars it missed aren't judged: nobody could have
+played them.
 
 **Judging — land it anywhere in the bar.** A bar is a **hit** if at any moment during
 it the held notes satisfy the chord under the `any` rule (§6.3, with the global

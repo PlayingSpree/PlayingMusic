@@ -827,3 +827,101 @@ describe('pausing', () => {
     expect(resume(paused, 4000).state.activity.activeMs).toBe(4000)
   })
 })
+
+describe('active time around the app’s own playing (§5)', () => {
+  // Plays on through every wait, returning the state and the time once a
+  // prompt is open and has finished playing.
+  function toPromptEnd(step: SessionStep, nowMs: number) {
+    let { state, effects } = step
+    let now = nowMs
+    for (;;) {
+      const cue = cueOf({ state, effects })
+      if (state.phase.kind === 'answering') {
+        return { state, now: now + (cue?.lengthMs ?? 0) }
+      }
+      const wake = wakes(effects).find((w) => w.call === 'advance')
+      if (wake === undefined) throw new Error(state.phase.kind)
+      now += wake.inMs
+      ;({ state, effects } = advance(state, now, seeded(3)))
+    }
+  }
+
+  function missMelody(state: SessionState, at: number, stepMs: number) {
+    const [first = 0, ...rest] = prompt(state).map(degreeAt)
+    const taps = [first === 0 ? 7 : 0, ...rest] as Degree[]
+    let now = at
+    let step: SessionStep = { state, effects: [] }
+    for (const degree of taps) {
+      now += stepMs
+      step = tap(step.state, degree, now, seeded(3))
+    }
+    return { step, now }
+  }
+
+  it('counts all of a session of missed long, slow melodies', () => {
+    const options = {
+      mode: 'melody',
+      melodyLength: 6,
+      tempo: 'slow',
+      tonicChangeEvery: 10, // a new tonic, and its key cue, on the way
+    } as const
+    const first = start(options, ALL_PASSED, 1, {}, true)
+    let open = toPromptEnd(first, 0)
+    let last = 0
+    for (let i = 0; i < 12; i++) {
+      const missed = missMelody(open.state, open.now, 700)
+      last = missed.now
+      expect(missed.step.state.activity.activeMs).toBe(last)
+      open = toPromptEnd(missed.step, last)
+    }
+    expect(last).toBeGreaterThan(90_000)
+  })
+
+  it('still stops when the player walks away from an open prompt', () => {
+    const open = toPromptEnd(start(), 0)
+    const late = tap(open.state, 0, open.now + 15_001).state
+    expect(late.activity.activeMs).toBe(0)
+    const inTime = tap(open.state, 0, open.now + 15_000).state
+    expect(inTime.activity.activeMs).toBe(open.now + 15_000)
+  })
+
+  it('earns nothing from Speed prompts timing out unattended', () => {
+    let step = firstPrompt(
+      {
+        mode: 'speed',
+        tonicChangeEvery: 10,
+        length: { kind: 'minutes', minutes: 3 },
+      },
+      ALL_PASSED,
+    )
+    let now = SETTLE_MS
+    for (let i = 0; i < 20; i++) {
+      now += SPEED_LIMIT_MS
+      step = timeout(step.state, i, seeded(3))
+      while (step.state.phase.kind !== 'answering') {
+        const wake = wakes(step.effects).find((w) => w.call === 'advance')
+        if (wake === undefined) throw new Error(step.state.phase.kind)
+        now += wake.inMs
+        step = advance(step.state, now, seeded(3))
+      }
+    }
+    expect(now).toBeGreaterThan(60_000)
+    expect(tap(step.state, 0, now + 500).state.activity.activeMs).toBe(0)
+  })
+
+  it('earns nothing from a gap the computer slept through', () => {
+    const { state } = firstPrompt()
+    const answered = tap(state, playedDegree(state), SETTLE_MS + 1000).state
+    const { activeMs } = answered.activity
+    const woke = SETTLE_MS + 1000 + 3_600_000
+    const next = advance(answered, woke, seeded(3)).state
+    expect(tap(next, 0, woke + 500).state.activity.activeMs).toBe(activeMs)
+  })
+
+  it('leaves a pause as it was: a quick Resume counts, a late one not', () => {
+    const { state } = firstPrompt()
+    const paused = pause(state).state
+    expect(resume(paused, 15_000).state.activity.activeMs).toBe(15_000)
+    expect(resume(paused, 15_001).state.activity.activeMs).toBe(0)
+  })
+})

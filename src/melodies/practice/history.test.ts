@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { IDLE_CLOCK } from './activeTime'
 import { addActiveMinutes, type DailyRecords } from './daily'
 import {
   buildHistory,
@@ -19,7 +20,7 @@ function answer(correct: boolean, timeMs: number | null = 900): SessionAnswer {
 function at(answers: SessionAnswer[], activeMs: number, passed = 0) {
   return {
     answers,
-    activity: { lastEventMs: activeMs, activeMs },
+    activity: { ...IDLE_CLOCK, lastEventMs: activeMs, activeMs },
     newlyPassed: Array.from({ length: passed }, () => 4 as const),
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { IDLE_CLOCK } from './activeTime'
 import type { SessionAnswer } from './session'
 import {
   EMPTY_TOTALS,
@@ -15,7 +16,7 @@ function answer(correct: boolean): SessionAnswer {
 function at(answers: boolean[], activeMs: number) {
   return {
     answers: answers.map(answer),
-    activity: { lastEventMs: activeMs, activeMs },
+    activity: { ...IDLE_CLOCK, lastEventMs: activeMs, activeMs },
   }
 }
 

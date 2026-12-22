@@ -69,8 +69,9 @@ export function startMidi(): void {
 }
 
 // Every held-set change is judged (§6.2) and feeds active-time tracking (§7).
-// `elsewhere` says a session is running on the other side: keys played along
-// with it must not count its minutes twice (DESIGN.md §3). Returns a cleanup.
+// `elsewhere` says a session is running on the other side, or another window is
+// in use: the same minutes must not count twice (DESIGN.md §3). Returns a
+// cleanup.
 export function connectPiano(elsewhere: () => boolean): () => void {
   const unsubscribeMidi = midiStore.subscribe((state, prev) => {
     if (state.heldNotes !== prev.heldNotes && !elsewhere()) {

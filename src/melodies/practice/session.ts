@@ -19,7 +19,12 @@
 
 import { degreeAt, type Degree, type Preset } from '../theory'
 import type { RegisterOctaves } from '../theory'
-import { IDLE_CLOCK, touchActivity, type ActivityClock } from './activeTime'
+import {
+  IDLE_CLOCK,
+  listenActivity,
+  touchActivity,
+  type ActivityClock,
+} from './activeTime'
 import {
   keyCue,
   melodyFeedbackCue,
@@ -213,6 +218,17 @@ function play(state: SessionState, cue: Cue): SessionEffect {
   return { kind: 'play', tonicMidi: tonicMidi(state.tonic), cue }
 }
 
+// The state with the player listening to this cue (§5). Not after a Speed
+// timeout: prompts that run out by themselves are nobody's practice, and
+// would otherwise hold the clock open for as long as they kept coming.
+function listening(state: SessionState, cue: Cue, nowMs: number): SessionState {
+  if (state.answers.at(-1)?.timeMs === null) return state
+  return {
+    ...state,
+    activity: listenActivity(state.activity, nowMs, cue.lengthMs),
+  }
+}
+
 // Waits out a settling state's settle, the drone given `leadMs` to get to
 // the tonic first — the crossfade, on a tonic change. Then `advance` opens
 // the prompt, or with the key cue on, plays 1–5–1 and opens it after that
@@ -236,12 +252,16 @@ function settle(state: SessionState, leadMs: number): SessionStep {
 }
 
 // The key cue, once its wait is over; the prompt follows its gap.
-function playKeyCue(state: SessionState, held?: HeldPrompt): SessionStep {
+function playKeyCue(
+  state: SessionState,
+  nowMs: number,
+  held?: HeldPrompt,
+): SessionStep {
+  const cue = keyCue()
   const next: SessionState = {
-    ...state,
+    ...listening(state, cue, nowMs),
     phase: held ? { kind: 'settling', held } : { kind: 'settling' },
   }
-  const cue = keyCue()
   return {
     state: next,
     effects: [
@@ -259,8 +279,9 @@ function openPrompt(
   nowMs: number,
 ): SessionStep {
   const speed = state.setup.options.mode === 'speed'
+  const cue = promptCue(prompt, state.setup.options.tempo)
   const next: SessionState = {
-    ...state,
+    ...listening(state, cue, nowMs),
     phase: {
       kind: 'answering',
       prompt,
@@ -269,9 +290,7 @@ function openPrompt(
       slots,
     },
   }
-  const effects: SessionEffect[] = [
-    play(next, promptCue(prompt, state.setup.options.tempo)),
-  ]
+  const effects: SessionEffect[] = [play(next, cue)]
   if (speed) {
     effects.push({
       kind: 'wake',
@@ -304,7 +323,7 @@ export function advance(
   switch (state.phase.kind) {
     case 'settling': {
       const { held, cueDue } = state.phase
-      if (cueDue) return playKeyCue(state, held)
+      if (cueDue) return playKeyCue(state, nowMs, held)
       return held
         ? openPrompt(state, held, nowMs)
         : nextPrompt(state, nowMs, rng)
@@ -464,7 +483,7 @@ function grade(
     resolves: state.resolves + (resolves ? 1 : 0),
   }
   return {
-    state: next,
+    state: listening(next, cue, nowMs),
     effects: [
       { kind: 'silence' },
       play(next, cue),
@@ -518,12 +537,10 @@ export function replay(state: SessionState, nowMs: number): SessionStep {
   const touched = { ...state, activity: touchActivity(state.activity, nowMs) }
   const { phase } = touched
   if (phase.kind !== 'answering') return still(touched)
+  const cue = promptCue(phase.prompt, touched.setup.options.tempo)
   return {
-    state: touched,
-    effects: [
-      { kind: 'silence' },
-      play(touched, promptCue(phase.prompt, touched.setup.options.tempo)),
-    ],
+    state: listening(touched, cue, nowMs),
+    effects: [{ kind: 'silence' }, play(touched, cue)],
   }
 }
 
@@ -569,7 +586,9 @@ export function resume(
 ): SessionStep {
   if (state.phase.kind !== 'paused') return still(state)
   const { from } = state.phase
-  let next = { ...state, activity: touchActivity(state.activity, nowMs) }
+  // The pause cut off what was playing, so there was nothing to listen to.
+  const clock = { ...state.activity, playingUntilMs: null }
+  let next = { ...state, activity: touchActivity(clock, nowMs) }
   if (from.kind === 'feedback') {
     if (lengthMet(next)) return finish(next)
     if (tonicChangeDue(next)) {

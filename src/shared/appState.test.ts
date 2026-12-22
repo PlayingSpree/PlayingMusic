@@ -11,6 +11,7 @@ import {
 } from './appState'
 import { createAppStore } from './appStore'
 import type { KeyValueStore } from './kv'
+import { fakeBrowser } from './testing'
 
 function memoryKV(initial: Record<string, unknown> = {}): KeyValueStore & {
   data: Map<string, string>
@@ -113,6 +114,21 @@ describe('appStore', () => {
     expect(kv.data.has(APP_STATE_KEY)).toBe(true)
     const { goalMinutes, part } = createAppStore(kv).getState()
     expect({ goalMinutes, part }).toEqual({ goalMinutes: 20, part: 'melodies' })
+  })
+
+  it('keeps a goal another window set', () => {
+    const browser = fakeBrowser()
+    const one = createAppStore(browser.open())
+    const two = createAppStore(browser.open())
+    one.getState().setGoalMinutes(30)
+    expect(two.getState().goalMinutes).toBe(30)
+    two.getState().setPart('melodies')
+    expect(createAppStore(browser.open()).getState()).toMatchObject({
+      goalMinutes: 30,
+      part: 'melodies',
+    })
+    // Which part is open is each window's own.
+    expect(one.getState().part).toBeNull()
   })
 
   it('never writes the separate apps’ keys', () => {

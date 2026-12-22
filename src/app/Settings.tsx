@@ -20,7 +20,7 @@ import {
   type AppBackupResult,
 } from './backup'
 import { goalDown, goalUp } from './goalSteps'
-import { restoreBackup } from './restore'
+import { restoreBackup, restoredGoal } from './restore'
 
 const PARTS: readonly { id: Part; label: string }[] = [
   { id: 'piano', label: 'Chords & scales' },
@@ -187,11 +187,23 @@ function describeBackup({ exportedAt, piano, melodies }: AppBackup): string {
   return `Backup${when} — ${parts.join(' · ')}.`
 }
 
-function describeRestore({ piano, melodies }: AppBackup): string {
+function describeRestore(backup: AppBackup): string {
+  const { piano, melodies } = backup
+  const goalNow = appStore.getState().goalMinutes
+  const goal = restoredGoal(backup, goalNow, {
+    piano: pianoStorage.state,
+    melodies: melodiesStorage.state,
+  })
+  const goalLine =
+    goal === goalNow ? '' : ` The daily goal becomes ${goal} min.`
   if (piano && melodies) {
-    return 'Restoring replaces all progress, settings and custom presets in this browser.'
+    return (
+      'Restoring replaces all progress, settings and custom presets in this browser.' +
+      goalLine
+    )
   }
-  return piano
+  const sides = piano
     ? 'Restoring replaces the Chords and Scales progress, settings and custom presets in this browser. Melodies stays as it is.'
     : 'Restoring replaces the Melodies progress and settings in this browser. Chords and Scales stay as they are.'
+  return sides + goalLine
 }

@@ -358,7 +358,17 @@ export class SongEngine {
     const bpm = sanitizeSongTempoBpm(this.host.settings().songTempoBpm)
     this.nextBeatAt += 60_000 / bpm
     const delay = Math.max(0, this.nextBeatAt - this.host.now())
-    this.timer = setTimeout(() => this.tick(), delay)
+    this.timer = setTimeout(() => {
+      // A little late, it catches up. A bar or more behind, the clock stood
+      // still — the computer slept — and the bars it missed were never
+      // playable: like a pause, count in again with nothing recorded.
+      const behind = this.host.now() - this.nextBeatAt
+      if (behind >= (SONG_BEATS_PER_BAR * 60_000) / bpm) {
+        this.restartPhrase(null)
+      } else {
+        this.tick()
+      }
+    }, delay)
   }
 
   private emit(): void {

@@ -13,7 +13,7 @@ import type { KeyValueStore } from '../shared/kv'
 import { exportAppBackup, parseAppBackup } from './backup'
 import { goalDown, goalUp } from './goalSteps'
 import { defaultPart } from './part'
-import { restoreBackup } from './restore'
+import { restoreBackup, restoredGoal } from './restore'
 
 const NOW = new Date('2026-12-22T09:30:00Z')
 const DAY = { '2026-12-20': { date: '2026-12-20', activeMinutes: 12 } }
@@ -48,6 +48,7 @@ describe('backup', () => {
     expect(parsed(exportAppBackup(15, piano, melodies, NOW))).toEqual({
       exportedAt: '2026-12-22T09:30:00.000Z',
       goalMinutes: 15,
+      previousGoal: null,
       piano,
       melodies,
     })
@@ -97,6 +98,66 @@ describe('restoreBackup', () => {
     expect(p.state).toEqual(piano)
     expect(m.state).toEqual(melodies)
     expect(goals).toEqual([])
+  })
+
+  it('takes a separate app’s goal along, so its streak survives', () => {
+    const file = (goalMinutes: number, dailyRecords: object = DAY) => {
+      const state = JSON.parse(exportStateJson(melodies)) as {
+        settings: object
+      }
+      return parsed(
+        JSON.stringify({
+          ...state,
+          settings: { ...state.settings, goalMinutes },
+          dailyRecords,
+        }),
+      )
+    }
+    const fresh = { piano: pianoDefaults(), melodies: melodiesDefaults() }
+    const pianoDay = {
+      date: '2026-12-21',
+      activeMinutes: 10,
+      prompts: 0,
+      firstTrySuccesses: 0,
+      timedPrompts: 0,
+      timeToCorrectMs: 0,
+    }
+    const played = {
+      ...fresh,
+      piano: { ...pianoDefaults(), dailyRecords: { '2026-12-21': pianoDay } },
+    }
+    // Nothing practiced here yet: the file's goal, higher or lower.
+    expect(restoredGoal(file(5), 10, fresh)).toBe(5)
+    expect(restoredGoal(file(20), 10, fresh)).toBe(20)
+    // Practiced on the other side: the lower, as on first launch (§4).
+    expect(restoredGoal(file(5), 10, played)).toBe(5)
+    expect(restoredGoal(file(20), 10, played)).toBe(10)
+    // The app was never practiced in, or its file has no goal.
+    expect(restoredGoal(file(5, {}), 10, fresh)).toBe(10)
+    expect(restoredGoal(parsed(exportStateJson(melodies)), 10, fresh)).toBe(10)
+
+    const chord = JSON.parse(exportBackupJson(piano, NOW)) as {
+      state: { settings: object }
+    }
+    const chordFile = parsed(
+      JSON.stringify({
+        ...chord,
+        state: {
+          ...chord.state,
+          settings: { ...chord.state.settings, dailyGoalMinutes: 5 },
+          dailyRecords: { '2026-12-21': pianoDay },
+        },
+      }),
+    )
+    const goals: number[] = []
+    restoreBackup(
+      chordFile,
+      new PianoStorage(memoryKV()),
+      new MelodiesStorage(memoryKV()),
+      (goal) => goals.push(goal),
+      10,
+    )
+    expect(goals).toEqual([5])
   })
 
   it('puts the first side back when the second can’t be saved', () => {

@@ -18,6 +18,8 @@ export const persistedSettingsMemory: SettingsMemory = {
 export interface SettingsStoreState {
   settings: PracticeSettings
   update(patch: Partial<PracticeSettings>): void
+  // Re-reads the saved settings, after another window changed them.
+  reload(): void
 }
 
 export function createSettingsStore(
@@ -30,6 +32,10 @@ export function createSettingsStore(
       const settings = sanitizeSettings({ ...get().settings, ...patch })
       set({ settings })
       memory.save(settings)
+    },
+
+    reload() {
+      set({ settings: memory.load() })
     },
   }))
 }

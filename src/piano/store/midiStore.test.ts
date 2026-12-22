@@ -78,6 +78,41 @@ describe('midiStore — remembered device', () => {
   })
 })
 
+describe('midiStore — a fallback device', () => {
+  const box = { id: 'x1', name: 'Audio Interface' }
+
+  it('stands in while the keyboard is off, and gives way when it returns', async () => {
+    const { sim, store, memory } = await setup([box, piano], fakeMemory(piano))
+    sim.disconnect(piano.id)
+    expect(store.getState().activeDeviceId).toBe(box.id)
+    expect(memory.saved).toEqual(piano)
+    sim.connect(piano)
+    expect(store.getState().activeDeviceId).toBe(piano.id)
+  })
+
+  it('stands in at launch without being remembered', async () => {
+    const { sim, store, memory } = await setup([box], fakeMemory(piano))
+    expect(store.getState().activeDeviceId).toBe(box.id)
+    expect(memory.saved).toEqual(piano)
+    sim.connect(piano)
+    expect(store.getState().activeDeviceId).toBe(piano.id)
+  })
+
+  it('stays once the player picks it', async () => {
+    const { sim, store, memory } = await setup([box], fakeMemory(piano))
+    store.getState().selectDevice(box.id)
+    expect(memory.saved).toEqual(box)
+    sim.connect(piano)
+    expect(store.getState().activeDeviceId).toBe(box.id)
+  })
+
+  it('remembers the keyboard’s new id when only that changed', async () => {
+    const renumbered = { id: 'p9', name: piano.name }
+    const { memory } = await setup([box, renumbered], fakeMemory(piano))
+    expect(memory.saved).toEqual(renumbered)
+  })
+})
+
 describe('midiStore — held notes', () => {
   it('tracks note-on/note-off as a set', async () => {
     const { sim, store } = await setup([piano])

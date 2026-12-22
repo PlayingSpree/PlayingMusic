@@ -1,18 +1,12 @@
 // Test-only: in-memory stand-ins for the stores' platform dependencies.
 
 import type { Sound } from '../audio'
-import { AppStorage, type KeyValueStore } from '../storage'
+import { fakeBrowser } from '../../shared/testing'
+import { AppStorage } from '../storage'
 
-export function memoryStorage(): AppStorage {
-  const map = new Map<string, string>()
-  const kv: KeyValueStore = {
-    get: (key) => map.get(key) ?? null,
-    set: (key, value) => {
-      map.set(key, value)
-      return true
-    },
-  }
-  return new AppStorage(kv)
+// A window's storage. Windows given the same browser share their data.
+export function memoryStorage(browser = fakeBrowser()): AppStorage {
+  return new AppStorage(browser.open())
 }
 
 // Records every call as [method, ...args].

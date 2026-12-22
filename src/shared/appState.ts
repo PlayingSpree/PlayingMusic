@@ -47,11 +47,16 @@ export function sanitizeAppState(value: unknown): AppState {
   }
 }
 
+export interface PreviousGoal {
+  goal: number
+  practiced: boolean
+}
+
 // One of the separate apps' saved goal, and whether it was ever practiced in.
-function previousGoal(
+export function previousGoal(
   saved: unknown,
   field: 'dailyGoalMinutes' | 'goalMinutes',
-): { goal: number; practiced: boolean } | null {
+): PreviousGoal | null {
   const state = asRecord(saved)
   const goal = sanitizeGoalMinutes(asRecord(state.settings)[field])
   if (goal === null) return null

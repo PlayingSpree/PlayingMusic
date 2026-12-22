@@ -243,6 +243,13 @@ them — a melody is one answer, right when clean — and land as each is graded
 session quit partway counts. A session counts with its first answer; one quit
 before it adds only its time. Totals rate nothing and never feed the dealer.
 
+**Active time** is what the totals, the day and the goal count: the gaps between one
+tap and the next, as long as the player idles no more than 15 seconds in them.
+Listening isn't idling, so the 15 seconds start once the app has finished playing —
+the feedback on a long, slow melody and the prompt after it outlast them by
+themselves. A longer gap earns nothing, and neither do Speed prompts that time out one
+after another with nobody there.
+
 **Day tallies.** Totals also land in the local day they happen: each daily record
 keeps, per preset and mode, the same answers, right answers and active time, plus
 the response times of the right answers (their sum and count, for a day's

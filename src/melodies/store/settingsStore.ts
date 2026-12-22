@@ -29,7 +29,7 @@ export function createSettingsStore({
   const initial = storage.state.settings // sanitized during load/migration
   sound.setVolumes(volumesOf(initial))
 
-  return createStore<SettingsStoreState>()((set, get) => ({
+  const store = createStore<SettingsStoreState>()((set, get) => ({
     settings: initial,
 
     update(patch) {
@@ -39,6 +39,13 @@ export function createSettingsStore({
       sound.setVolumes(volumesOf(settings))
     },
   }))
+  // Changed in another window (DESIGN.md §4).
+  storage.onAdopt(() => {
+    const { settings } = storage.state
+    store.setState({ settings })
+    sound.setVolumes(volumesOf(settings))
+  })
+  return store
 }
 
 export const settingsStore = createSettingsStore()

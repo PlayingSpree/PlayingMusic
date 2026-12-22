@@ -7,6 +7,9 @@ export interface KeyValueStore {
   // false when the write failed (quota, privacy mode) — persistence is then
   // best-effort for the session, but the app keeps working from memory.
   set(key: string, value: string): boolean
+  // Calls back when another window may have written `key`. Optional: a write
+  // looks for itself anyway (savedState.ts), this only makes it sooner.
+  onChange?(key: string, listener: () => void): void
 }
 
 export const localStorageKV: KeyValueStore = {
@@ -24,6 +27,16 @@ export const localStorageKV: KeyValueStore = {
     } catch {
       return false
     }
+  },
+  onChange(key, listener) {
+    if (typeof window === 'undefined') return
+    window.addEventListener('storage', (event) => {
+      if (event.key === key) listener()
+    })
+    // A window frozen in the background can miss the event.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') listener()
+    })
   },
 }
 

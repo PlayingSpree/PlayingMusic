@@ -7,12 +7,14 @@ import { useStore } from 'zustand'
 import {
   APP_STATE_KEY,
   loadAppState,
+  sanitizeAppState,
   sanitizeGoalMinutes,
   type AppState,
   type Part,
 } from './appState'
 import { combineDays, type PracticeDays } from './days'
 import { localStorageKV, type KeyValueStore } from './kv'
+import { SavedState } from './savedState'
 
 export interface AppStoreState {
   goalMinutes: number
@@ -22,15 +24,19 @@ export interface AppStoreState {
 }
 
 export function createAppStore(kv: KeyValueStore = localStorageKV) {
-  let current = loadAppState(kv)
-  const save = (patch: Partial<AppState>) => {
-    current = { ...current, ...patch }
-    kv.set(APP_STATE_KEY, JSON.stringify(current))
-  }
-  save({}) // the taken-over goal is settled on first launch, not every one
-  return createStore<AppStoreState>()((set) => ({
-    goalMinutes: current.goalMinutes,
-    part: current.part,
+  // Saved at once, so the taken-over goal is settled on first launch, not
+  // every one.
+  const saved = new SavedState<AppState>(
+    kv,
+    APP_STATE_KEY,
+    loadAppState(kv),
+    sanitizeAppState,
+  )
+  const save = (patch: Partial<AppState>) =>
+    saved.update((state) => ({ ...state, ...patch }))
+  const store = createStore<AppStoreState>()((set) => ({
+    goalMinutes: saved.state.goalMinutes,
+    part: saved.state.part,
 
     setGoalMinutes(minutes) {
       const goalMinutes = sanitizeGoalMinutes(minutes)
@@ -44,6 +50,9 @@ export function createAppStore(kv: KeyValueStore = localStorageKV) {
       set({ part })
     },
   }))
+  // The goal is everyone's; which part is open stays each window's own.
+  saved.onAdopt(() => store.setState({ goalMinutes: saved.state.goalMinutes }))
+  return store
 }
 
 export const appStore = createAppStore()

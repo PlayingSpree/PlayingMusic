@@ -192,6 +192,35 @@ describe('SongEngine (§6.5 clock-paced lifecycle)', () => {
     expect(h.last().results).toEqual([true, null, null, null])
   })
 
+  it('counts in afresh after the clock stood still, judging nothing', () => {
+    const h = harness()
+    h.engine.start(diatonic(0))
+    vi.advanceTimersByTime(BAR * 2 + BEAT) // into bar 1; bar 0 was a miss
+    expect(h.barResults).toHaveLength(1)
+    const { beat } = h.last()
+
+    vi.setSystemTime(Date.now() + 30 * 60_000) // the computer slept
+    vi.advanceTimersByTime(BEAT)
+    expect(h.barResults).toHaveLength(1)
+    expect(h.last()).toMatchObject({
+      countingIn: true,
+      beat: beat + 1,
+      beatInBar: 0,
+    })
+    vi.advanceTimersByTime(BAR * 2) // the count-in, then a bar at tempo
+    expect(h.barResults).toHaveLength(2)
+  })
+
+  it('catches up a beat or two of lateness without losing the bar', () => {
+    const h = harness()
+    h.engine.start(diatonic(0))
+    vi.advanceTimersByTime(BAR + BEAT)
+    vi.setSystemTime(Date.now() + BEAT * 2)
+    vi.advanceTimersByTime(BEAT + 10)
+    expect(h.last().countingIn).toBe(false)
+    expect(h.last().barIndex).toBe(1)
+  })
+
   it('an untouched or wrong bar is a miss at the boundary', () => {
     const h = harness()
     h.engine.start(diatonic(0))

@@ -44,33 +44,31 @@ export function createMidiStore(memory: DeviceMemory = persistedDeviceMemory) {
   return createStore<MidiStoreState>()((set, get) => {
     // Held notes are cleared on any device switch: notes held on another
     // (or unplugged) device must never be judged against a prompt.
-    const setActive = (id: string | null) => {
+    const setActive = (id: string | null, remember: boolean) => {
       source?.setActiveDevice(id)
       if (id !== get().activeDeviceId) {
         set({ activeDeviceId: id, heldNotes: new Set<number>() })
       }
-      if (id !== null) {
+      if (id !== null && remember) {
         const device = get().devices.find((d) => d.id === id)
         if (device) memory.save(device)
       }
     }
 
+    // The player's keyboard is the remembered device, and whatever else is
+    // connected only stands in while it is off (§6.1): it isn't remembered,
+    // and gives way when the keyboard comes back.
     const reconcileDevices = (devices: MidiDeviceInfo[]) => {
       set({ devices })
       const { activeDeviceId } = get()
-      if (
-        activeDeviceId !== null &&
-        devices.some((d) => d.id === activeDeviceId)
-      ) {
-        return
-      }
+      const active = devices.find((d) => d.id === activeDeviceId)
       const remembered = memory.load()
-      const next =
+      const own =
         devices.find((d) => d.id === remembered?.id) ??
-        devices.find((d) => d.name === remembered?.name) ??
-        devices[0] ??
-        null
-      setActive(next?.id ?? null)
+        devices.find((d) => d.name === remembered?.name)
+      const next = own ?? active ?? devices[0] ?? null
+      if (next !== null && next === active) return
+      setActive(next?.id ?? null, own !== undefined || remembered === null)
     }
 
     const handleEvent = (event: MidiEvent) => {
@@ -111,7 +109,7 @@ export function createMidiStore(memory: DeviceMemory = persistedDeviceMemory) {
       },
 
       selectDevice(id: string) {
-        setActive(id)
+        setActive(id, true)
       },
     }
   })

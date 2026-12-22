@@ -345,6 +345,9 @@ export interface PracticeStoreState {
   // Re-resolve presets/rules after the custom library changes (Phase 9):
   // a deleted active preset falls back, an edited one re-expands.
   refreshLibrary(): void
+  // Another window of the app saved something (DESIGN.md §4): take over its
+  // unlock progress and minutes. A live prompt stays up.
+  adoptSaved(): void
   // Wipe a preset's §5 unlock progress back to the initial unlock count.
   resetPresetProgress(presetId: string): void
   // Re-derive the active preset's unlock order after the §5.1 order setting
@@ -962,10 +965,11 @@ export function createPracticeStore({
 
     const flushActivity = () => {
       if (pendingActiveMs > 0) {
-        // A Daily leg's minutes are its side's resume point too (§5.3).
+        // A Daily leg's minutes are its side's resume point too (§5.3) — the
+        // session's only: the mode stays Daily after it, on the Report and Home.
         activity.addMinutes(
           pendingActiveMs / 60_000,
-          get().mode === 'daily' ? side : undefined,
+          sessionLive && get().mode === 'daily' ? side : undefined,
         )
         pendingActiveMs = 0
       }
@@ -1151,6 +1155,7 @@ export function createPracticeStore({
         if (sessionLive) {
           if (get().prompt !== null) return
         } else {
+          flushActivity() // played before the session, so not a leg's (§5.3)
           resetSession()
           sessionLive = true
         }
@@ -1358,6 +1363,22 @@ export function createPracticeStore({
         } else if (get().prompt !== null) {
           nextPrompt()
         }
+      },
+
+      adoptSaved() {
+        publishGoal()
+        invalidateDaily()
+        const before = pool
+        const next = resolvePool(before.presetId, get().diatonicKey)
+        const progressOf = ({ chordOrder, progressRecord }: Pool) =>
+          JSON.stringify([chordOrder, progressRecord])
+        if (progressOf(next) === progressOf(before)) return
+        pool = next
+        persistReconciliation()
+        dealer.unlocked(pool.openedSince(before))
+        dealer.narrowed()
+        set({ progress: pool.progress })
+        syncLearnSelection()
       },
 
       resetPresetProgress(presetId: string) {
@@ -1576,10 +1597,25 @@ function carryCustomProgress(
   }
 }
 
-// Library edits (create/edit/delete/import) re-resolve immediately.
+// Library edits (create/edit/delete/import) re-resolve immediately. One made
+// in another window has had its progress carried there already.
+let adopting = false
 libraryStore.subscribe((next, prev) => {
-  carryCustomProgress(next, prev)
+  if (!adopting) carryCustomProgress(next, prev)
   practiceStore.getState().refreshLibrary()
+})
+
+// Another window saved: the settings and library first, since the pool is
+// resolved from them.
+appStorage.onAdopt(() => {
+  adopting = true
+  try {
+    settingsStore.getState().reload()
+    libraryStore.getState().reload()
+  } finally {
+    adopting = false
+  }
+  practiceStore.getState().adoptSaved()
 })
 
 export function usePractice<T>(selector: (state: PracticeStoreState) => T): T {

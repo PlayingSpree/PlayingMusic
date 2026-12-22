@@ -49,6 +49,9 @@ export interface LibraryStoreState {
   deletePreset(id: string): void
   importJson(json: string): ImportResult
   exportJson(): string
+  // Re-reads the saved library, after another window changed it. A no-op when
+  // it didn't, so nothing re-resolves for an unrelated save.
+  reload(): void
 }
 
 export function createLibraryStore(
@@ -132,6 +135,14 @@ export function createLibraryStore(
 
       exportJson(): string {
         return exportLibraryJson(get().customRules, get().customPresets)
+      },
+
+      reload() {
+        const { rules, presets } = memory.load()
+        const saved = JSON.stringify([rules, presets])
+        const { customRules, customPresets } = get()
+        if (saved === JSON.stringify([customRules, customPresets])) return
+        set({ customRules: rules, customPresets: presets })
       },
     }
   })

@@ -15,7 +15,11 @@ import {
   parseStateImport,
   type PersistedState as MelodiesState,
 } from '../melodies/storage'
-import { sanitizeGoalMinutes } from '../shared/appState'
+import {
+  previousGoal,
+  sanitizeGoalMinutes,
+  type PreviousGoal,
+} from '../shared/appState'
 
 export const APP_BACKUP_KIND = 'playingmusic-backup'
 export const APP_BACKUP_VERSION = 1
@@ -44,6 +48,9 @@ export function exportAppBackup(
 export interface AppBackup {
   exportedAt: string | null
   goalMinutes: number | null
+  // The goal of the separate app a file is from. Not simply restored: the
+  // other side's days count towards the goal too (restore.ts).
+  previousGoal: PreviousGoal | null
   piano: PianoState | null
   melodies: MelodiesState | null
 }
@@ -74,6 +81,7 @@ export function parseAppBackup(json: string): AppBackupResult {
         backup: {
           exportedAt,
           goalMinutes: null,
+          previousGoal: previousGoal(file.state, 'dailyGoalMinutes'),
           piano: piano.state,
           melodies: null,
         },
@@ -87,6 +95,7 @@ export function parseAppBackup(json: string): AppBackupResult {
         backup: {
           exportedAt,
           goalMinutes: null,
+          previousGoal: previousGoal(file, 'goalMinutes'),
           piano: null,
           melodies: melodies.state,
         },
@@ -111,6 +120,7 @@ export function parseAppBackup(json: string): AppBackupResult {
         backup: {
           exportedAt,
           goalMinutes: sanitizeGoalMinutes(file.goalMinutes),
+          previousGoal: null,
           piano: piano.state,
           melodies: melodies.state,
         },
