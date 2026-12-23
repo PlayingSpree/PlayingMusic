@@ -1227,7 +1227,13 @@ pass or streak of right answers. Its minutes count toward the goal like any play
 (`src/piano/practice/reading`). Each is a small tune over a chord progression, in phrases
 that rest and end on the key note, so it reads like music and not like dice. Whatever the
 level: every bar is full, both hands stay on a **49-key** keyboard, no hand stretches past
-an octave or crosses the other, and a page shows what its level adds.
+an octave or crosses the other.
+
+**Every page shows what its level adds**, short ones too: a draft without it is thrown away.
+New kinds of note (a leap, a ledger line, a chord, sixteenths) are all on it. A page has only
+one key, so a level that adds keys deals only the new ones: at level 6 a minor key *or* two
+♯ or ♭, as just two keys are both. New **time signatures** are the exception and take turns
+with 4/4, since a level all in 3/4 or 6/8 would have pages too much alike.
 
 **Ten levels**, each adding one or two things to the one before: from one hand on five
 notes, through hands taking turns, hands together, key signatures, accidentals and 6/8, to
@@ -1262,8 +1268,8 @@ the notes around each one. Slow and steady is in rhythm; a tempo that drifts is 
 when notes *start* counts, never when they are let go. A note passes from about two thirds
 to one and a half times its written length, wide enough that hands which wobble are never
 marked and narrow enough to tell a dotted note from a plain one. The wait after a wrong key
-is left out, since that mistake is already counted, and a wait of two and a half times the
-length or more is called a stop.
+is left out, also when it came in the middle of a chord, since that mistake is already
+counted. A wait of two and a half times the length or more is called a stop.
 
 **A page's grade** is two thirds notes right first time and one third notes in rhythm: S
 for all of it, A from 95%, B from 90%, C from 80%, D from 70%. That is stricter than a
@@ -1271,9 +1277,16 @@ chord's letters (§7.5), as one note in five wrong isn't good reading. **Pace** 
 costs at most one letter, below 25 beats a minute, so nobody is rushed into guessing.
 
 **The graded page stays up** with its mistakes on it: the keys played, the notes held too
-long or short, the stops. *Listen* plays it as written, at the Note volume. Any piano key
-goes on, but only after the hands have been up, so the last chord can't skip the grade, and
-that key isn't the next page's first note.
+long or short, the stops. *Listen* plays it as written, at the Note volume.
+
+**Any piano key goes on, once the player has stopped playing**: the hands have been off the
+keys for half a second since the grade came up. A key tried too soon doesn't make that
+longer at the player's own speed, where no note is left to come. Whoever is behind a beat
+may still be playing when it does, so until the page's last two notes have been played it
+takes two beats of rest, as long as any wait near a page's end. One press is enough however
+the hands got there, and the button says *any key* only while it is true. Keys pressed
+within a quarter second of that press are part of it, so none of them is read as the next
+page's first note or starts its count.
 
 **Hard to read.** Every spot asks for some reading skills (`skills.ts`): a leap, a sharp of
 the key, a ledger line, the bass staff, a dotted note. A mistake counts against the ones on
@@ -1281,7 +1294,9 @@ the hand it was made in. The Report names the three worst over the level's **las
 days**, long enough to mean something and short enough that a thing learned drops out. The
 next pages **lean** on them: each picks one of the three and is the best of six pages for
 it. Choosing among whole pages keeps everything a page promises, and a skill needs a few
-tries and more than one slip before it counts as hard.
+tries and more than one slip before it counts as hard. Every note is on one **staff** or the
+other, so a staff would be there whenever anything is; it counts only when it is misread at
+least twice as often as the other one.
 
 **Three switches** on the level card, all off at first and remembered. They stack.
 
@@ -1753,7 +1768,7 @@ count as prompts, a hit being a first-try success (§6.5).
   by design, and a dialog demanding a decision on top of it reads as the app
   telling you to give up.
 - **Goal line**: today's state after the session ("🔥 Streak safe — 10/10 min
-  done today", or the minutes remaining).
+  done today", or the minutes left to keep the streak, or to start one).
 - **Go again** (a fresh session with the same sheet config) / **Home**. A Learn
   Report offers **Free practice** in Go again's place — a free-practice session on
   the same preset. The loop's own line already says free practice is where its

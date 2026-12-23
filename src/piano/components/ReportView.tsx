@@ -192,7 +192,7 @@ export function ReportView({
         )}
 
         <p className="text-[15px] font-extrabold text-info-light">
-          {goalLine(report.goal.todayMinutes, goalMinutes)}
+          {goalLine(report.goal.todayMinutes, goalMinutes, report.goal.streak)}
         </p>
 
         {/* A finished loop has nothing left to repeat — the set is rehearsed,

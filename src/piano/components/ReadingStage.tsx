@@ -26,15 +26,18 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
   const session = useReading((s) => s.session)
   const length = useReading((s) => s.length)
   const vanish = useReading((s) => s.vanish)
-  const toBeat = session?.clock != null
+  // A beat to keep, or a graded page to see the hands come off.
+  const ticking =
+    session !== null &&
+    (session.graded === null ? session.clock !== null : !session.armed)
   useEffect(() => {
-    if (!toBeat) return
+    if (!ticking) return
     let frame = requestAnimationFrame(function run() {
       readingStore.getState().tick()
       frame = requestAnimationFrame(run)
     })
     return () => cancelAnimationFrame(frame)
-  }, [toBeat])
+  }, [ticking])
 
   if (session === null) return null
   const { finding, page, spots, follow, graded, done } = session
@@ -162,7 +165,21 @@ function Found({ last }: { last: boolean }) {
   )
 }
 
-const AnyKey = () => <span className="text-sm font-semibold">any key</span>
+// Shown only once a key does go on.
+function AnyKey() {
+  const armed = useReading((s) => s.session?.armed === true)
+  return (
+    <span
+      className={cx(
+        'text-sm font-semibold transition-opacity',
+        !armed && 'opacity-0',
+      )}
+      aria-hidden={!armed}
+    >
+      any key
+    </span>
+  )
+}
 
 function Grade({
   graded,

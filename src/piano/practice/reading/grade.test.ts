@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { beatTicks, spotsOf } from '../../theory'
+import { ScoreFollower } from '../follow'
 import {
   addTallies,
   beatResult,
@@ -121,6 +122,43 @@ describe('pageResult', () => {
     expect(faults).toEqual([])
     expect(slipped.right).toBe(spots.length - 1)
     expect(slipped.timed).toBe(spots.length - 2)
+  })
+
+  it('takes a wrong key inside a chord once too, on any page', () => {
+    for (const level of [5, 7, 9]) {
+      for (let seed = 0; seed < 100; seed++) {
+        const { score } = generatePage(level, seed)
+        const own = spotsOf(score)
+        const chord = own.findIndex(
+          ({ notes }, i) => i > 2 && i < own.length - 1 && notes.length > 1,
+        )
+        const follower = new ScoreFollower(
+          own.map(({ notes }) => notes.map(({ note }) => note.midi)),
+        )
+        // The first key in time, a wrong one, and the rest two seconds later.
+        let lost = 0
+        own.forEach(({ at, notes }, i) => {
+          const keys = notes.map(({ note }) => note.midi)
+          const time = (at / beatTicks(score.time)) * 1000 + lost
+          follower.onHeld(new Set(), time)
+          if (i === chord) {
+            follower.onHeld(new Set(keys.slice(0, 1)), time)
+            follower.onHeld(new Set([...keys.slice(0, 1), 20]), time + 200)
+            lost = 2000
+          }
+          follower.onHeld(new Set(keys), time + (i === chord ? lost : 0))
+        })
+        const { tally: slipped, faults } = pageResult(
+          score,
+          follower.state.played,
+        )
+        expect(faults).toEqual([])
+        expect(slipped).toMatchObject({
+          right: own.length - 1,
+          timed: own.length - 3, // neither the wait for it nor the one after
+        })
+      }
+    }
   })
 
   it('puts a slip down to the hand it was made in', () => {

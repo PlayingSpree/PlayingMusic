@@ -77,8 +77,17 @@ export function startMidi(): void {
 // in use: the same minutes must not count twice (DESIGN.md §3). Returns a
 // cleanup.
 export function connectPiano(elsewhere: () => boolean): () => void {
+  // What was passed on last: keys let go elsewhere are still down in it.
+  let heard = midiStore.getState().heldNotes
   const unsubscribeMidi = midiStore.subscribe((state, prev) => {
     if (state.heldNotes !== prev.heldNotes && !elsewhere()) {
+      // Those come up first, or pressing one of them again would be no press.
+      const still = new Set([...heard].filter((n) => prev.heldNotes.has(n)))
+      if (still.size < heard.size) {
+        practiceStore.getState().onHeldChange(still)
+        readingStore.getState().onHeldChange(still)
+      }
+      heard = state.heldNotes
       practiceStore.getState().onHeldChange(state.heldNotes)
       readingStore.getState().onHeldChange(state.heldNotes)
     }

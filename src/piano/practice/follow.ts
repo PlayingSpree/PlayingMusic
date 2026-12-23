@@ -19,6 +19,9 @@ export interface PlayedSpot {
   slips: number
   // The wrong keys pressed there, each once, in the order they came.
   wrong: readonly number[]
+  // A wrong key came after its first right one, so the hunt for the rest is in
+  // the time since `startedAt`.
+  broken?: true
 }
 
 export interface FollowState {
@@ -89,7 +92,16 @@ export class ScoreFollower {
     const { position, played, slips } = this.current
     this.current = {
       position: position + 1,
-      played: [...played, { startedAt, slips, wrong: this.wrongHere }],
+      played: [
+        ...played,
+        {
+          startedAt,
+          slips,
+          wrong: this.wrongHere,
+          ...(now > startedAt &&
+            this.lastWrongAt >= startedAt && { broken: true }),
+        },
+      ],
       slips: 0,
       wrong: [],
       done: position + 1 === this.spots.length,

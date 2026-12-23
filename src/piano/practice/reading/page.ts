@@ -11,10 +11,12 @@
 import {
   barTicks,
   getScaleType,
+  HANDS,
   pitchClass,
   scaleKeySignatureTonic,
   spellMidiNote,
   spellScale,
+  staffStep,
   type Hand,
   type NoteSpelling,
   type Score,
@@ -32,7 +34,9 @@ import {
   type RhythmCell,
   type RhythmCells,
 } from './levels'
-import { skillShare, type SkillId } from './skills'
+import { lineStep, onLedgerLine, skillShare, type SkillId } from './skills'
+
+const MIDDLE_C_LINE = 28 // as a staff step, sharp or not
 
 export interface ReadingPage {
   level: number
@@ -56,9 +60,10 @@ export function newSeed(rng: Rng = Math.random): number {
   return Math.floor(rng() * 4294967296)
 }
 
-// How many tries a page gets at showing what its level adds. The last one
-// stands whatever it holds, so a page always comes.
-const TRIES = 12
+// How many tries a page gets at showing what its level adds. The rarest thing is
+// on two drafts in five, so this many never run out; the last one would stand
+// whatever it held, so that a page always comes.
+const TRIES = 100
 
 // How many pages a leaning one is the best of. Choosing among whole pages keeps
 // everything a page promises, and a handful still leaves them unalike.
@@ -87,11 +92,44 @@ export function generatePage(
 }
 
 function finishedPage(spec: ReadingLevel, rng: Rng): Score {
-  let draft = draftPage(spec, rng)
-  for (let i = 1; i < TRIES && !draft.showsLevel; i++) {
-    draft = draftPage(spec, rng)
+  let score = draftPage(spec, rng)
+  for (let i = 1; i < TRIES && !showsLevel(score, spec); i++) {
+    score = draftPage(spec, rng)
   }
-  return draft.score
+  return score
+}
+
+function showsLevel(score: Score, { shows }: ReadingLevel): boolean {
+  const { skills, span = 0, outside = false } = shows
+  return (
+    handSpan(score) >= span &&
+    (!outside || hasOutside(score)) &&
+    skills.every((id) => skillShare(score, id) > 0)
+  )
+}
+
+// The most steps either hand's line covers, by the notes the eye follows.
+function handSpan(score: Score): number {
+  const spans = HANDS.map((hand) => {
+    const steps = score.bars.flatMap((bar) =>
+      bar[hand].flatMap((event) => lineStep(event, hand) ?? []),
+    )
+    return steps.length === 0 ? 0 : Math.max(...steps) - Math.min(...steps)
+  })
+  return Math.max(...spans)
+}
+
+function hasOutside(score: Score): boolean {
+  return score.bars.some((bar) =>
+    HANDS.some((hand) =>
+      bar[hand].some(({ notes }) =>
+        notes.some(
+          (note) =>
+            staffStep(note) !== MIDDLE_C_LINE && onLedgerLine(note, hand),
+        ),
+      ),
+    ),
+  )
 }
 
 function pick<T>(items: readonly T[], rng: Rng): T {
@@ -577,13 +615,7 @@ function toBars(
 
 // ——— The page ———
 
-interface Draft {
-  score: Score
-  // Whether it has what the level adds that chance might have left out.
-  showsLevel: boolean
-}
-
-function draftPage(spec: ReadingLevel, rng: Rng): Draft {
+function draftPage(spec: ReadingLevel, rng: Rng): Score {
   const time = pick(spec.times, rng)
   const choice = pick(spec.keys, rng)
   const key = new KeyNotes(choice, spec.accidentals > 0)
@@ -642,26 +674,7 @@ function draftPage(spec: ReadingLevel, rng: Rng): Draft {
     rh: hands.rh[i] ?? rest(),
     lh: hands.lh[i] ?? rest(),
   }))
-  const melody = hands.rh.flat()
-  const showsLevel =
-    (spec.accidentals === 0 || hasAccidental(bars, key)) &&
-    (spec.doubles === 0 ||
-      spec.leftHand.includes('blocks') ||
-      melody.some((event) => event.notes.length > 1))
-  return { score: { signature: key.signature, time, bars }, showsLevel }
-}
-
-function hasAccidental(bars: readonly ScoreBar[], key: KeyNotes): boolean {
-  const own = new Set(
-    Array.from({ length: 7 }, (_, step) => key.note(step, I)).map(
-      (note) => `${note.letter}${note.accidental}`,
-    ),
-  )
-  return bars.some((bar) =>
-    [...bar.rh, ...bar.lh].some((event) =>
-      event.notes.some((n) => !own.has(`${n.letter}${n.accidental}`)),
-    ),
-  )
+  return { signature: key.signature, time, bars }
 }
 
 // A passing note a whole step under the next is raised into it: F to G becomes

@@ -11,6 +11,7 @@ import {
   type Hand,
   type Score,
   type ScoreEvent,
+  type SpelledNote,
   type Spot,
 } from '../../theory'
 
@@ -71,9 +72,16 @@ const STAFF: Record<Hand, readonly [number, number]> = {
 const LEAP = 3
 
 // The melody's outer edge: what the eye follows from one note to the next.
-function edge(event: ScoreEvent, hand: Hand): number | null {
+export function lineStep(event: ScoreEvent, hand: Hand): number | null {
   const note = hand === 'rh' ? event.notes.at(-1) : event.notes[0]
   return note === undefined ? null : staffStep(note)
+}
+
+// The space just past a staff's edge needs no line of its own.
+export function onLedgerLine(note: SpelledNote, hand: Hand): boolean {
+  const [foot, head] = STAFF[hand]
+  const step = staffStep(note)
+  return step < foot - 1 || step > head + 1
 }
 
 // What each spot asks a reader to see, and which hands' notes ask it.
@@ -83,12 +91,11 @@ export function spotSkills(score: Score, spots: readonly Spot[]): SpotSkills[] {
   const own = keySignatureAlterations(score.signature)
   const byEvent = new Map<string, SkillId[]>()
   for (const hand of HANDS) {
-    const [foot, head] = STAFF[hand]
     let from: number | null = null
     score.bars.forEach((bar, barIndex) => {
       const glyphs = barAccidentals(bar[hand], score.signature)
       bar[hand].forEach((event, i) => {
-        const at = edge(event, hand)
+        const at = lineStep(event, hand)
         if (at === null) {
           from = null
           return
@@ -107,9 +114,7 @@ export function spotSkills(score: Score, spots: readonly Spot[]): SpotSkills[] {
             own.get(note.letter) === note.accidental,
         )
         if (keyed) skills.push('signature')
-        const steps = event.notes.map(staffStep)
-        // The space just past a staff's edge needs no line of its own.
-        if (steps.some((step) => step < foot - 1 || step > head + 1)) {
+        if (event.notes.some((note) => onLedgerLine(note, hand))) {
           skills.push('ledger')
         }
         if (event.notes.length > 1) skills.push('chords')
@@ -159,6 +164,21 @@ export interface HardSkill extends SkillCount {
 const MIN_TRIES = 4
 const MIN_MISSES = 2
 const FINE_FROM = 0.95
+// Every note is on one staff or the other, so whatever goes wrong goes wrong on
+// a staff too. One is hard by itself only when it is misread this many times as
+// often as the other.
+const STANDS_OUT = 2
+
+const missed = ({ tries, right }: SkillCount) => (tries - right) / tries
+
+function staffStandsOut(id: SkillId, counts: SkillCounts): boolean {
+  if (id !== 'treble' && id !== 'bass') return true
+  const own = counts[id]
+  const other = counts[id === 'treble' ? 'bass' : 'treble']
+  if (own === undefined || other === undefined) return false
+  if (other.tries < MIN_TRIES) return false
+  return missed(own) >= STANDS_OUT * missed(other)
+}
 
 // Worst first. A share from few tries is pulled up a little, so 2 of 4 doesn't
 // outrank 20 of 45.
@@ -169,6 +189,7 @@ export function hardSkills(counts: SkillCounts): HardSkill[] {
     if (count === undefined || count.tries < MIN_TRIES) return []
     if (count.tries - count.right < MIN_MISSES) return []
     if (count.right / count.tries >= FINE_FROM) return []
+    if (!staffStandsOut(id, counts)) return []
     return [{ id, label: SKILL_LABELS[id], ...count }]
   }).sort((a, b) => share(a) - share(b))
 }

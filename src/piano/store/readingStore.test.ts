@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakeBrowser } from '../../shared/testing'
-import { AppStorage, PersistedReading, type ReadingChoices } from '../storage'
+import { InMemoryComboStats } from '../practice'
+import {
+  AppStorage,
+  InMemoryBestStreak,
+  InMemoryDailyActivity,
+  InMemoryPresetProgress,
+  PersistedReading,
+  type ReadingChoices,
+} from '../storage'
+import { createPracticeStore } from './practiceStore'
 import { barsEntered, createReadingStore, scoreSound } from './readingStore'
 
 function setup(
@@ -32,8 +41,12 @@ function setup(
     if (current === null) throw new Error('no session')
     return current
   }
-  const hold = (...notes: number[]) => state().onHeldChange(new Set(notes))
-  // Plays what is left of the page, a beat a second.
+  // Who else hears the keys, as practiceStore does in the app.
+  let alongside: (held: ReadonlySet<number>) => void = () => {}
+  const hold = (...notes: number[]) => {
+    alongside(new Set(notes))
+    state().onHeldChange(new Set(notes))
+  }
   // Moves the clock on as the Stage does, a frame at a time.
   const runTo = (ms: number) => {
     while (now < ms) {
@@ -57,6 +70,15 @@ function setup(
     })
     runTo(now + 1000)
   }
+  // Hands up, a look at the grade, and one key.
+  const goOn = () => {
+    hold()
+    runTo(now + 600)
+    hold(30)
+    hold()
+    runTo(now + 300)
+  }
+  // Plays what is left of the page, a beat a second.
   const playPage = () => {
     const { page, spots } = session()
     const start = now
@@ -76,7 +98,12 @@ function setup(
     hold,
     playPage,
     playToBeat,
+    goOn,
     runTo,
+    now: () => now,
+    alongside: (hears: typeof alongside) => {
+      alongside = hears
+    },
     click,
     sleep: (ms: number) => {
       now += ms
@@ -99,7 +126,7 @@ describe('a reading session', () => {
   })
 
   it('grades a page and goes on once the hands have been up', () => {
-    const { state, session, hold, playPage, saved } = setup()
+    const { state, session, hold, playPage, runTo, now, saved } = setup()
     state().start()
     const first = playPage()
     expect(session().graded?.grade).toBe('S')
@@ -114,6 +141,8 @@ describe('a reading session', () => {
     hold(...last, 90)
     expect(session().graded).not.toBeNull()
     hold()
+    expect(session().armed).toBe(false)
+    runTo(now() + 600)
     expect(session().armed).toBe(true)
 
     // The key that goes on isn't the next page's first note.
@@ -135,13 +164,11 @@ describe('a reading session', () => {
   })
 
   it('ends in a Report after its pages', () => {
-    const { state, playPage, hold } = setup(5, 3)
+    const { state, playPage, goOn } = setup(5, 3)
     state().start()
     for (let page = 0; page < 3; page++) {
       playPage()
-      hold()
-      hold(30)
-      hold()
+      goOn()
     }
     expect(state().session).toBeNull()
     expect(state().report).toMatchObject({
@@ -153,15 +180,14 @@ describe('a reading session', () => {
   })
 
   it('leaves an unfinished page out of the Report, and none is no Report', () => {
-    const { state, session, playPage, hold } = setup()
+    const { state, session, playPage, goOn, hold } = setup()
     state().start()
     state().end()
     expect(state()).toMatchObject({ session: null, report: null })
 
     state().start()
     playPage()
-    hold()
-    hold(30)
+    goOn()
     hold(20)
     expect(session().follow.slips).toBe(1)
     state().end()
@@ -203,23 +229,57 @@ describe('a reading session', () => {
 
 describe('one more go', () => {
   it('deals the same page again, and saves only the first', () => {
-    const { state, session, playPage, hold, saved } = setup(5, 3, {
+    const { state, session, playPage, goOn, saved } = setup(5, 3, {
       again: true,
     })
     state().start()
     const page = playPage()
-    hold()
-    hold(30)
+    goOn()
     expect(session()).toMatchObject({ go: 2, page, graded: null })
     expect(session().first?.grade).toBe('S')
     playPage()
     expect(session()).toMatchObject({ go: 2, done: 1 })
     expect(session().tally.pages).toBe(1)
     expect(saved.record.days['2026-12-23']?.[5]?.pages).toBe(1)
-    hold()
-    hold(30)
+    goOn()
     expect(session().go).toBe(1)
     expect(session().page).not.toEqual(page)
+  })
+
+  it('counts the second go’s minutes, and never saves its result', () => {
+    const s = setup(5, 3, { again: true })
+    const { state, session, playPage, goOn, now, saved, hold } = s
+    // The minutes are practiceStore's, which hears every key a page does.
+    const activity = new InMemoryDailyActivity()
+    const practice = createPracticeStore({
+      stats: new InMemoryComboStats(),
+      activity,
+      progress: new InMemoryPresetProgress(),
+      bestStreak: new InMemoryBestStreak(),
+      memory: { load: () => null, save: () => {} },
+      now,
+    })
+    s.alongside(practice.getState().onHeldChange)
+    const minutes = () => {
+      practice.getState().refreshGoal() // which saves what was played so far
+      return activity.todayMinutes()
+    }
+    state().start()
+    playPage()
+    goOn()
+    expect(session().go).toBe(2)
+    const [before, record, tally] = [minutes(), saved.record, session().tally]
+    const start = now()
+    // Badly enough that a saved second go would show.
+    hold(20)
+    hold()
+    playPage()
+    expect(session()).toMatchObject({ go: 2, graded: {} })
+    expect(session().graded?.grade).not.toBe('S')
+    expect(minutes() - before).toBeCloseTo((now() - start) / 60_000, 1)
+    expect(minutes() - before).toBeGreaterThan(0.3)
+    expect(saved.record).toBe(record)
+    expect(session().tally).toBe(tally)
   })
 
   it('can be passed over', () => {
@@ -229,6 +289,167 @@ describe('one more go', () => {
     state().skipGo()
     expect(session()).toMatchObject({ go: 1, done: 1 })
     expect(session().page).not.toEqual(page)
+  })
+})
+
+describe('any key going on', () => {
+  const beat = { beat: true, tempo: 60 }
+  type Setup = ReturnType<typeof setup>
+  const notesOf = ({ session }: Setup, i: number) =>
+    session().spots[i]?.notes.map(({ note }) => note.midi) ?? []
+
+  // Plays a page to the beat of 60 this far behind it, each note for a share of
+  // its length, and on past the page's end if it is graded meanwhile.
+  const playLate = (s: Setup, late: number, share: number) => {
+    s.hold()
+    s.hold(30)
+    s.hold()
+    const { page, spots } = s.session()
+    const downbeat = s.now() + page.score.time.beats * 1000
+    const at = spots.map((spot) => downbeat + (spot.at / 12) * 1000 + late)
+    let seen = 0
+    spots.forEach((_, i) => {
+      const notes = notesOf(s, i)
+      s.runTo(at[i] ?? 0)
+      s.hold(...notes)
+      if (s.session().page !== page || s.session().go !== 1) seen = -1
+      s.runTo((at[i] ?? 0) + share * ((at[i + 1] ?? at[i] ?? 0) - (at[i] ?? 0)))
+      s.hold()
+    })
+    return seen
+  }
+
+  it.each([
+    [1400, 0.98],
+    [1400, 0.3],
+    [2400, 0.3],
+    [600, 0.1],
+    [4000, 0.98],
+  ])(
+    'leaves the grade up while a player %i ms behind plays to the end',
+    (late, share) => {
+      for (const again of [false, true]) {
+        for (let level = 1; level <= 4; level++) {
+          const s = setup(level, null, { ...beat, again })
+          s.state().start()
+          for (let page = 0; page < 5; page++) {
+            const { seed } = s.session().page
+            expect(playLate(s, late, share)).toBe(0)
+            expect(s.session().page.seed).toBe(seed)
+            expect(s.session().graded).not.toBeNull()
+            // Done playing, one key goes on.
+            s.runTo(s.now() + 2500)
+            expect(s.session().armed).toBe(true)
+            s.state().skipGo()
+          }
+        }
+      }
+    },
+  )
+
+  it('takes one press when the hands were up before the page ended', () => {
+    const s = setup(1, 3, beat)
+    s.state().start()
+    const { seed } = s.session().page
+    s.playToBeat()
+    expect(s.session().graded).not.toBeNull()
+    s.runTo(s.now() + 100)
+    s.hold(30)
+    expect(s.session().page.seed).not.toBe(seed)
+  })
+
+  it('takes one press after a last note that was missed', () => {
+    const s = setup(1, 3, beat)
+    s.state().start()
+    const { seed, spots } = { ...s.session().page, spots: s.session().spots }
+    s.playToBeat([spots.length - 1])
+    // It may still be coming.
+    s.hold(30)
+    s.hold()
+    expect(s.session().page.seed).toBe(seed)
+    s.runTo(s.now() + 2000)
+    s.hold(30)
+    expect(s.session().page.seed).not.toBe(seed)
+  })
+
+  it('doesn’t make a player wait longer for trying too soon', () => {
+    const s = setup()
+    s.state().start()
+    const { seed } = s.session().page
+    s.playPage()
+    s.hold()
+    const graded = s.now()
+    // Tapping away, never half a second between two taps.
+    while (s.session().page.seed === seed && s.now() < graded + 5000) {
+      s.runTo(s.now() + 200)
+      s.hold(30)
+      s.runTo(s.now() + 200)
+      s.hold()
+    }
+    expect(s.now() - graded).toBeLessThan(1100)
+  })
+
+  it('never goes on under a key still held', () => {
+    const s = setup()
+    s.state().start()
+    s.playPage()
+    s.hold()
+    const { seed } = s.session().page
+    s.runTo(s.now() + 300)
+    s.hold(30)
+    s.runTo(s.now() + 600)
+    expect(s.session().armed).toBe(false)
+    s.hold(30, 32)
+    expect(s.session().page.seed).toBe(seed)
+  })
+
+  it.each([5, 60, 200])(
+    'keeps a second key %i ms later off the next page',
+    (gap) => {
+      const s = setup()
+      s.state().start()
+      s.playPage()
+      s.hold()
+      s.runTo(s.now() + 600)
+      s.hold(30)
+      s.runTo(s.now() + gap)
+      s.hold(30, 32)
+      s.runTo(s.now() + 1000)
+      s.hold(32)
+      s.hold()
+      expect(s.session()).toMatchObject({
+        graded: null,
+        follow: { position: 0, slips: 0, wrong: [] },
+      })
+      // The same key counts once it is pressed for the page.
+      s.hold(32)
+      expect(s.session().follow.slips).toBe(1)
+    },
+  )
+
+  it('doesn’t start the count with a second key', () => {
+    const s = setup(1, 3, beat)
+    s.state().start()
+    s.playToBeat()
+    s.runTo(s.now() + 600)
+    s.hold(60)
+    s.hold(60, 64)
+    s.hold()
+    expect(s.session()).toMatchObject({
+      graded: null,
+      clock: { phase: 'ready' },
+    })
+    s.runTo(s.now() + 600)
+    s.hold(60)
+    expect(s.session().clock?.phase).toBe('counting')
+  })
+
+  it('goes on the same way while finding a level', () => {
+    const s = setup(2)
+    s.state().findLevel()
+    s.playPage()
+    s.goOn()
+    expect(s.session()).toMatchObject({ finding: true, done: 1, graded: null })
   })
 })
 
@@ -290,6 +511,52 @@ describe('keeping the beat', () => {
     state().tick()
     expect(session().clock?.phase).toBe('ready')
     expect(session().graded).toBeNull()
+  })
+})
+
+describe('all three switches together', () => {
+  it('vanishes, keeps the beat and goes again, and saves the first go', () => {
+    const { state, session, hold, playToBeat, goOn, runTo, now, saved } = setup(
+      5,
+      1,
+      { vanish: true, again: true, beat: true, tempo: 60 },
+    )
+    state().start()
+    const { page } = session()
+    expect(state()).toMatchObject({ vanish: true, again: true, beat: true })
+    playToBeat([2, 5])
+    const first = session().graded
+    expect(session()).toMatchObject({ go: 1, done: 1 })
+    expect(first?.result.misread).toHaveLength(2)
+    const { record } = saved
+
+    // The second go stands still, whole, until a key of its own.
+    goOn()
+    expect(session()).toMatchObject({
+      go: 2,
+      page,
+      first,
+      graded: null,
+      clock: { phase: 'ready' },
+    })
+    expect(barsEntered(session())).toBe(0)
+    hold(30)
+    hold()
+    const { beats } = page.score.time
+    // Bars go with the beat, played or not.
+    runTo(now() + beats * 1000 + 100)
+    expect(barsEntered(session())).toBe(1)
+    runTo(now() + beats * 1000)
+    expect(barsEntered(session())).toBe(2)
+    runTo(now() + 60_000)
+    expect(session().graded?.grade).toBe('F')
+    expect(session()).toMatchObject({ go: 2, done: 1, first })
+    expect(saved.record).toBe(record)
+
+    runTo(now() + 2000)
+    hold(30)
+    expect(state().session).toBeNull()
+    expect(state().report?.tally).toEqual(first?.result.tally)
   })
 })
 

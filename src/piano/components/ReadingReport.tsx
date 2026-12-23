@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { allDays, useApp } from '../../shared/appStore'
-import { localDateKey, minutesOn } from '../../shared/days'
+import { computeStreak, localDateKey, minutesOn } from '../../shared/days'
 import { cx } from '../../shared/ui/cx'
 import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import type { ComboGrade } from '../practice'
@@ -40,7 +40,10 @@ export function ReadingReport({
   const found = useReading((s) => s.found)
   const picked = useReading((s) => s.level)
   const goalMinutes = useApp((s) => s.goalMinutes)
-  const [today] = useState(() => minutesOn(allDays(), localDateKey(new Date())))
+  const [{ days, todayKey }] = useState(() => ({
+    days: allDays(),
+    todayKey: localDateKey(new Date()),
+  }))
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onHome()
@@ -116,7 +119,11 @@ export function ReadingReport({
         )}
 
         <p className="text-[15px] font-extrabold text-info-light">
-          {goalLine(today, goalMinutes)}
+          {goalLine(
+            minutesOn(days, todayKey),
+            goalMinutes,
+            computeStreak(days, goalMinutes, todayKey),
+          )}
         </p>
 
         <div className="flex gap-3">

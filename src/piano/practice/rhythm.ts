@@ -11,6 +11,8 @@ export interface TimedSpot {
   at: number // ticks from the start
   startedAt: number // ms
   slipped: boolean
+  // The slip came after the spot had started to sound.
+  broken?: boolean
 }
 
 // Too short, too long or a stop against the player's own pulse; early or late
@@ -58,8 +60,9 @@ export function readRhythm(spots: readonly TimedSpot[]): RhythmReading {
     const from = spots[i]
     const to = spots[i + 1]
     // Finding the right key after a wrong one takes time, and the wrong key is
-    // already a mistake.
-    if (from === undefined || to === undefined || to.slipped) continue
+    // already a mistake: that time is before its spot, or inside a chord.
+    if (from === undefined || to === undefined) continue
+    if (to.slipped || from.broken) continue
     gaps.push({
       spot: i,
       ticks: to.at - from.at,

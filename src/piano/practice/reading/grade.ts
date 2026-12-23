@@ -78,10 +78,11 @@ export function pageResult(
 ): PageResult {
   const spots = spotsOf(score)
   const { judged, faults } = readRhythm(
-    played.map(({ startedAt, slips }, i) => ({
+    played.map(({ startedAt, slips, broken }, i) => ({
       at: spots[i]?.at ?? 0,
       startedAt,
       slipped: slips > 0,
+      broken,
     })),
   )
   const misread = played.flatMap(({ slips, wrong }, spot): Misread[] =>

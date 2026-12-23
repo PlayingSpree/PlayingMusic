@@ -13,6 +13,7 @@ import {
   skillShare,
   spotSkills,
   SKILL_IDS,
+  type SkillCount,
   type SkillId,
 } from './skills'
 
@@ -65,11 +66,28 @@ describe('hardSkills', () => {
       leaps: { tries: 8, right: 5 },
       signature: { tries: 9, right: 7 },
       bass: { tries: 30, right: 26 },
-      treble: { tries: 60, right: 58 }, // fine
+      treble: { tries: 60, right: 58 },
       ledger: { tries: 5, right: 4 }, // one slip
       chords: { tries: 3, right: 0 }, // too few to tell
     })
     expect(hard.map(({ id }) => id)).toEqual(['leaps', 'signature', 'bass'])
+  })
+
+  it('names a staff only when it stands out against the other', () => {
+    const ids = (treble: SkillCount, bass?: SkillCount) =>
+      hardSkills({
+        leaps: { tries: 34, right: 2 },
+        treble,
+        ...(bass && { bass }),
+        eighths: { tries: 20, right: 17 },
+      }).map(({ id }) => id)
+    // The leaps went wrong on both: the staves say nothing of their own.
+    const evenly = ids({ tries: 60, right: 42 }, { tries: 50, right: 33 })
+    expect(evenly).toEqual(['leaps', 'eighths'])
+    const bass = ids({ tries: 60, right: 54 }, { tries: 50, right: 33 })
+    expect(bass).toEqual(['leaps', 'bass', 'eighths'])
+    // Nothing to compare with.
+    expect(ids({ tries: 60, right: 42 })).toEqual(['leaps', 'eighths'])
   })
 
   it('adds up', () => {

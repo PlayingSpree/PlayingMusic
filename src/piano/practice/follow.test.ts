@@ -119,7 +119,37 @@ describe('ScoreFollower', () => {
         [60, 900],
       ],
     )
-    expect(state.played[0]).toEqual({ startedAt: 0, slips: 1, wrong: [62] })
+    expect(state.played[0]).toEqual({
+      startedAt: 0,
+      slips: 1,
+      wrong: [62],
+      broken: true,
+    })
+  })
+
+  it('never takes a single note for a broken chord', () => {
+    // Wrong and right key in the same instant: nothing was hunted for after.
+    const state = play(
+      [[60], [62]],
+      [
+        [59, 0],
+        [60, 0],
+      ],
+    )
+    expect(state.played[0]).toEqual({ startedAt: 0, slips: 1, wrong: [59] })
+  })
+
+  it('tells a wrong key before a chord from one inside it', () => {
+    const before = play(
+      [[48, 60]],
+      [
+        [62, 0],
+        [-62, 300],
+        [48, 900],
+        [60, 920],
+      ],
+    )
+    expect(before.played[0]).toEqual({ startedAt: 900, slips: 1, wrong: [62] })
   })
 
   it('gives a key brushed along with the right one to that spot', () => {

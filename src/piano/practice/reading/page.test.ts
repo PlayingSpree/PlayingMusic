@@ -16,7 +16,7 @@ import {
   READING_LEVELS,
   readingLevel,
 } from './levels'
-import { generatePage, newSeed, seededRng } from './page'
+import { generatePage, newSeed, seededRng, type PageOptions } from './page'
 
 const SEEDS = 1000
 const pagesOf = (level: number, count = SEEDS) =>
@@ -150,6 +150,147 @@ describe.each(READING_LEVELS.map((spec) => spec.level))(
   },
 )
 
+// What a page of each level has to show (PIANO.md §6.8), read off the notes. A
+// time signature is left out: it takes turns with 4/4.
+const lines = (score: Score) =>
+  HANDS.map((hand) =>
+    score.bars.map((bar) =>
+      bar[hand].flatMap(({ notes }) => {
+        const edge = hand === 'rh' ? notes.at(-1) : notes[0]
+        return edge === undefined ? [] : [staffStep(edge)]
+      }),
+    ),
+  )
+// From one note of a hand to its next, where no rest comes between.
+const moves = (score: Score) =>
+  lines(score).flatMap((bars) =>
+    bars.flatMap((bar, b) => {
+      const line = [...(bars[b - 1]?.slice(-1) ?? []), ...bar]
+      return line.slice(1).map((step, i) => Math.abs(step - (line[i] ?? step)))
+    }),
+  )
+const melodySpan = (score: Score) =>
+  Math.max(
+    ...lines(score).map((bars) => {
+      const steps = bars.flat()
+      return steps.length === 0 ? 0 : Math.max(...steps) - Math.min(...steps)
+    }),
+  )
+const allEvents = (score: Score) =>
+  score.bars.flatMap((bar) => [...bar.rh, ...bar.lh])
+const lasts = (ticks: readonly number[]) => (score: Score) =>
+  allEvents(score).some(
+    (event) => event.notes.length > 0 && ticks.includes(event.ticks),
+  )
+const flatsOrSharps = (score: Score) => signatureSize(score)
+// The key's own ♯ or ♭ is on a note, not only at the head of the staff.
+const readsSignature = (score: Score) => {
+  const own = keySignatureAlterations(score.signature)
+  return allEvents(score).some(({ notes }) =>
+    notes.some(
+      ({ letter, accidental }) =>
+        accidental !== 0 && own.get(letter) === accidental,
+    ),
+  )
+}
+const isMinor = ({ bars, signature }: Score) => {
+  const last = [...(bars.at(-1)?.lh ?? []), ...(bars.at(-1)?.rh ?? [])]
+  return last.some(({ notes }) => notes[0]?.pc === (signature.pc + 9) % 12)
+}
+const MIDDLE_C = 28
+const offTheStaff = (score: Score) =>
+  score.bars.some(
+    (bar) =>
+      bar.rh.some(({ notes }) =>
+        notes.map(staffStep).some((step) => step < MIDDLE_C || step > 39),
+      ) ||
+      bar.lh.some(({ notes }) =>
+        notes.map(staffStep).some((step) => step > MIDDLE_C || step < 17),
+      ),
+  )
+const outsideKey = (score: Score) => {
+  const own = keySignatureAlterations(score.signature)
+  return allEvents(score).some(({ notes }) =>
+    notes.some(
+      ({ letter, accidental }) => accidental !== (own.get(letter) ?? 0),
+    ),
+  )
+}
+const chordOf = (size: number) => (score: Score) =>
+  allEvents(score).some(({ notes }) => notes.length >= size)
+const handOf = (score: Score, hand: 'rh' | 'lh') =>
+  score.bars.every((bar) => bar[hand].some(({ notes }) => notes.length > 0))
+
+const SHOWS: Record<number, Record<string, (score: Score) => boolean>> = {
+  1: { 'steps only': (s) => moves(s).every((move) => move <= 1) },
+  2: {
+    'a skip': (s) => moves(s).includes(2),
+    // Level 1's position, on C, has neither.
+    'a position on G or F': (s) =>
+      allEvents(s).some(({ notes }) =>
+        notes.some(({ letter }) => letter === 'A' || letter === 'B'),
+      ),
+  },
+  3: { 'both hands': (s) => HANDS.every((h) => handNotes(s, h).length > 0) },
+  4: {
+    'more than five fingers': (s) => melodySpan(s) >= 5,
+    'a leap': (s) => moves(s).some((move) => move >= 3),
+    'eighth notes': lasts([6]),
+    'one ♯ or ♭': (s) => flatsOrSharps(s) === 1 && readsSignature(s),
+  },
+  5: { 'hands together': (s) => handOf(s, 'rh') && handOf(s, 'lh') },
+  6: {
+    'a minor key, or two ♯ or ♭': (s) => isMinor(s) || flatsOrSharps(s) === 2,
+    'a ledger line past middle C': offTheStaff,
+  },
+  7: { 'a chord': chordOf(2), 'a dotted rhythm': lasts([18]) },
+  8: {
+    'an accidental': outsideKey,
+    'three ♯ or ♭': (s) => flatsOrSharps(s) === 3 && readsSignature(s),
+    'a moving left hand': (s) =>
+      s.bars.filter((bar) => bar.lh.length > 1).length >= s.bars.length / 4,
+  },
+  9: { 'a chord of three': chordOf(3) },
+  10: {
+    'four ♯ or ♭ or more': (s) => flatsOrSharps(s) >= 4 && readsSignature(s),
+    'sixteenth notes': lasts([3]),
+    'a broken chord': (s) =>
+      s.bars.some(
+        ({ lh }) => lh.length > 3 && lh.every(({ ticks }) => ticks === 6),
+      ),
+    'a wide range': (s) => melodySpan(s) >= 8,
+  },
+}
+
+describe.each(READING_LEVELS.map(({ level }) => level))(
+  'a page at level %i',
+  (level) => {
+    const has = Object.entries(SHOWS[level] ?? {})
+    // The short ones of Find my level too, and one that leans elsewhere.
+    const kinds: [string, PageOptions][] = [
+      ['a page', {}],
+      ['a short page', { bars: 4 }],
+      ['a leaning page', { lean: 'eighths' }],
+    ]
+    it.each(kinds)(
+      '%s shows all its level adds',
+      (_, options) => {
+        const count = options.lean === undefined ? 2000 : 200
+        const without: Record<string, number> = {}
+        for (let seed = 0; seed < count; seed++) {
+          const { score } = generatePage(level, seed * 104_729, options)
+          for (const [name, shows] of has) {
+            if (!shows(score)) without[name] = (without[name] ?? 0) + 1
+          }
+        }
+        expect(without).toEqual({})
+        // Two seconds by itself, but the checks run side by side.
+      },
+      30_000,
+    )
+  },
+)
+
 describe('what each level adds', () => {
   const share = (level: number, has: (score: Score) => boolean) => {
     const pages = pagesOf(level, 300)
@@ -194,6 +335,15 @@ describe('what each level adds', () => {
     expect(share(7, chords(2))).toBe(1)
     expect(share(8, chords(3))).toBe(0)
     expect(share(9, chords(3))).toBe(1)
+  })
+
+  it('takes turns between times', () => {
+    const inTime = (beats: number) => (score: Score) =>
+      score.time.beats === beats
+    expect(share(2, inTime(3))).toBeGreaterThan(0.4)
+    expect(share(2, inTime(4))).toBeGreaterThan(0.4)
+    expect(share(9, inTime(6))).toBeGreaterThan(0.6)
+    expect(share(9, inTime(4))).toBeGreaterThan(0.25)
   })
 
   it('brings in signatures and accidentals', () => {

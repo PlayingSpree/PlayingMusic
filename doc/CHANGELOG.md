@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.9.0 — 2026-12-23 — Reading, steadier
+
+- After a page to the beat, a player who is behind sees the grade: any key goes on only
+  once they have stopped playing. It takes one press, and keys pressed along with it no
+  longer land on the next page (PIANO.md §6.8).
+- A wrong key inside a chord is one mistake, not a rhythm mistake as well.
+- Every page shows what its level adds: a ♯ or ♭ at level 4, a ledger line at 6, broken
+  chords at 10. New time signatures still take turns with 4/4.
+- *Hard to read* names a staff only when it is misread clearly more than the other one.
+- The Report no longer speaks of keeping a streak when there is none.
+- A key let go while another window was in use counts again when it is next pressed.
+
 ## 1.8.0 — 2026-12-23 — Pentatonic, blues, modes and seventh arpeggios
 
 - New scales: major and minor **pentatonic**, **blues**, and the modes **Dorian, Phrygian,
