@@ -7,14 +7,15 @@ import {
   PLACEMENT_PAGES,
   strayText,
 } from '../practice/reading'
+import type { BeatClock } from '../practice/beat'
 import {
   barsEntered,
   readingStore,
   useReading,
-  type BeatClock,
   type GradedPage,
   type ReadingSession,
 } from '../store/readingStore'
+import { CountNumber } from './CountNumber'
 import { gradeRing, gradeText } from './grades'
 import { loadScore } from './loadScore'
 
@@ -137,17 +138,7 @@ function Playing({ session }: { session: ReadingSession }) {
 
 function Clock({ clock, go }: { clock: BeatClock; go: 1 | 2 }) {
   if (clock.phase === 'playing') return null
-  if (clock.phase === 'counting') {
-    return (
-      <p
-        key={clock.count}
-        role="status"
-        className="text-6xl font-extrabold tabular-nums text-info [animation:beat-pulse_200ms_ease-out]"
-      >
-        {clock.count}
-      </p>
-    )
-  }
+  if (clock.phase === 'counting') return <CountNumber count={clock.count} />
   return (
     <p className="text-[15px] text-ink-muted">
       {go === 2 ? 'One more go at the same page. ' : 'Look it over first. '}

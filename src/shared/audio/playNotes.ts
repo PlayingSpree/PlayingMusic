@@ -24,6 +24,11 @@ export function playNotes(
   player.play(notes)
 }
 
+// Adds one at a moment of the audio clock, in seconds.
+export function playNoteAt(note: PlayedNote, at: number): void {
+  player.play([{ ...note, atMs: 0 }], at)
+}
+
 export function silenceNotes(): void {
   player.silence()
 }

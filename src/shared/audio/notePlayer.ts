@@ -94,13 +94,14 @@ export class NotePlayer {
   }
 
   // Dropped, not queued, while the context isn't running: a late note
-  // would land on the wrong prompt.
-  play(notes: readonly PlayedNote[]): void {
+  // would land on the wrong prompt. `at` is a moment of the audio clock to count
+  // the notes' offsets from, in seconds, for what has to keep a beat.
+  play(notes: readonly PlayedNote[], at?: number): void {
     const ctx = this.shared.running()
     if (ctx === null) return
     const now = ctx.currentTime
     this.voices = this.voices.filter((voice) => voice.endsAt > now)
-    this.strikeFrom(ctx, notes, now + LEAD_SECONDS)
+    this.strikeFrom(ctx, notes, at ?? now + LEAD_SECONDS)
   }
 
   private strikeFrom(

@@ -6,12 +6,9 @@
 // Its input is the held keys, like every judge's here (§6.2); only a key going
 // down counts, so holding on to earlier notes is always fine.
 
-// How far apart notes written together may land. A key let go within this still
-// counts, since nobody's hands are perfectly even.
-export const TOGETHER_MS = 250
-// Wrong keys this close to each other are one slip, and so is one brushed along
-// with the right key.
-export const SLIP_MS = 100
+import { SLIP_MS, TOGETHER_MS } from './tolerances'
+
+export { SLIP_MS, TOGETHER_MS }
 
 export interface PlayedSpot {
   // When its first right key went down, which is when the note sounded.

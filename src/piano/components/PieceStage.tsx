@@ -1,4 +1,11 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { cx } from '../../shared/ui/cx'
 import { Card, RaisedButton } from '../../shared/ui/ui'
 import {
@@ -14,6 +21,7 @@ import {
   usePieces,
   type OpenPiece,
 } from '../store/piecesStore'
+import { CountNumber } from './CountNumber'
 import { loadPieceSheet } from './loadPiece'
 import { useMissingMidi } from './missingMidi'
 import { PieceChoices } from './PieceChoices'
@@ -45,6 +53,16 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   const end = usePieces((s) => s.end)
   // Picking a loop on the score: null when not, else its first bar once tapped.
   const [picking, setPicking] = useState<{ first: number | null } | null>(null)
+  const phase = open?.session?.clock?.phase
+  const beating = phase === 'counting' || phase === 'playing'
+  useEffect(() => {
+    if (!beating) return
+    let frame = requestAnimationFrame(function run() {
+      piecesStore.getState().tick()
+      frame = requestAnimationFrame(run)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [beating])
   const scroller = useRef<HTMLDivElement>(null)
   const missing = useMissingMidi({
     title: 'Playing a piece needs MIDI',
@@ -162,6 +180,21 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
               </b>
             </Over>
           )}
+          {missing === null &&
+            picking === null &&
+            map === null &&
+            !listening &&
+            session?.spots.length !== 0 &&
+            session?.clock &&
+            phase !== 'playing' && (
+              <Over>
+                {phase === 'counting' ? (
+                  <CountNumber count={session.clock.count} />
+                ) : (
+                  <b className="text-lg">Any key starts the count-in.</b>
+                )}
+              </Over>
+            )}
           {missing === null &&
             picking === null &&
             session?.spots.length === 0 && (

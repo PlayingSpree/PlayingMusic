@@ -1511,7 +1511,8 @@ least twice as often as the other one.
   computer that slept starts the page's count over.
 
 **What follows the player knows only a list of notes**, never the drawing, so anything else
-that shows written music can use it. Pieces does.
+that shows written music can use it. Pieces does, waiting and to a beat, and every tolerance
+of the two is in one file (`practice/tolerances.ts`), since they are tuned by feel.
 
 ### 6.9 Pieces
 
@@ -1538,7 +1539,7 @@ Opening a file never causes a request. The app also unpacks an `.mxl` itself
 (`practice/pieces/mxl.ts`) and stops at the size of any score, since a small zip can hold
 gigabytes.
 
-**It waits for the player.** A blue band marks the notes to play now, in both hands, and
+**It waits for the player**, unless it is played in time (below). A blue band marks the notes to play now, in both hands, and
 moves on once all of them are down (`practice/pieces`, over the follower of §6.8). There is
 no clock, and the first key played is already the first note.
 
@@ -1561,8 +1562,8 @@ the band would wait for a key that isn't there. The first piece to go past C2–
 keys the player has. Notes beyond those are drawn, not required, and the app plays them like
 a hand left out. The answer is the keyboard's, not the piece's, and can be changed on Home.
 
-**Hands and bars** are the two things to pick, on the Stage and at any time. Each piece
-remembers them; a new one opens on both hands and all bars.
+**Hands, bars and pace** are what there is to pick, on the Stage and at any time. Each piece
+remembers them; a new one opens on both hands and all bars, and waits.
 
 - **Left, Both or Right.** The right hand has the top staff and the left what is under it,
   which is all a score says. The hand left out turns grey and the app plays it: what is
@@ -1574,6 +1575,42 @@ remembers them; a new one opens on both hands and all bars.
   around until stopped, with a second's pause before each repeat. Playing its first note ends
   the pause early, as there is no beat to wait for. Where the hand in play comes in late, the
   app plays up to it.
+- **Waits for me, or In time.** With no keyboard there is nothing to pace, and it isn't shown.
+
+**In time** a metronome clicks, the band moves on without waiting, and the app's hand keeps
+the beat instead of following the player.
+
+- The **speed** is in percent of the written tempo: 60 on a new piece, from 20 to 120 in steps
+  of 5. In percent because a piece can change tempo, inside a bar too, and each change is
+  scaled alike. Without a tempo in the file, 80 beats a minute is 100%.
+- The score **stands still until a key is pressed**, as in Reading, and that key is no note.
+  Then **one bar is counted in**, with its numbers on the screen for who has the sound off. In
+  a loop the count-in takes the place of the pause and stays on the beat, so the loop never
+  loses its pulse. Picking anything stands still again, in the same bar.
+- **Clicks follow the meter.** A click to each quarter, or to each group of eighths: two in
+  6/8, four in 12/8, three in 3+3+2/8 as the score divides it (5/8 is 3+2 and 7/8 is 2+2+3
+  where it doesn't say). Uneven groups can only be counted by what is between them, so there
+  the other eighths click too, faintly. The count-in has the meter and tempo of the bar it
+  leads to. A pickup is the end of a bar: the count-in is what comes before it, and a bar more
+  where that is less than half a bar.
+- A note counts when it is pressed **within 0.2 s of its moment**, the same as Reading's *on the
+  beat*. Notes closer together than 0.4 s share the time between them, or a smear of keys
+  would be a run, but none has less than 0.06 s.
+- **A note that goes by, or a wrong key, is a slip.** The note turns red with an ✕ on it, and
+  its bar gets its mark. A note played up to a second out of its time is one slip in its own
+  bar, not a second one where it landed; a wrong key is one where it was played, though the
+  next bar may have that note. There is no early or late: it counts or it doesn't.
+- **Whoever gets lost joins back in anywhere.** What went by is marked once they play on. Who
+  stops for good isn't marked for the bars after, and a pass without a single key marks
+  nothing and stands still, or a loop would click on in an empty room.
+- **A rolled chord is judged by its first note.** The rest have a second and a half, or until
+  the next note.
+- **What is heard is the clock.** Clicks and the app's hand are set ahead on the audio clock,
+  and keys are compared with the sound coming out of the speaker, which may be a fifth of a
+  second later over Bluetooth. A computer that slept, sound that stopped or a keyboard
+  unplugged stands still again in the same bar, with nothing marked.
+
+How long notes are held isn't judged here either.
 
 **Marks.** A slip marks its bar with a small ✕ over it, there for the next time too. **Three
 clean passes in a row** clear it, in a loop or in the whole piece; a slip starts the count
@@ -1593,8 +1630,8 @@ together and have the most slips**, four at most, of those the hands in play hav
   the whole piece. A loop the player picked goes on until they stop it.
 - What is suggested is never saved as the player's choice: *Play it again* goes back to that.
 
-***Listen*** plays the bars being practiced as written, both hands, at the piece's own tempo (80 where the file has none) and the
-Note volume, until it is over, stopped, or a key goes down. A trill sounds as its plain note.
+***Listen*** plays the bars being practiced as written, both hands, at the piece's own tempo
+whatever the speed picked (80 where the file has none) and the Note volume, until it is over, stopped, or a key goes down. A trill sounds as its plain note.
 
 **The library** is OpenSheetMusicDisplay, for this alone: Reading draws its own pages with
 VexFlow (§2), but laying out any score there is takes a program of its own. It is 1.5 MB and
@@ -2066,10 +2103,12 @@ counts a new progression in).
   the Report.
 
 - **Pieces' Stage** (§6.9) is the score, the bar it has got to, *Start over*, *Listen* and
-  **End**, one line with the hands and the bars to practice, and the on-screen keyboard at the foot, as wide as the piece needs and never
+  **End**, one line with the hands, the bars and the pace to practice, in time with the speed
+  beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
   folded. The score scrolls itself, a line at a time, since a page that moves with every note
   can't be read. In a loop the bars outside it are faded; with one hand the band is on its
-  staff alone. Nothing of the file's title or composer is drawn, for the height they take.
+  staff alone. In time a card low on the score says that any key starts, then counts in.
+  Nothing of the file's title or composer is drawn, for the height they take.
   No device blocks it (§6.1): the score opens and *Listen* plays, and what playing needs
   stands where the keyboard would.
 
@@ -2420,9 +2459,10 @@ as the wrong notes made together (semitones above the root, right and played) wi
 and the right answers since. A fixed one is dropped, so it stays small. Absent reads as none.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
-version: each one's name, number of bars and instrument, when it was last opened, the hands
-and bars picked, its marks, and the keyboard's size. Choices and marks came after the first
-pieces, without a migration: absent reads as a new piece's. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+version: each one's name, number of bars and instrument, when it was last opened, the hands,
+bars, pace and speed picked, its marks, and the keyboard's size. Choices and marks came after
+the first pieces, and pace and speed after those, without a migration: absent reads as a new
+piece's. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

@@ -1,5 +1,12 @@
 import { cx } from '../../shared/ui/cx'
-import { HANDS, type Hands } from '../practice/pieces'
+import { Stepper } from '../../shared/ui/ui'
+import {
+  FASTEST_SPEED,
+  HANDS,
+  SLOWEST_SPEED,
+  SPEED_STEP,
+  type Hands,
+} from '../practice/pieces'
 import {
   barsOf,
   hasHands,
@@ -14,8 +21,8 @@ const HAND_LABELS: Record<Hands, string> = {
   right: 'Right',
 }
 
-// What is being practiced (PIANO.md §6.9), there to change at any time: one
-// line, since the score needs the room.
+// What is being practiced (PIANO.md §6.9), there to change at any time: small,
+// since the score needs the room.
 export function PieceChoices({
   open,
   playable,
@@ -29,6 +36,9 @@ export function PieceChoices({
 }) {
   const pickHands = usePieces((s) => s.pickHands)
   const pickBars = usePieces((s) => s.pickBars)
+  const pickPace = usePieces((s) => s.pickPace)
+  const pickSpeed = usePieces((s) => s.pickSpeed)
+  const { pace, speed } = open.choices
   const loop = (open.suggested ?? open.choices).bars
   return (
     <div className="flex flex-wrap gap-x-2 gap-y-2 px-4 pb-3 sm:px-6">
@@ -64,6 +74,26 @@ export function PieceChoices({
             : `Loop ${barNumbers(open.written?.bars ?? [], barsOf(open))}`}
         </Choice>
       </Group>
+      {playable && (
+        <Group label="Pace">
+          <Choice picked={pace === 'waits'} onPick={() => pickPace('waits')}>
+            Waits for me
+          </Choice>
+          <Choice picked={pace === 'time'} onPick={() => pickPace('time')}>
+            In time
+          </Choice>
+        </Group>
+      )}
+      {playable && pace === 'time' && (
+        <Stepper
+          label="speed"
+          value={`${speed}%`}
+          onDecrement={() => pickSpeed(speed - SPEED_STEP)}
+          onIncrement={() => pickSpeed(speed + SPEED_STEP)}
+          decDisabled={speed <= SLOWEST_SPEED}
+          incDisabled={speed >= FASTEST_SPEED}
+        />
+      )}
     </div>
   )
 }

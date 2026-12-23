@@ -1,16 +1,31 @@
 // Playing written music to a beat that doesn't wait (PIANO.md §6.8): every note
 // has its moment, and a key pressed is matched to the nearest moment that wants
-// it. Like the follower, it knows only a list of notes.
+// it. Like the follower, it knows only a list of notes. Reading's Keep the beat and
+// Pieces' In time (§6.9) both play to it; a piece says more about each spot.
 
-// This close to its moment, a note is on the beat.
-export const ON_BEAT_MS = 200
-// The least a note's moment reaches: pressed within it, the key was read right
-// even if it came early or late.
-const MIN_REACH_MS = 450
+import { CLOCK_GAP_MS, MIN_REACH_MS, ON_BEAT_MS } from './tolerances'
+
+export { CLOCK_GAP_MS, ON_BEAT_MS }
+
+// Where the music is. It stands still until a key is pressed; then one bar is
+// counted in.
+export interface BeatClock {
+  phase: 'ready' | 'counting' | 'playing'
+  count: number // the beat of the count-in, from 1
+}
+
+export const READY: BeatClock = { phase: 'ready', count: 0 }
 
 export interface TimedNotes {
   atMs: number // from the first downbeat
   notes: readonly number[]
+  // How far from its moment a key still is this spot's; the follower's own
+  // reach without it.
+  reachMs?: number
+  // A rolled chord's first key counts for it, and the others may come until here.
+  rollEndsMs?: number
+  // Keys that are no mistake here though they aren't asked for.
+  free?: ReadonlySet<number>
 }
 
 export interface BeatSpot {
@@ -26,10 +41,13 @@ export interface BeatState {
   entered: number // the last spot whose moment has come, -1 before the first
   hit: ReadonlySet<number>
   missed: ReadonlySet<number>
+  missing: ReadonlyMap<number, readonly number[]> // the keys of those missed
   wrong: readonly number[] // at the position
   slips: number
   done: boolean
 }
+
+export const isBeat = (state: object): state is BeatState => 'entered' in state
 
 interface Played {
   off: Map<number, number>
@@ -41,14 +59,20 @@ export class BeatFollower {
   private readonly reach: number
   private readonly played: Played[]
   private held: ReadonlySet<number>
+  private readonly outOfTimeMs: number
   private now = -Infinity
+  private pressed = -Infinity
 
+  // `outOfTimeMs` is how far off a key is still taken for a note that never came:
+  // the mistake is that one's, not one of the spot it landed on.
   constructor(
     spots: readonly TimedNotes[],
     beatMs: number,
     held: ReadonlySet<number> = new Set(),
+    { outOfTimeMs = 0 } = {},
   ) {
     this.spots = spots
+    this.outOfTimeMs = outOfTimeMs
     this.reach = Math.max(MIN_REACH_MS, beatMs / 2)
     this.played = spots.map(() => ({ off: new Map(), wrong: [] }))
     this.held = new Set(held)
@@ -68,16 +92,39 @@ export class BeatFollower {
     return this.state
   }
 
+  // When a key last went down, the count-in left out.
+  get pressedAt(): number {
+    return this.pressed
+  }
+
+  // Whether a wrong key was played at a spot.
+  slippedAt(spot: number): boolean {
+    return (this.played[spot]?.wrong.length ?? 0) > 0
+  }
+
+  private reachOf(spot: TimedNotes): number {
+    return spot.reachMs ?? this.reach
+  }
+
+  // From when on a spot takes no more keys.
+  private closesAt(spot: TimedNotes, i: number): number {
+    const end = spot.atMs + this.reachOf(spot)
+    const begun = (this.played[i]?.off.size ?? 0) > 0
+    return begun ? Math.max(end, spot.rollEndsMs ?? end) : end
+  }
+
   private press(note: number, at: number): void {
     const first = this.spots[0]
     // Trying the keys during the count-in is nobody's mistake.
-    if (first === undefined || at < first.atMs - this.reach) return
+    if (first === undefined || at < first.atMs - this.reachOf(first)) return
+    this.pressed = at
     let wanted = -1
     let nearest = 0
     this.spots.forEach((spot, i) => {
       const off = Math.abs(at - spot.atMs)
       if (off < Math.abs(at - (this.spots[nearest]?.atMs ?? 0))) nearest = i
-      if (off > this.reach || !spot.notes.includes(note)) return
+      if (at < spot.atMs - this.reachOf(spot)) return
+      if (at > this.closesAt(spot, i) || !spot.notes.includes(note)) return
       if (this.played[i]?.off.has(note)) return
       const best = this.spots[wanted]
       if (best === undefined || off < Math.abs(at - best.atMs)) wanted = i
@@ -86,31 +133,69 @@ export class BeatFollower {
       this.played[wanted]?.off.set(note, at - (this.spots[wanted]?.atMs ?? 0))
       return
     }
-    const wrong = this.played[nearest]?.wrong
+    const free = [nearest, nearest + 1].some((i) =>
+      this.spots[i]?.free?.has(note),
+    )
+    if (free) return
+    const wrong = this.played[this.meant(note, at, nearest) ?? nearest]?.wrong
     if (wrong !== undefined && !wrong.includes(note)) wrong.push(note)
+  }
+
+  // The spot whose note this key was, played out of its time. One that went by
+  // without it comes first: of two that want it the player is behind, not ahead.
+  // And ahead only once the spot they are at has its keys, or the key was wrong
+  // there.
+  private meant(note: number, at: number, here: number): number | null {
+    if (this.outOfTimeMs === 0) return null
+    let meant: number | null = null
+    let least = this.outOfTimeMs
+    const open = this.spots[here]
+    const lacking =
+      open !== undefined &&
+      Math.abs(at - open.atMs) <= this.reachOf(open) &&
+      open.notes.some((key) => !this.played[here]?.off.has(key))
+    this.spots.forEach((spot, i) => {
+      if (spot.atMs > at && (lacking || meant !== null)) return
+      const { atMs, rollEndsMs: end = atMs } = spot
+      const off = at < atMs ? atMs - at : Math.max(0, at - end)
+      if (off > least || !spot.notes.includes(note)) return
+      if (this.played[i]?.off.has(note)) return
+      meant = i
+      least = off
+    })
+    return meant
   }
 
   get state(): BeatState {
     const hit = new Set<number>()
     const missed = new Set<number>()
+    const missing = new Map<number, readonly number[]>()
+    let closed = -Infinity
     let entered = -1
     this.spots.forEach((spot, i) => {
       const { off } = this.played[i] ?? { off: new Map<number, number>() }
       if (spot.notes.every((note) => off.has(note))) hit.add(i)
-      else if (this.now > spot.atMs + this.reach) missed.add(i)
+      else if (this.now > this.closesAt(spot, i)) {
+        missed.add(i)
+        missing.set(
+          i,
+          spot.notes.filter((note) => !off.has(note)),
+        )
+      }
+      closed = Math.max(closed, this.closesAt(spot, i))
       if (this.now >= spot.atMs) entered = i
     })
     const position = Math.max(0, entered)
     const wrong = this.played[position]?.wrong ?? []
-    const last = this.spots[this.spots.length - 1]
     return {
       position,
       entered,
       hit,
       missed,
+      missing,
       wrong: [...wrong],
       slips: wrong.length > 0 ? 1 : 0,
-      done: last === undefined || this.now > last.atMs + this.reach,
+      done: this.now > closed || this.spots.length === 0,
     }
   }
 

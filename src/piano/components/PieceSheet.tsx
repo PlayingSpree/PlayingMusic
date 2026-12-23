@@ -20,12 +20,14 @@ import {
   type WrittenPiece,
 } from '../practice/pieces'
 import { spellInKey, spellSignatureTonic, staffStep } from '../theory'
+import { isBeat } from '../practice/beat'
 import { cx } from '../../shared/ui/cx'
 import type { PieceSession } from '../store/piecesStore'
 import { Engraving } from './engrave'
 
 // index.css
 const DONE = 'reading-done'
+const MISSED = 'reading-missed'
 const LEFT_OUT = 'piece-left-out'
 
 const BAND_PADDING = 9
@@ -130,7 +132,11 @@ export default function PieceSheet({
     if (drawn !== null) onDrawn(drawn.written)
   }, [drawn, onDrawn])
 
-  const spot = session?.spots[session.follow.position]
+  const follow = session?.follow
+  // Waiting, `reached` says it all, and the page isn't gone over at every slip.
+  const judged = follow !== undefined && isBeat(follow) ? follow : null
+  const spots = session?.spots
+  const spot = spots?.[session?.follow.position ?? 0]
   const range = session?.range
   const own = session?.hands ?? 'both'
   const hands = playable ? own : 'both'
@@ -153,11 +159,38 @@ export default function PieceSheet({
       const done = mine && note.at < reached - 1e-6
       played.set(element, done || (played.get(element) ?? false))
     }
+    // In time a note may go by, so each says for itself how it went.
+    const missed = new Set<Element>()
+    if (judged !== null) {
+      for (const element of played.keys()) played.set(element, false)
+      spots?.forEach(({ notes }, i) => {
+        for (const note of notes) {
+          const element = drawn.element(note)
+          if (element === undefined) continue
+          if (judged.hit.has(i)) played.set(element, true)
+          if (judged.missing.get(i)?.includes(note.midi)) missed.add(element)
+        }
+      })
+    }
+    for (const element of played.keys()) {
+      element.classList.toggle(MISSED, missed.has(element))
+    }
     for (const [element, done] of played) element.classList.toggle(DONE, done)
     for (const [element, out] of leftOut) {
       element.classList.toggle(LEFT_OUT, out)
     }
-  }, [drawn, drawing, reached, range, own, hands, bars.from, bars.to])
+  }, [
+    drawn,
+    drawing,
+    reached,
+    range,
+    own,
+    hands,
+    bars.from,
+    bars.to,
+    judged,
+    spots,
+  ])
 
   return (
     <div className="relative">
@@ -172,6 +205,30 @@ export default function PieceSheet({
           onPick={onPickBar}
         />
       )}
+      {drawn !== null &&
+        judged !== null &&
+        [...judged.missing].flatMap(([i, keys]) =>
+          (spots?.[i]?.notes ?? []).map((note, k) => {
+            const head = keys.includes(note.midi) ? drawn.head(note) : null
+            return (
+              head && (
+                <span
+                  key={`${i} ${k}`}
+                  aria-hidden
+                  data-missed={i}
+                  style={{
+                    left: (head.left + head.right) / 2,
+                    top: (head.top + head.bottom) / 2,
+                    fontSize: drawn.step * 4,
+                  }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 font-extrabold leading-none text-red-600"
+                >
+                  ✕
+                </span>
+              )
+            )
+          }),
+        )}
       {playable && drawn !== null && spot !== undefined && session !== null && (
         <Band
           key={drawing}

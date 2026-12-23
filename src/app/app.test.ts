@@ -95,7 +95,12 @@ describe('backup', () => {
         {
           ...NAMED,
           id: 'a',
-          choices: { hands: 'left', bars: { from: 4, to: 5 } },
+          choices: {
+            hands: 'left',
+            bars: { from: 4, to: 5 },
+            pace: 'time',
+            speed: 75,
+          },
           marks: [{ bar: 4, slips: 2, clean: 1 }],
         },
       ],
@@ -111,6 +116,19 @@ describe('backup', () => {
       NOW,
     )
     expect(parsed(json).pieces?.state).toEqual(practiced)
+
+    // One from before pieces could be played in time.
+    const older = json.replace(/,\s*"pace":\s*"time",\s*"speed":\s*75/, '')
+    expect(older).not.toBe(json)
+    expect(parsed(older).pieces?.state.pieces[0]).toMatchObject({
+      choices: {
+        hands: 'left',
+        bars: { from: 4, to: 5 },
+        pace: 'waits',
+        speed: 60,
+      },
+      marks: [{ bar: 4, slips: 2, clean: 1 }],
+    })
   })
 
   it('keeps a piece whose file the browser has lost', async () => {

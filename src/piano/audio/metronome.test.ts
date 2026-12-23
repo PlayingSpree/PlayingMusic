@@ -95,6 +95,20 @@ describe('Metronome', () => {
     expect(peakOf(accentGain!)).toBeGreaterThan(peakOf(normalGain!))
   })
 
+  it('sets a click for later, and takes it back', () => {
+    const ctx = new FakeAudioContext()
+    const metronome = metronomeOn(ctx)
+    metronome.tickAt('bar', 2.6)
+    metronome.tickAt('between', 3)
+    expect(ctx.oscillators.map((o) => o.startedAt[0])).toEqual([2.6, 3])
+    ctx.currentTime = 2.7
+    metronome.cancel()
+    const [gone, waiting] = ctx.oscillators
+    expect(gone!.stoppedAt).toHaveLength(1)
+    // Stopped ahead of its start, it never sounds.
+    expect(waiting!.stoppedAt.at(-1)).toBeLessThan(3)
+  })
+
   it('stays silent while the context is suspended, but asks it to resume', () => {
     const ctx = new FakeAudioContext()
     ctx.state = 'suspended'

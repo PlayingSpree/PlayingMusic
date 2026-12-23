@@ -87,6 +87,13 @@ export function pieceSpots(
   }))
 }
 
+// Everything the app plays, in time.
+export const appPart = (
+  notes: readonly WrittenNote[],
+  range: KeyRange,
+  hands: Hands,
+): WrittenNote[] => theApps(notes, theirs(range, hands), hands)
+
 // What the app plays before the player's first note.
 export function leadIn(
   notes: readonly WrittenNote[],

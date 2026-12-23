@@ -9,6 +9,19 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.18.0 — 2026-12-23 — Pieces in time
+
+- Pieces: **In time** beside *Waits for me*. One bar is counted in, a metronome clicks, and
+  the band and the app's hand go on without waiting. A missed note, crossed out on the
+  score, or a wrong key marks the bar (PIANO.md §6.9).
+- A speed in percent of the written tempo, 60% on a new piece, 20 to 120 in steps of 5,
+  remembered per piece.
+- Clicks and count-in follow the meter, 6/8, 12/8, 3+3+2/8 and pickups included. A loop
+  counts in on the beat instead of pausing.
+- *Listen* follows a tempo change inside a bar; it used to play the whole bar at the last
+  tempo in it.
+- Picking hands before the first note no longer skips the bars that hand rests in.
+
 ## 1.17.0 — 2026-12-23 — What you play instead
 
 - **What you play instead**: when the same wrong note comes back a third time, the app says

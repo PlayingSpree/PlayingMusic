@@ -4,7 +4,10 @@
 
 import {
   OpenSheetMusicDisplay,
+  RhythmInstruction,
+  TempoType,
   type Note,
+  type SourceMeasure,
   type VexFlowGraphicalNote,
 } from 'opensheetmusicdisplay'
 import {
@@ -220,6 +223,8 @@ function read(display: OpenSheetMusicDisplay): {
   // one of their own.
   const keyStaff = Instruments[likelyPiano(parts)]?.Staves[0]?.idInMusicSheet
   let fifths = 0
+  let tempo = 0
+  let meter: WrittenBar['meter']
   // Only where they count up: a file may number a second part from 1 again, or
   // one bar in two halves.
   const numbers = SourceMeasures.map((m) => m.getPrintedMeasureNumber())
@@ -229,10 +234,20 @@ function read(display: OpenSheetMusicDisplay): {
   )
   const bars = SourceMeasures.map((measure, i): WrittenBar => {
     fifths = measure.getKeyInstruction(keyStaff ?? 0)?.Key ?? fifths
+    meter = meterOf(measure, keyStaff ?? 0) ?? meter
+    const at = measure.AbsoluteTimestamp.RealValue
+    // The library makes one up for a file without any.
+    const changes = display.Sheet.HasBPMInfo ? temposOf(measure) : []
+    const [first] = changes
+    if (first && first.at - at < 1e-6) tempo = changes.shift()?.tempo ?? tempo
+    const starts = tempo
+    tempo = changes.at(-1)?.tempo ?? tempo
     return {
-      at: measure.AbsoluteTimestamp.RealValue,
-      // The library makes one up for a file without any.
-      tempo: display.Sheet.HasBPMInfo ? measure.TempoInBPM : 0,
+      at,
+      tempo: starts,
+      ...(changes.length > 0 && { tempos: changes }),
+      length: measure.Duration.RealValue,
+      ...(meter && { meter }),
       fifths,
       ...(numbered && { number: numbers[i] }),
     }
@@ -283,6 +298,39 @@ function read(display: OpenSheetMusicDisplay): {
     }
   })
   return { written: { notes: [...sources.keys()], bars, parts }, sources }
+}
+
+// The tempo changes in a bar. A metronome mark has its own; the library tells what
+// other words set, or a tempo that is only heard, for the last one of the bar.
+function temposOf(measure: SourceMeasure): { at: number; tempo: number }[] {
+  const all = measure.TempoExpressions
+  return all.flatMap((expression, i) => {
+    const mark = expression.InstantaneousTempo
+    const tempo =
+      mark?.TempoType === TempoType.metronomeMark
+        ? mark.TempoInQuarterNotesPerMinute
+        : i === all.length - 1
+          ? measure.TempoInBPM
+          : 0
+    return tempo > 0
+      ? [{ at: expression.AbsoluteTimestamp.RealValue, tempo }]
+      : []
+  })
+}
+
+// Null where it goes on as before.
+function meterOf(
+  measure: SourceMeasure,
+  staff: number,
+): WrittenBar['meter'] | null {
+  const given = measure.FirstInstructionsStaffEntries[
+    staff
+  ]?.Instructions.findLast((each) => each instanceof RhythmInstruction)
+  if (!(given instanceof RhythmInstruction)) return null
+  const { Rhythm, NumeratorGroups: groups } = given
+  const { Numerator: beats, Denominator: unit } = Rhythm
+  if (!(beats > 0 && unit > 0)) return null
+  return { beats, unit, ...(groups && { groups: [...groups] }) }
 }
 
 function stepOf({ Pitch: pitch }: Note): number {

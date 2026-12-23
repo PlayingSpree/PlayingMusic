@@ -8,11 +8,15 @@ import type { FileStore } from '../../shared/fileStore'
 import { sharedAudioContext } from '../../shared/audio/context'
 import { playNotes, silenceNotes } from '../../shared/audio/playNotes'
 import type { PlayedNote } from '../../shared/audio/notePlayer'
+import { isBeat, READY, type BeatClock, type BeatState } from '../practice/beat'
 import { TOGETHER_MS, type FollowState } from '../practice/follow'
 import {
   afterPass,
+  appPart,
   atSpeed,
   barPasses,
+  beatPasses,
+  CLEAN_PASSES,
   hasSlips,
   inBars,
   keyRange,
@@ -25,6 +29,8 @@ import {
   playerSpeed,
   readScoreFile,
   spotKeys,
+  timeCountIn,
+  timePiece,
   worstBars,
   type BarMark,
   type BarRange,
@@ -32,6 +38,7 @@ import {
   type Hands,
   type KeyboardSize,
   type KeyRange,
+  type Pace,
   type PieceSpot,
   type ScoreContent,
   type WrittenNote,
@@ -47,10 +54,11 @@ import {
   type Piece,
   type PiecesStorage,
 } from '../storage'
+import { BeatPass, beatSound, type BeatSound } from './beatPass'
 import { midiStore } from './midiStore'
 
 // The breath before a loop starts over, and before the map comes up. A key of
-// the loop's first notes ends it early.
+// the loop's first notes ends it early. In time a loop counts in instead.
 export const LOOP_PAUSE_MS = 1000
 
 // One pass through the bars being practiced.
@@ -60,7 +68,8 @@ export interface PieceSession {
   hands: Hands
   bars: BarRange
   keys: readonly number[] // every key the piece has, whatever is picked
-  follow: FollowState
+  follow: FollowState | BeatState
+  clock: BeatClock | null // null where the music waits
 }
 
 export interface OpenPiece {
@@ -106,6 +115,8 @@ export interface PiecesStoreState {
   pickKeyboard(size: KeyboardSize): void
   // From the bar being played.
   pickHands(hands: Hands): void
+  pickPace(pace: Pace): void
+  pickSpeed(speed: number): void
   // A loop, or null for the whole piece. Starts at its first bar.
   pickBars(bars: BarRange | null): void
   // Back to the first note of what the player picked, or of what they took from
@@ -120,6 +131,8 @@ export interface PiecesStoreState {
   // Plays the bars being practiced as written, or stops doing so.
   listen(): void
   onHeldChange(held: ReadonlySet<number>): void
+  // Moves the beat on. The Stage calls it every frame while there is one.
+  tick(): void
   // Another window saved something (DESIGN.md §4).
   adoptSaved(): void
 }
@@ -130,6 +143,8 @@ export interface PiecesStoreDeps {
   now?: () => number
   today?: () => number
   play?: typeof playNotes
+  // The metronome and the app's part, in time.
+  beat?: BeatSound
   // Without a keyboard nobody is playing, so there is nothing to lead into.
   hasKeyboard?: () => boolean
   silence?: () => void
@@ -143,17 +158,21 @@ export function createPiecesStore({
   now = () => performance.now(),
   today = () => Date.now(),
   play = playNotes,
+  beat = beatSound,
   hasKeyboard = () => midiStore.getState().activeDeviceId !== null,
   silence = silenceNotes,
   whenAudible = (start) => sharedAudioContext.whenRunning(start),
 }: PiecesStoreDeps = {}) {
   let held: ReadonlySet<number> = new Set()
   let follower: PieceFollower | null = null
+  // In time, in its place.
+  let pass: BeatPass | null = null
   let listeningEnds: ReturnType<typeof setTimeout> | undefined
   let listens = 0
   // Set between the last note of a pass and what follows it.
   let resting: ReturnType<typeof setTimeout> | undefined
   let appUntil = -Infinity // when the last note handed to the app starts
+  let beganAt = 0 // the bar this pass began in
   // The marks when this pass began, and the bars of it without any notes.
   let marksBefore: readonly BarMark[] = []
   let restBars: readonly number[] = []
@@ -187,6 +206,7 @@ export function createPiecesStore({
       clearTimeout(listeningEnds)
       listens++
       silence()
+      beat.cancel()
       if (get().listening) set({ listening: false })
     }
 
@@ -207,12 +227,15 @@ export function createPiecesStore({
     // The band to the first note of a pass, once everything it depends on is
     // known. `from` is a bar to start at other than the first, and `after` how
     // long until the app leads in; null when the player is already playing.
+    // In time it stands ready for a key, or goes on from the pass `before`.
     const begin = ({
       from = 0,
       after = LOOP_PAUSE_MS,
-    }: { from?: number; after?: number | null } = {}) => {
+      before,
+    }: { from?: number; after?: number | null; before?: BeatPass } = {}) => {
       stopResting()
       follower = null
+      pass = null
       const { open, keyboard } = get()
       if (open === null || open.written === null) return
       if (open.part === null) {
@@ -237,13 +260,33 @@ export function createPiecesStore({
       const { first, part, spots } =
         rest.spots.length > 0 ? rest : within(bars.from)
 
+      beganAt = first
       const both = pieceSpots(notes, range)
       const withNotes = new Set(both.map(({ bar }) => bar))
       restBars = open.written.bars.flatMap((_, bar) =>
         bar >= first && inBars(bar, bars) && !withNotes.has(bar) ? [bar] : [],
       )
       marksBefore = marks(open.id)
-      follower = new PieceFollower(spots, held)
+      const { pace, speed: percent } = open.choices
+      const written = open.written.bars
+      let follow: FollowState | BeatState
+      if (pace === 'time') {
+        const timed = timePiece({
+          spots,
+          app: appPart(part, range, hands),
+          bars: written,
+          range: { from: first, to: bars.to },
+          speed: percent / 100,
+        })
+        const loop = (open.suggested ?? open.choices).bars
+        const again = loop && timeCountIn(written, bars.from, percent / 100)
+        pass = new BeatPass(timed, again ?? [], beat, held)
+        if (before !== undefined) pass.start(before)
+        follow = pass.state
+      } else {
+        follower = new PieceFollower(spots, held)
+        follow = follower.state
+      }
       patchOpen({
         asks: null,
         map: null,
@@ -253,15 +296,15 @@ export function createPiecesStore({
           hands,
           bars,
           keys: [...new Set(both.flatMap(spotKeys))],
-          follow: follower.state,
+          follow,
+          clock: pass === null ? null : pass.running ? counting(pass) : READY,
         },
       })
+      if (pass !== null) return
       const lead = leadIn(part, range, hands)
       if (after !== null && lead.length > 0 && hasKeyboard()) {
-        const at = open.written.bars[first]?.at ?? 0
-        accompany(
-          atSpeed(pieceSound(lead, open.written.bars, at), speed, after),
-        )
+        const at = written[first]?.at ?? 0
+        accompany(atSpeed(pieceSound(lead, written, at), speed, after))
       }
     }
 
@@ -270,10 +313,39 @@ export function createPiecesStore({
       begin({ from })
     }
 
-    const mark = (session: PieceSession, follow: FollowState) => {
+    const barPlaying = () => {
+      const session = get().open?.session
+      if (!session) return
+      const { follow, spots } = session
+      const { position } = follow
+      // Before the first note the band is on it already, past any bars the hand
+      // rests in.
+      const reached = isBeat(follow) ? follow.entered >= 0 : position > 0
+      return reached ? spots[position]?.bar : beganAt
+    }
+
+    const startCount = () => {
+      const session = get().open?.session
+      if (!session || pass === null || session.spots.length === 0) return
+      pass.start()
+      patchOpen({ session: { ...session, clock: counting(pass) } })
+    }
+
+    const mark = (
+      session: PieceSession,
+      follow: FollowState | BeatState,
+      over = false,
+    ) => {
       const { open } = get()
       if (open === null) return
-      const passes = barPasses(session.spots, follow, restBars)
+      const passes = !isBeat(follow)
+        ? barPasses(session.spots, follow, restBars)
+        : beatPasses(session.spots, follow, {
+            wrong: pass?.wrongAt ?? (() => false),
+            lastPlayed: pass?.lastPlayed ?? -1,
+            over,
+            resting: restBars,
+          })
       const now = afterPass(marksBefore, passes)
       const touched = new Set(passes.map(({ bar }) => bar))
       // Another window may have marked others.
@@ -291,6 +363,7 @@ export function createPiecesStore({
       quiet()
       stopResting()
       follower = null
+      pass = null
       played = false
       handsUp = held.size === 0
       const { open } = get()
@@ -306,13 +379,12 @@ export function createPiecesStore({
 
     // Whether the map follows this pass, not another one. A loop the player
     // picked is theirs to stop; a suggested one is over with its marks.
-    const mapNext = (open: OpenPiece) => {
+    const mapNext = (open: OpenPiece, now = marks(open.id)) => {
       const loop = (open.suggested ?? open.choices).bars
       if (loop === null || open.session === null) return true
       const bars = new Set(passSpots(open, open.session).map(({ bar }) => bar))
       return (
-        open.suggested !== null &&
-        !hasSlips(marks(open.id), loop, (bar) => bars.has(bar))
+        open.suggested !== null && !hasSlips(now, loop, (bar) => bars.has(bar))
       )
     }
 
@@ -325,6 +397,34 @@ export function createPiecesStore({
         if (mapNext(open)) showMap()
         else begin({ after: 0 })
       }, soundsFor + LOOP_PAUSE_MS)
+    }
+
+    // In time a loop's next count-in is on its way before the last note is
+    // judged. It isn't when that note could still make this the last pass.
+    const goesOn = () => {
+      const { open } = get()
+      if (!open?.session || pass?.touched !== true) return false
+      const atBest = marks(open.id).map((mark) => {
+        const before = marksBefore.find(({ bar }) => bar === mark.bar)
+        const nearly =
+          before?.slips === mark.slips && before.clean >= CLEAN_PASSES - 1
+        return nearly ? { ...mark, slips: 0 } : mark
+      })
+      return !mapNext(open, atBest)
+    }
+
+    // The last bar is over, in time.
+    const beatOver = (session: PieceSession, follow: BeatState) => {
+      mark(session, follow, true)
+      // Nobody is playing: a loop would click on for hours.
+      if (pass?.touched !== true) {
+        startOver()
+        return
+      }
+      const { open } = get()
+      if (open === null) return
+      if (mapNext(open)) passOver(0)
+      else begin({ before: pass })
     }
 
     const pick = (choices: Partial<Choices>) => {
@@ -412,6 +512,7 @@ export function createPiecesStore({
         quiet()
         stopResting()
         follower = null
+        pass = null
         set({ open: null })
       },
 
@@ -439,9 +540,20 @@ export function createPiecesStore({
       },
 
       pickHands(hands) {
-        const session = get().open?.session
-        const at = session?.spots[session.follow.position]?.bar
+        const at = barPlaying()
         pick({ hands })
+        startOver(at)
+      },
+
+      pickPace(pace) {
+        const at = barPlaying()
+        pick({ pace })
+        startOver(at)
+      },
+
+      pickSpeed(speed) {
+        const at = barPlaying()
+        pick({ speed })
         startOver(at)
       },
 
@@ -475,9 +587,10 @@ export function createPiecesStore({
         const { open, listening } = get()
         quiet()
         if (listening || open === null || open.written === null) return
-        // Between two passes: the next one waits under the music.
-        if (resting !== undefined) {
-          begin()
+        // Between two passes: the next one waits under the music, and a beat
+        // stands still for it.
+        if (resting !== undefined || pass?.running) {
+          begin({ from: resting === undefined ? barPlaying() : undefined })
           silence()
         }
         const bars = barsOf(open)
@@ -514,8 +627,26 @@ export function createPiecesStore({
           if (next.size === 0) handsUp = true
           else if (handsUp && pressed.length > 0) {
             get().playNext()
-            deafUntil = at + TOGETHER_MS
+            if (pass === null) deafUntil = at + TOGETHER_MS
+            else startCount()
           }
+          return
+        }
+        if (pass !== null) {
+          const { session } = open
+          if (session === null || resting !== undefined) return
+          if (!pass.running) {
+            // The key that starts the count is no note of the piece.
+            pass.hold(next)
+            if (pressed.length > 0) startCount()
+            return
+          }
+          const follow = pass.onHeld(next)
+          if (follow === null) startOver(barPlaying())
+          if (follow === null || pressed.length === 0) return
+          played ||= pass.touched
+          patchOpen({ session: { ...session, follow } })
+          mark(session, follow)
           return
         }
         if (at < deafUntil && pressed.length > 0 && open.session !== null) {
@@ -545,6 +676,7 @@ export function createPiecesStore({
         const session = get().open?.session
         if (!session || follower === null) return
         const was = session.follow
+        if (isBeat(was)) return
         const follow = follower.onHeld(next, at)
         if (follow === was) return
         played = true
@@ -563,6 +695,31 @@ export function createPiecesStore({
         if (follow.done) {
           passOver(Math.max(0, ...sound.map(({ atMs }) => atMs)))
         }
+      },
+
+      tick() {
+        const session = get().open?.session
+        if (!session || !pass?.running || resting !== undefined) return
+        const moment = hasKeyboard() ? pass.tick(goesOn) : null
+        if (moment === null) {
+          startOver(barPlaying())
+          return
+        }
+        const { follow, count, over } = moment
+        const was = session.follow
+        const moved =
+          !isBeat(was) ||
+          was.entered !== follow.entered ||
+          was.missed.size !== follow.missed.size
+        if (moved || count !== session.clock?.count) {
+          const clock: BeatClock = {
+            phase: count > 0 ? 'counting' : 'playing',
+            count,
+          }
+          patchOpen({ session: { ...session, follow, clock } })
+        }
+        if (moved) mark(session, follow)
+        if (over) beatOver(session, follow)
       },
 
       adoptSaved() {
@@ -585,6 +742,11 @@ const passSpots = (open: OpenPiece, { range, hands, bars }: PieceSession) =>
     range,
     hands,
   )
+
+const counting = ({ timed }: BeatPass): BeatClock => ({
+  phase: 'counting',
+  count: timed.countIn[0]?.count ?? 1,
+})
 
 // The bars being practiced.
 export function barsOf({ written, choices, suggested }: OpenPiece): BarRange {

@@ -13,6 +13,12 @@ describe('pieceClock', () => {
     ])
   })
 
+  it('follows one that changes inside a bar, and an unmarked bar goes on', () => {
+    const slows = { ...bar(0, 120), tempos: [{ at: 0.5, tempo: 60 }] }
+    const clock = pieceClock([slows, bar(1)])
+    expect([0.5, 0.75, 1, 1.25].map(clock)).toEqual([1000, 2000, 3000, 4000])
+  })
+
   it('takes a file without one at the default', () => {
     expect(pieceClock([bar(0)])(0.25)).toBeCloseTo(60_000 / DEFAULT_TEMPO)
     expect(pieceClock([])(1)).toBe(0)

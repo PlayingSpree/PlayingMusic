@@ -23,7 +23,12 @@ export interface WrittenNote {
 
 export interface WrittenBar {
   at: number // in whole notes, as a note's
-  tempo: number // quarters a minute; 0 where the file has none
+  tempo: number // quarters a minute as it starts; 0 where the file has none
+  // Where it changes on the way.
+  tempos?: readonly { at: number; tempo: number }[]
+  length?: number // in whole notes; a pickup's is less than its meter's
+  // 4 beats of a unit of 4, or 8 of 8 in groups of 3, 3 and 2.
+  meter?: { beats: number; unit: number; groups?: readonly number[] }
   fifths: number // the key signature: sharps, or flats below 0
   // As printed, where the file counts its bars in a way of its own: a pickup is
   // often bar 0.

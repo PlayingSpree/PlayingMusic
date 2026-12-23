@@ -5,7 +5,9 @@
 
 import {
   HANDS,
+  isSpeed,
   NEW_PIECE,
+  PACES,
   type BarRange,
   type Choices,
 } from '../practice/pieces/choices'
@@ -43,10 +45,17 @@ const isCount = (value: unknown): value is number =>
 
 function sanitizeChoices(value: unknown, bars: number): Choices | null {
   if (typeof value !== 'object' || value === null) return null
-  const { hands, bars: loop } = value as Partial<Record<keyof Choices, unknown>>
+  const {
+    hands,
+    bars: loop,
+    pace,
+    speed,
+  } = value as Partial<Record<keyof Choices, unknown>>
   return {
     hands: HANDS.find((hand) => hand === hands) ?? NEW_PIECE.hands,
     bars: sanitizeRange(loop, bars),
+    pace: PACES.find((each) => each === pace) ?? NEW_PIECE.pace,
+    speed: isSpeed(speed) ? speed : NEW_PIECE.speed,
   }
 }
 

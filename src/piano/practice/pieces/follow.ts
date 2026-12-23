@@ -3,10 +3,11 @@
 // counting as slips. Pure.
 
 import { ScoreFollower, TOGETHER_MS, type FollowState } from '../follow'
+import { ROLL_MS } from '../tolerances'
 import { spotKeys, type PieceSpot } from './spots'
 
-// How far apart a rolled chord's keys may land.
-export const ROLL_MS = 1500
+export { ROLL_MS }
+
 // After this many slips on a spot the right keys light up, as on a scale run
 // (§6.4).
 export const SHOW_KEYS_AFTER = 3

@@ -9,7 +9,14 @@ import { playNotes, silenceNotes } from '../../shared/audio/playNotes'
 import type { PlayedNote } from '../../shared/audio/notePlayer'
 import { localDateKey } from '../../shared/days'
 import { metronome } from '../audio/metronome'
-import { BeatFollower, type BeatState } from '../practice/beat'
+import {
+  BeatFollower,
+  CLOCK_GAP_MS,
+  isBeat,
+  READY,
+  type BeatClock,
+  type BeatState,
+} from '../practice/beat'
 import {
   ScoreFollower,
   TOGETHER_MS,
@@ -54,9 +61,6 @@ import { barTicks, beatTicks, spotsOf, type Score, type Spot } from '../theory'
 const LISTEN_BPM = 72
 const LISTEN_COMPOUND_BPM = 54
 
-// A clock that jumped this far was asleep: the page counts in again.
-const CLOCK_GAP_MS = 1000
-
 // Any key goes on from a grade once the hands have been off the keys this long,
 // counted from the grade at the earliest. To a beat the player may still be
 // behind, with the page's last notes to come: then it is this many beats, as
@@ -67,13 +71,6 @@ const REST_BEATS = 2
 export interface GradedPage {
   result: PageResult
   grade: ComboGrade
-}
-
-// Where a page to a beat is. The page waits for a key, so there is time to look
-// it over; then one bar is counted in.
-export interface BeatClock {
-  phase: 'ready' | 'counting' | 'playing'
-  count: number // the beat of the count-in, from 1
 }
 
 export interface ReadingSession {
@@ -182,9 +179,6 @@ const choicesOf = ({
   tempo,
 })
 
-const isBeat = (state: FollowState | BeatState): state is BeatState =>
-  'entered' in state
-
 // How many of the page's bars have been entered, and so vanish.
 export function barsEntered({ follow, spots }: ReadingSession): number {
   const last = isBeat(follow) ? follow.entered : follow.position - 1
@@ -252,7 +246,7 @@ export function createReadingStore({
           page,
           spots,
           follow,
-          clock: toBeat ? { phase: 'ready', count: 0 } : null,
+          clock: toBeat ? READY : null,
           graded: null,
           armed: false,
         },
@@ -506,6 +500,7 @@ export function createReadingStore({
         if (clock === null || clock.phase === 'ready') return
         const at = now()
         if (at - tickedAt > CLOCK_GAP_MS) {
+          // The page counts in again.
           place(page, session)
           return
         }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeBrowser } from '../../shared/testing'
+import { NEW_PIECE } from '../practice/pieces/choices'
 import {
   emptyPieces,
   newPieceId,
@@ -58,7 +59,12 @@ describe('choices and marks', () => {
 
   it('are read back as written', () => {
     const more = {
-      choices: { hands: 'right' as const, bars: { from: 1, to: 2 } },
+      choices: {
+        hands: 'right' as const,
+        bars: { from: 1, to: 2 },
+        pace: 'time' as const,
+        speed: 85,
+      },
       marks: [
         { bar: 1, slips: 3, clean: 2 },
         { bar: 3, slips: 0, clean: 0 },
@@ -69,6 +75,15 @@ describe('choices and marks', () => {
 
   it('may be missing, as before there were any', () => {
     expect(Object.keys(read({}) ?? {})).toEqual(Object.keys(piece('a')))
+  })
+
+  it('are waited for at first, where they are from before the beat', () => {
+    const read60 = read({ choices: { hands: 'left', bars: null } })?.choices
+    expect(read60).toEqual({ ...NEW_PIECE, hands: 'left' })
+    for (const speed of [62, 0, 500, '80', null]) {
+      const choices = { hands: 'left', bars: null, pace: 'soon', speed }
+      expect(read({ choices })?.choices).toEqual(read60)
+    }
   })
 
   it('are mended or dropped where they make no sense', () => {
@@ -86,7 +101,7 @@ describe('choices and marks', () => {
     ).toEqual(
       piece('a', {
         bars: 4,
-        choices: { hands: 'both', bars: null },
+        choices: NEW_PIECE,
         marks: [
           { bar: 1, slips: 1, clean: 0 },
           { bar: 2, slips: 1, clean: 0 },
@@ -98,7 +113,7 @@ describe('choices and marks', () => {
 
   it('stay with a new file that has as many bars', () => {
     const before = piece('a', {
-      choices: { hands: 'left', bars: { from: 0, to: 1 } },
+      choices: { ...NEW_PIECE, hands: 'left', bars: { from: 0, to: 1 } },
       marks: [{ bar: 0, slips: 1, clean: 0 }],
     })
     const { choices, marks } = before

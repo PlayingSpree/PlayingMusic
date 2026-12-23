@@ -1,6 +1,7 @@
 // Which bars go wrong (PIANO.md §6.9). A bar has one mark, whichever hand or
 // pace it was played with; a bar never played has none. Pure.
 
+import type { BeatState } from '../beat'
 import type { FollowState } from '../follow'
 import type { BarRange } from './choices'
 import { inBars } from './choices'
@@ -50,6 +51,55 @@ export function barPasses(
     }
   }
   return [...passes.values()]
+}
+
+// The same of a pass in time, where a note that goes by is a slip too. But who
+// has stopped playing isn't missing anything: what went by since their last key
+// counts once they play on, or at the end if no whole bar went by without them.
+export function beatPasses(
+  spots: readonly PieceSpot[],
+  { hit, missed, entered }: Pick<BeatState, 'hit' | 'missed' | 'entered'>,
+  {
+    wrong,
+    lastPlayed,
+    over,
+    resting = [],
+  }: {
+    wrong: (spot: number) => boolean
+    lastPlayed: number // the last spot whose time had come at the last key
+    over: boolean
+    resting?: readonly number[]
+  },
+): BarPass[] {
+  const silent = new Map<number, boolean>()
+  spots.forEach(({ bar }, i) =>
+    silent.set(
+      bar,
+      (silent.get(bar) ?? true) && i > lastPlayed && missed.has(i) && !wrong(i),
+    ),
+  )
+  const stopped = !over || [...silent.values()].some(Boolean)
+  const passes = new Map<number, BarPass>()
+  spots.forEach(({ bar }, i) => {
+    const gone = missed.has(i) && (i <= lastPlayed || !stopped)
+    const slipped = gone || wrong(i)
+    const { slips = 0, through = true } = passes.get(bar) ?? {}
+    passes.set(bar, {
+      bar,
+      slips: slips + (slipped ? 1 : 0),
+      through: through && (hit.has(i) || gone),
+    })
+  })
+  const reached = over ? Infinity : (spots[entered]?.bar ?? -Infinity)
+  for (const bar of resting) {
+    // Up to where the player still was.
+    const within = bar <= (spots[lastPlayed]?.bar ?? -Infinity) || !stopped
+    if (bar < reached && within)
+      passes.set(bar, { bar, slips: 0, through: true })
+  }
+  return [...passes.values()].filter(
+    ({ slips, through }) => slips > 0 || through,
+  )
 }
 
 // The marks after a pass, from what they were when it began: worked out anew
