@@ -1,6 +1,6 @@
 import type { Hand } from '../theory'
 import {
-  playLabel,
+  playLabels,
   type HandMark,
   type HandState,
   type MomentMark,
@@ -100,6 +100,7 @@ export function BeatGrid({ position }: { position: Position }) {
           columns={columns}
           marks={marks}
           part={bar.part}
+          freeFrom={hand === 'rh' ? (bar.freeFrom ?? Infinity) : Infinity}
           lit={lit}
           worded={columns.length <= MOST_WORDED}
         />
@@ -139,6 +140,7 @@ function Row({
   columns,
   marks,
   part,
+  freeFrom,
   lit,
   worded,
 }: {
@@ -147,6 +149,7 @@ function Row({
   columns: readonly number[]
   marks: readonly MomentMark[]
   part: Part
+  freeFrom: number
   lit: (at: number) => boolean
   worded: boolean
 }) {
@@ -167,6 +170,7 @@ function Row({
             mark={mark}
             hand={hand}
             app={app}
+            free={at >= freeFrom && Number.isInteger(at)}
             lit={lit(at)}
             worded={worded}
           />
@@ -180,12 +184,14 @@ function Cell({
   mark,
   hand,
   app,
+  free,
   lit,
   worded,
 }: {
   mark: HandMark | null
   hand: Hand
   app: boolean
+  free: boolean // the player's own to fill
   lit: boolean
   worded: boolean
 }) {
@@ -205,13 +211,27 @@ function Cell({
               ),
       )}
     >
+      {mark === null && free && (
+        <span aria-hidden className="text-ink-muted">
+          {FREE}
+        </span>
+      )}
       {mark !== null && (
         <>
           {typeof mark.play === 'string' ? (
             <ShapeDots part={mark.play} dim={app} />
           ) : (
-            <b className={cx('text-sm', app ? 'text-ink-muted' : 'text-ink')}>
-              {playLabel(mark.play, mark.chord, hand)}
+            <b
+              className={cx(
+                'flex flex-col-reverse text-center text-sm',
+                mark.play.length > 1 && 'leading-[13px]',
+                app ? 'text-ink-muted' : 'text-ink',
+              )}
+            >
+              {/* Notes together stand as they do on a staff, the lowest below. */}
+              {playLabels(mark.play, mark.chord, hand).map((name) => (
+                <span key={name}>{mark.optional ? `(${name})` : name}</span>
+              ))}
             </b>
           )}
           <span
@@ -272,7 +292,13 @@ const PARTS: Record<ShapePart, string> = {
   upper: 'the rest of it',
 }
 
-export function GridLegend({ marks }: { marks: readonly MomentMark[] }) {
+const FREE = '♪'
+
+export function GridLegend({
+  position: { bar, marks },
+}: {
+  position: Position
+}) {
   const parts = new Set(
     marks.flatMap(({ rh }) => (typeof rh?.play === 'string' ? [rh.play] : [])),
   )
@@ -284,6 +310,11 @@ export function GridLegend({ marks }: { marks: readonly MomentMark[] }) {
             <ShapeDots part={part} /> {PARTS[part]}
           </span>
         ))}
+      {bar.freeFrom !== undefined && (
+        <span>
+          {FREE} any note of the {bar.freeNotes ? 'key' : 'chord'}
+        </span>
+      )}
       {Object.values(STATE).map(({ mark, word, text }) => (
         <span key={word}>
           <b className={text}>{mark}</b> {word}

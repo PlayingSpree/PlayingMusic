@@ -1,9 +1,9 @@
-import type { TuneNote } from '../../theory'
+import type { PitchClass, TuneNote } from '../../theory'
 import type { CourseChord } from './chords'
 import { heldBack, type HeldBack } from './heldBack'
 import type { Slip } from './judge'
 import { getRhythm, type RhythmId } from './patterns'
-import { BarRun, layBars, type LaidBar } from './run'
+import { BarRun, layBars, pickup, type LaidBar } from './run'
 import { msPerCount, startTempo, TARGET_TEMPO, TEMPO_STEP } from './tempos'
 
 // Play: a whole progression in a rhythm, counted in once and then never
@@ -71,6 +71,7 @@ export class PlayThrough {
     beatsPerMinute: number,
     startAt: number,
     tune: readonly TuneNote[] = [],
+    tuneNotes?: ReadonlySet<PitchClass>,
   ) {
     const rhythm = getRhythm(rhythmId)
     const { meter } = rhythm
@@ -78,9 +79,16 @@ export class PlayThrough {
     this.beatsPerMinute = beatsPerMinute
     this.results = bars.map(() => null)
     this.slips = bars.map(() => [])
-    this.laid = layBars(rhythm, bars)
+    this.laid = layBars(rhythm, bars, tuneNotes)
     this.run = new BarRun(startAt)
-    this.run.add({ meter, beatsPerMinute, part: 'none', chords: [], notes: [] })
+    // What leads into the first bar is shown the way in, and costs nothing.
+    this.run.add({
+      meter,
+      beatsPerMinute,
+      part: 'both',
+      chords: [],
+      notes: pickup(rhythm, bars),
+    })
     for (const laid of this.laid) {
       this.run.add({ ...laid, meter, beatsPerMinute, part: 'both' })
     }
@@ -106,7 +114,8 @@ export class PlayThrough {
   advance(now: number): void {
     for (const { bar, asks, both, slips } of this.run.verdicts(now)) {
       this.judged++
-      if (bar === 0 || !asks) continue
+      // One left to a tune has only a wrong key to count.
+      if (bar === 0 || (!asks && both)) continue
       this.results[bar - 1] = both
       this.slips[bar - 1] = slips
       this.bad = both ? 0 : this.bad + 1

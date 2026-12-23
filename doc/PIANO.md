@@ -1787,8 +1787,8 @@ is solid. A place is one spot in the list, not a mark per lesson, so taking a le
 back the ones after it, and a lesson the app gains later is on the right side of it by itself.
 What was played is never thrown away by it. No new lesson starts until its button is pressed.
 
-**The list is section 1 for now**, without its interludes made of single notes, and the
-sections after it. They are in the data and not on the list.
+**The list is sections 1 and 2 for now**: the rhythms and chords, the melodic interludes between
+them, and the blues. The sections after them are in the data and not on the list.
 
 **Start plays a sitting in three parts**, planned beforehand and shown on Home
 (`practice/course/sitting.ts`): **New**, the lesson just watched; **Review**, older ones from
@@ -1797,7 +1797,8 @@ piano: a chart counts itself in after a few seconds, and any key does it at once
 to have been up, and just after the music ends they don't count, since the hands are still in it.
 Four bars without a key mean nobody is there: the play counts for nothing, and the chart waits for
 a key. That goes for four bars from the start and for the last four of a play. In between a
-player may only have lost the place, so it goes on. A tune is played to its end even with no key
+player may only have lost the place, so it goes on. A bar that asks for nothing isn't one of the
+four, since resting there is right. A tune is played to its end even with no key
 at all, since it can be listened to on purpose.
 
 It is **as long as the daily goal**, whatever was practiced today already. New gets half of it.
@@ -1821,7 +1822,11 @@ progression on it, and no more.
    right hand alone make it 5 beats a minute slower, and so does losing the left hand twice
    at one tempo, or a tempo that had got too high would be a trap.
 5. Three clean bars with both hands make it 5 faster, up to the rhythm's target. Then the
-   chords change, C Am F G. A clean run through them ends the lesson.
+   chords change, C Am F G, or C F G for a blues. A clean run through them ends the lesson.
+
+A pattern for the left hand alone, under a tune, has no step 2: after the two bars it is the
+player's, and when the app takes it back it is heard again. The keyboard on the screen shows every
+key of the bar with the hand that plays it first, and is as wide as the rhythm needs.
 
 **Every change is announced one bar ahead.** A bar's verdict can only fall once its last note
 can no longer come, which is in the next bar already. Dropping a hand out from under the player
@@ -1836,7 +1841,8 @@ and waits until both hands hold it. Then they go round in a rhythm from an earli
 first tempo: one new thing at a time. A solid rhythm is preferred.
 
 **Review** is a play from memory, on something else than the lesson was played on last. Two slipped
-bars in a row bring the beat grid back, for the rest of it. What comes when
+bars in a row bring the beat grid back, for the rest of it. A bar left to a tune in between
+changes nothing, unless a wrong key was in it. What comes when
 (`practice/course/reviews.ts`):
 
 - A lesson that isn't solid is due **every day**, and these come up most: two of them to each
@@ -1855,17 +1861,24 @@ and then it never stops: a slipped bar gets
 a ✕, and the player joins back in anywhere. It ends in a count, *13 of 16 bars clean*. A clean one
 is 5 faster the next time, one with less than half its bars clean 5 slower. It draws only on
 chords already watched, and always on C Am F G, which every rhythm is learned on. A song is
-taken only in its own meter. Plain progressions have no sixths or added notes, so a lesson
-on those puts its own chords on the same roots.
+taken only in its own meter. A lesson the course teaches on one piece is played on that one: the
+blues on the 12-bar blues in C and in G, the broken chord ballad round the circle of fifths,
+Greensleeves on itself, in three quarters or as six eighths, which are as long. The version in
+twelve would change chords inside its bar there, so it takes any other progression. Such a piece
+comes in Review too, there being no other, and each of its bars is played once. New chords go
+into a rhythm of section 1 that plays chords, never into single notes or a blues. Plain
+progressions have no sixths or added notes, so a lesson on those puts its own chords on the same
+roots.
 
 **The change that held you back.** After Play the screen names the change of chords that was landed
 badly most often, and how: *The change to F held you back: late 3 of 4 times*
 (`practice/course/heldBack.ts`). Landing is each hand's first note of the new chord, and a wrong key
-nearer to it than to the note after. **Any key
+nearer to it than to the note after. A note that leads into the chord from the bar before is the
+first of it. **Any key
 starts a loop** of the two chords, until three times round are clean in a row, and then the song
 comes once more. Two bad rounds in a row make it 5 slower, and four bars without a key lead back to the
-song, which waits. With no change slipped there is nothing
-to loop.
+song, which waits. A tune may be played over the loop as over the song, in its key. With no change
+slipped there is nothing to loop.
 
 **Songs and their tunes.** About every other Play is a song, where one fits. On a traditional one
 the app plays the **tune** while the player plays the chords, like backing a singer. It follows the
@@ -1876,7 +1889,8 @@ gets a made-up one.
 **The player's own progressions** (§6.5) are among the songs, bar for bar as they were written and in
 their own key, or in the first key whose chords have all been watched. Two chords in a bar stay
 together, so such a song is only played in rhythms that can change there. A bass of its
-own is played once slash chords have been watched, and until then the root.
+own is played once slash chords have been watched, and until then the root. A lesson with a piece of
+the course's own keeps to that one.
 
 **What counts as right** (`practice/course/judge.ts`).
 
@@ -1894,6 +1908,17 @@ own is played once slash chords have been watched, and until then the root.
 - Pedal and note lengths aren't judged.
 - In a free rhythm (the static broken chord) only the chord and its bass are asked for, and
   any other note of the chord is welcome.
+- **Single notes** are the ones named, in any octave, so a short keyboard is enough. Two at
+  once in the left hand are both needed, within an octave and with the root at the bottom, or a
+  note of the other hand could pass for one of them. A shape the course writes out (Blues
+  Brothers) isn't right turned round.
+- **Where a hand is left to a tune**, any note of the key is welcome at any time, in minor both
+  sixths and both sevenths, and the chord's own. What is asked for still has to come. A bar
+  that asks for nothing counts only when a wrong key was in it, and what is only suggested to the
+  left hand there is never late. The app can't tell whose note it heard, so a note of the
+  tune can stand in for the left hand's own if it falls right on it.
+- What leads into the first bar falls in the bar that counts in. It may be played and costs
+  nothing.
 
 **In time is within 0.2 s**, as in Reading, and less where notes come fast: 45% of the way to
 the next moment, so no key is on time for two. A little further off it is *early* or *late*,

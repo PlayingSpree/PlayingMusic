@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { chordPitchClasses } from './chordTypes'
 import { pitchClass } from './notes'
 import { progressionInKey } from './progressions'
-import { getSong, SONGS, tuneInKey, type Song } from './songs'
+import { tuneNotes } from './progressions'
+import { getSong, songInMeter, SONGS, tuneInKey, type Song } from './songs'
 
 const WITH_TUNE = SONGS.filter((song) => song.tune)
 
@@ -94,4 +95,25 @@ describe('songs', () => {
       expect(pitchClass(moved.at(-1)?.midi ?? 0)).toBe(key)
     }
   })
+})
+
+it('counts a song in eighths, as long as its bars stay as long', () => {
+  const song = getSong('greensleeves')
+  const eighths = songInMeter(song, { counts: 6, unit: 8 })
+  expect(eighths?.bars).toBe(song.bars)
+  expect(eighths?.tune?.slice(0, 3)).toEqual([
+    { start: -2, length: 2, midi: 69 },
+    { start: 0, length: 4, midi: 72 },
+    { start: 4, length: 2, midi: 74 },
+  ])
+  expect(songInMeter(song, { counts: 12, unit: 8 })).toBeNull()
+  expect(songInMeter(song, song.meter)).toEqual(song)
+})
+
+it('has every note of a tune among the ones its key allows', () => {
+  for (const { tune = [], key, mode } of SONGS) {
+    for (const { midi } of tune) {
+      expect(tuneNotes(key, mode)).toContain(midi % 12)
+    }
+  }
 })

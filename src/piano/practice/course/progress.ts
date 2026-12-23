@@ -1,5 +1,5 @@
 import { LESSONS, type Lesson } from './lessons'
-import { RHYTHMS, type RhythmId } from './patterns'
+import type { RhythmId } from './patterns'
 
 // How far the player is in the course (PIANO.md §6.11). Pure: the date comes in.
 
@@ -38,15 +38,9 @@ export const EMPTY_COURSE: CourseRecord = {
 // One good day can be luck, so solid takes two.
 export const DAYS_FOR_SOLID = 2
 
-// The lessons the app can practice so far: section 1, without the ones made of
-// single notes instead of chords.
+// The lessons the app can practice so far: sections 1 and 2.
 export const OPEN_LESSONS: readonly Lesson[] = LESSONS.filter(
-  (lesson) =>
-    lesson.section === 1 &&
-    (lesson.kind !== 'rhythm' ||
-      RHYTHMS[lesson.rhythm].notes.some(
-        ({ play }) => typeof play === 'string',
-      )),
+  ({ section }) => section <= 2,
 )
 
 export function getLesson(id: string): Lesson | undefined {

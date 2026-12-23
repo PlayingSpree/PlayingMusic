@@ -258,6 +258,24 @@ export function getSong(id: string): Song {
   return found
 }
 
+// The song counted another way, where a bar stays as long: three quarters are six
+// eighths. Null where it doesn't.
+export function songInMeter(song: Song, meter: Meter): Song | null {
+  const times = meter.unit / song.meter.unit
+  if (song.meter.counts * times !== meter.counts) return null
+  return {
+    ...song,
+    meter,
+    ...(song.tune && {
+      tune: song.tune.map((note) => ({
+        ...note,
+        start: note.start * times,
+        length: note.length * times,
+      })),
+    }),
+  }
+}
+
 // The tune moved to another key by the shorter way, so it stays in the range
 // it was written for.
 export function tuneInKey(song: Song, key: PitchClass): TuneNote[] {

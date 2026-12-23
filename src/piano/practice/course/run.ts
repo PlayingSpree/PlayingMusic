@@ -1,8 +1,8 @@
-import type { Hand, Meter, NamedChord } from '../../theory'
+import type { Hand, Meter, NamedChord, PitchClass } from '../../theory'
 import type { CourseChord } from './chords'
 import { notesToPlay } from './hands'
 import { CourseJudge, type MomentMark, type Verdict } from './judge'
-import { layOut, type LaidNote } from './layOut'
+import { layOut, sameChord, type LaidNote } from './layOut'
 import type { Rhythm } from './patterns'
 import { countsPerBeat, msPerCount } from './tempos'
 
@@ -21,6 +21,7 @@ export interface RunBar {
   chords: readonly CourseChord[]
   notes: readonly LaidNote[] // `at` in counts from the bar's start; none counts in
   freeFrom?: number
+  freeNotes?: ReadonlySet<PitchClass>
 }
 
 export type RunSound =
@@ -65,6 +66,7 @@ export class BarRun {
       counts: bar.meter.counts,
       notes: bar.notes,
       ...(bar.freeFrom !== undefined && { freeFrom: bar.freeFrom }),
+      ...(bar.freeNotes && { freeNotes: bar.freeNotes }),
     })
     this.addSounds([...clicks(placed), ...ownNotes(placed)])
   }
@@ -146,14 +148,31 @@ function ownNotes(bar: PlacedBar): RunSound[] {
     })
 }
 
-export type LaidBar = Pick<RunBar, 'chords' | 'notes' | 'freeFrom'>
+export type LaidBar = Pick<
+  RunBar,
+  'chords' | 'notes' | 'freeFrom' | 'freeNotes'
+>
 
 function cut(
   rhythm: Rhythm,
   bars: readonly (readonly NamedChord[])[],
+  tune?: ReadonlySet<PitchClass>,
 ): LaidBar[] {
   const { counts } = rhythm.meter
-  const free = rhythm.free && { freeFrom: rhythm.free.from }
+  // How far into the pattern each bar is: a new chord starts it over.
+  let turn = 0
+  const turns = bars.map((bar, i) => {
+    const before = bars[i - 1]?.at(-1)
+    const goesOn = before && bar[0] && sameChord(before, bar[0])
+    turn = goesOn ? (turn + 1) % rhythm.bars : 0
+    return turn
+  })
+  const { free } = rhythm
+  const freeIn = (i: number) =>
+    free && {
+      freeFrom: Math.max(0, free.from - (turns[i] ?? 0) * counts),
+      ...(free.tones === 'key' && tune && { freeNotes: tune }),
+    }
   // A chord struck once is struck again in every bar, or a long one would leave
   // bars with nothing to play.
   const laid = rhythm.once
@@ -169,25 +188,43 @@ function cut(
     notes: laid
       .filter(({ at }) => at >= i * counts && at < (i + 1) * counts)
       .map((note) => ({ ...note, at: note.at - i * counts })),
-    ...free,
+    ...freeIn(i),
   }))
 }
 
+// `tune` is the notes a melody may use, for a rhythm that leaves a hand to one.
 export function layBars(
   rhythm: Rhythm,
   bars: readonly (readonly CourseChord[])[],
+  tune?: ReadonlySet<PitchClass>,
 ): LaidBar[] {
-  return cut(rhythm, bars)
+  return cut(rhythm, bars, tune)
+}
+
+// What comes before the first bar and leads into it, in counts of the bar there.
+export function pickup(
+  rhythm: Rhythm,
+  bars: readonly (readonly CourseChord[])[],
+): LaidNote[] {
+  return layOut(rhythm, bars)
+    .filter(({ at }) => at < 0)
+    .map((note) => ({ ...note, at: note.at + rhythm.meter.counts }))
 }
 
 // These chords round and round, each for as long as the rhythm needs to be heard
-// whole. Laid twice, so that the first bar follows from the last.
+// whole. Laid three times for the middle one, whose first bar follows from the
+// last and whose last leads into the first.
 export function layLoop(
   rhythm: Rhythm,
   chords: readonly CourseChord[],
+  tune?: ReadonlySet<PitchClass>,
 ): LaidBar[] {
   const bars = chords.flatMap((chord) =>
     Array.from({ length: rhythm.bars }, () => [chord]),
   )
-  return cut(rhythm, [...bars, ...bars]).slice(bars.length)
+  const { length } = bars
+  return cut(rhythm, [...bars, ...bars, ...bars], tune).slice(
+    length,
+    2 * length,
+  )
 }

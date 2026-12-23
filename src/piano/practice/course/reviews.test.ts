@@ -107,6 +107,7 @@ describe('what is due', () => {
       'left-note-right-chord',
       'c-family',
       ID,
+      'broken-chord-ballad',
     ])
   })
 
@@ -116,6 +117,7 @@ describe('what is due', () => {
       'left-note-right-chord',
       'c-family',
       ID,
+      'broken-chord-ballad',
       'half-beat-bounce',
     ])
   })
@@ -127,8 +129,9 @@ describe('what is due', () => {
     })
     expect(ids(record, '2026-12-04')).toEqual([
       'c-family',
-      'half-beat-bounce',
+      'broken-chord-ballad',
       ID,
+      'half-beat-bounce',
       'left-note-right-chord',
     ])
   })

@@ -433,6 +433,16 @@ describe('playing a progression', () => {
     expect(state().record.fresh).toEqual([])
   })
 
+  it('counts a lesson with a name of its own', () => {
+    const { saved, state, playChart, session } = at('greensleeves')
+    saved.setTempo('broken-chord-two-octaves', 50)
+    state().practice('greensleeves')
+    state().goOn()
+    playChart()
+    expect(session()).toMatchObject({ upToSpeed: true })
+    expect(state().record.solidDays).toEqual({ greensleeves: ['2026-12-23'] })
+  })
+
   it('counts another version for nothing but its tempo', () => {
     const id: RhythmId = 'straight-beat-held'
     const { saved, state, playChart } = at('straight-beat')
@@ -509,6 +519,41 @@ describe('a whole sitting', () => {
     }
     expect(seen).toBe(2)
     expect(grid()?.bar.index).toBe(3)
+  })
+
+  it('reviews a pattern of single notes and the blues from memory', () => {
+    const { state, saved, session, wait, playChart, tick, hold } = at(
+      'triad-blues-alternate',
+      { goal: 30 },
+    )
+    saved.learned('triad-blues-alternate')
+    // Only these two are due.
+    for (const id of state().record.fresh) saved.learned(id)
+    state().refresh()
+    state().start()
+    const seen: string[] = []
+    while (session().part.kind === 'review' && seen.length < 40) {
+      const { part } = session()
+      seen.push(part.lesson.id)
+      if (part.lesson.id === '1-5-123') {
+        wait(1600)
+        hold(30)
+        hold()
+        // Nothing of the pattern is up until two bars have slipped.
+        let shownAt: number | null = null
+        for (let i = 0; i < 5000 && shownAt === null; i++) {
+          tick()
+          const now = session()
+          if (now.phase !== 'playing') break
+          if (now.grid) shownAt = now.bar
+        }
+        expect(shownAt).toBe(2)
+        state().end()
+        return
+      }
+      playChart()
+    }
+    throw new Error(`not reviewed: ${seen.join()}`)
   })
 
   it('ends the new lesson when its time is up, and keeps it new', () => {
@@ -620,6 +665,23 @@ describe('nobody at the piano', () => {
     expect(session()).toMatchObject({ phase: 'ready', goesOnIn: null })
   })
 
+  it('isn’t what rests in the bars left to a tune are', () => {
+    const id = 'improvising-1-5-123'
+    const course = at(id)
+    course.state().practice(id)
+    course.state().goOn()
+    // Drunken Sailor: five bars go by without a key at its end, and two of them
+    // ask for nothing.
+    course.playChart([12, 14, 15])
+    expect(course.session()).toMatchObject({
+      phase: 'done',
+      score: { clean: 7, bars: 10 },
+    })
+    course.state().onceMore()
+    course.playChart([10, 12, 14, 15])
+    expect(course.session()).toMatchObject({ before: { kind: 'quiet' } })
+  })
+
   it('takes the wait for a key out of the sitting', () => {
     const { state, saved, session, playChart, wait } = at(
       'left-note-right-chord',
@@ -696,6 +758,24 @@ describe('the change that held a play back', () => {
     hold(60)
     // Nothing slipped, so nothing comes.
     expect(phase()).toBe('done')
+  })
+
+  it('is looped with the key’s notes free for a tune over it', () => {
+    const { state, session, hold, wait, playLoop, playChart } =
+      at('greensleeves')
+    state().practice('greensleeves', 'left-hand-split')
+    state().goOn()
+    playChart([2])
+    expect(session()).toMatchObject({ phase: 'done', heldBack: { slips: 1 } })
+    wait(1600)
+    hold(60)
+    hold()
+    const loop = session()
+    if (loop.phase !== 'change') throw new Error(loop.phase)
+    const { tuneNotes } = loop.part.piece
+    expect(loop.next?.freeNotes).toBe(tuneNotes)
+    playLoop()
+    expect(session()).toMatchObject({ phase: 'ready' })
   })
 
   it('can be left for the song', () => {

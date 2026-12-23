@@ -34,7 +34,7 @@ export interface Slip {
 
 export interface Verdict {
   bar: number
-  asks: boolean // false for a bar with nothing in it to play
+  asks: boolean // false for a bar with nothing that has to be played
   right: boolean // the right hand alone was clean
   both: boolean
   slips: readonly Slip[] // in the order of the bar
@@ -47,9 +47,14 @@ export interface JudgedBar {
   notes: readonly LaidNote[] // `at` in counts from the bar's start
   // From this count on, the chord's own notes are welcome at any time.
   freeFrom?: number
+  // And these in the whole bar, for a hand that plays a tune.
+  freeNotes?: ReadonlySet<PitchClass>
 }
 
-type Ask = Pick<LaidNote, 'play' | 'or' | 'rolled' | 'optional'> & {
+type Ask = Pick<
+  LaidNote,
+  'play' | 'or' | 'rolled' | 'optional' | 'asWritten'
+> & {
   chord: CourseChord
   tones: Tones
 }
@@ -198,7 +203,9 @@ export class CourseJudge {
     const target = this.targetOf(note, at)
     if (target !== null) {
       const first = target.notes.get(note)
-      if (first !== undefined) this.stray(target.at + first, 'extra')
+      if (first !== undefined && !this.isInTune(target, note)) {
+        this.stray(target.at + first, 'extra')
+      }
       target.notes.set(note, at - target.at)
       this.readings.length = Math.min(
         this.readings.length,
@@ -209,6 +216,9 @@ export class CourseJudge {
     }
     const pc = pitchClass(note)
     if (this.isWelcome(pc, at)) return
+    // A tune may run ahead of the beat, also into the first bar.
+    const around = [this.barAt(at), near ? this.bars[nearest.bar] : undefined]
+    if (around.some((bar) => bar?.freeNotes?.has(pc))) return
     // One that never came until now still belongs to its own bar.
     const last = this.moments.findLastIndex((m) => m.at <= at)
     const meant = this.isOwed(last, note) ? this.moments[last] : near && nearest
@@ -226,11 +236,17 @@ export class CourseJudge {
     this.version++
   }
 
-  // In a free bar, any note of the chord it has got to.
+  private isInTune(moment: Moment, note: number): boolean {
+    const tune = this.bars[moment.bar]?.freeNotes
+    return tune?.has(pitchClass(note)) === true
+  }
+
+  // In a free bar, any note of the chord it has got to, or of the tune's.
   private isWelcome(pc: PitchClass, at: number): boolean {
     const bar = this.barAt(at)
     if (bar?.freeFrom === undefined) return false
     if (at < bar.at + bar.freeFrom * bar.countMs) return false
+    if (bar.freeNotes?.has(pc)) return true
     const last = this.moments.findLast((m) => m.at <= at)
     return (last?.rh ?? last?.lh)?.tones.all.has(pc) === true
   }
@@ -313,7 +329,7 @@ export class CourseJudge {
     slips.sort((a, b) => a.count - b.count)
     return {
       bar: bar.index,
-      asks: marks.some(({ rh, lh }) => rh !== null || lh !== null),
+      asks: marks.some((m) => [m.rh, m.lh].some((h) => h && !h.optional)),
       right: slips.every(({ hand }) => hand === 'lh'),
       both: slips.length === 0,
       slips,
@@ -355,7 +371,14 @@ export class CourseJudge {
       if (ask === null || ask.optional || reading[hand].done) return false
       return askedPcs(ask, hand).includes(pitchClass(note))
     }
-    const isLowest = [...moment.notes.keys()].every((n) => n > note)
+    // Of the left hand's two notes the other one may lie below.
+    const pc = pitchClass(note)
+    const others = (moment.lh ? askedPcs(moment.lh, 'lh') : []).filter(
+      (other) => other !== pc,
+    )
+    const isLowest = [...moment.notes.keys()].every(
+      (n) => n > note || others.includes(pitchClass(n)),
+    )
     return lacks('rh') || (lacks('lh') && isLowest)
   }
 
@@ -452,14 +475,16 @@ export class CourseJudge {
     shape: Shape,
     at: number,
   ): boolean {
-    const free = this.bars[moment.bar]?.freeFrom
-    if (free === undefined || moment.count < free || rh === null) return false
-    if (Math.abs(at - moment.at) <= moment.onTime) return false
-    return (
-      this.read(moment, shape).rh.done &&
-      rh.tones.all.has(pitchClass(note)) &&
-      at > moment.at
-    )
+    if (at <= moment.at + moment.onTime) return false
+    const freeFrom = this.bars[moment.bar]?.freeFrom
+    const inTune = this.isInTune(moment, note)
+    // A note only suggested to the left hand isn't late: this is the tune.
+    if (rh === null) return inTune && moment.lh?.optional === true
+    const inChord =
+      freeFrom !== undefined &&
+      moment.count >= freeFrom &&
+      rh.tones.all.has(pitchClass(note))
+    return (inTune || inChord) && this.read(moment, shape).rh.done
   }
 
   // Each moment's reading hangs on the shape the one before it left, so they are
@@ -514,7 +539,15 @@ export class CourseJudge {
       }
     }
     const right = readRight(rh, notes, shape)
-    if (right) return { rh: played(notes), lh: NOT_PLAYED, shape: right }
+    if (right) {
+      // Close by, the tune may have the same note, which isn't this one early.
+      const far = (note: number) => Math.abs(moment.notes.get(note) ?? 0)
+      const nearest = Math.min(...notes.map(far))
+      const own = notes.filter(
+        (note) => far(note) === nearest || !this.isInTune(moment, note),
+      )
+      return { rh: played(own), lh: NOT_PLAYED, shape: right }
+    }
     // The left hand came and the right one didn't, or not whole.
     return {
       rh: NOT_PLAYED,
@@ -561,11 +594,17 @@ function sameChord(a: CourseChord | null, b: CourseChord | null): boolean {
 }
 
 // The lowest of each note the left hand is asked for, or null without them all.
+// Two have to lie as one hand holds them, the root at the bottom, or one could be
+// the other hand's.
 function leftNotes(ask: Ask, notes: readonly number[]): number[] | null {
   const found = askedPcs(ask, 'lh').map((pc) =>
     notes.find((note) => pitchClass(note) === pc),
   )
-  return found.every((note) => note !== undefined) ? found : null
+  if (!found.every((note) => note !== undefined)) return null
+  const low = Math.min(...found)
+  if (Math.max(...found) - low > HAND_SPAN) return null
+  const onRoot = typeof ask.play !== 'string' && ask.play[0]?.tone === 'root'
+  return onRoot && found[0] !== low ? null : found
 }
 
 // Whether the lowest note was the left hand's, and not the bottom of a chord
@@ -596,7 +635,12 @@ function readRight(
   const high = notes.at(-1)
   if (low === undefined || high === undefined) return null
   if (typeof ask.play !== 'string') {
-    return askedPcs(ask, 'rh').every((pc) => pcs.has(pc)) ? shape : null
+    const asked = askedPcs(ask, 'rh')
+    // A set keeps the order its notes came in, here from the lowest up.
+    const right = ask.asWritten
+      ? asked.join() === [...pcs].join()
+      : asked.every((pc) => pcs.has(pc))
+    return right ? shape : null
   }
   const { whole, size } = ask.tones
   const missing = (extra?: PitchClass) =>
@@ -611,7 +655,9 @@ function readRight(
   const upperToo = parts.includes('upper') && pcs.size < size
   for (const part of parts) {
     if (part === 'chord' && missing() === 0 && !upperToo) {
-      return { chord, low, high, sure: true }
+      // A left hand's note come late isn't the bottom of this hand's shape.
+      const lowest = notes.find((note) => high - note <= HAND_SPAN) ?? low
+      return { chord, low: lowest, high, sure: true }
     }
     if (part === 'lowest' && pcs.size === 1) {
       const isLow =

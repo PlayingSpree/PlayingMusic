@@ -6,8 +6,8 @@ Nothing is waiting in line: what was here is built.
 
 ## Under way
 
-- **Course** — section 1's rhythms and chords, planned sittings, review and tunes are in (PIANO.md
-  §6.11). Next: the interludes and blues, then inversions and the remaining chords.
+- **Course** — sections 1 and 2 with the interludes and the blues, planned sittings, review and
+  tunes are in (PIANO.md §6.11). Next: inversions and the remaining chords.
 
 ## Later
 

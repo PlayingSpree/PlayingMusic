@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBars, progressionInKey } from '../../theory'
+import { parseBars, progressionInKey, tuneNotes } from '../../theory'
 import { ChangeLoop, CLEAN_PASSES } from './changeLoop'
 import { courseChordLabel, notesToPlay } from './hands'
 import type { RhythmId } from './patterns'
@@ -102,21 +102,89 @@ describe('the change that held a play back', () => {
       times: 2,
     })
   })
+
+  it('is found in a pattern of single notes, by each hand’s first', () => {
+    const late = (count: number): Playing => ({
+      as: (note) => (note.at === count ? [] : notesToPlay(note)),
+    })
+    const slip = { to: 'F', kind: 'missed', slips: 1 }
+    // The left hand's root, and the right hand's second after two and a half.
+    expect(played(FOUR, { 2: late(0) }, '1-5-123')).toMatchObject(slip)
+    expect(played(FOUR, { 2: late(1.5) }, '1-5-123')).toMatchObject(slip)
+    // Its third comes later, when the chord is there.
+    expect(played(FOUR, { 2: late(2) }, '1-5-123')).toBeNull()
+  })
+
+  it('is found where the left hand plays alone', () => {
+    const song = 'I | I | IV | IV | V | V | I | I'
+    expect(played(song, { 2: LATE }, 'left-hand-split')).toMatchObject({
+      from: 'C',
+      to: 'F',
+      kind: 'late',
+      slips: 1,
+    })
+  })
+
+  it('begins with the note that leads into the chord', () => {
+    const blues = 'I | I | IV | IV | I | I'
+    const without = (count: number): Playing => ({
+      as: (note) => (note.at === count ? [] : notesToPlay(note)),
+    })
+    // The F before its bar, on the last half beat of the C's.
+    expect(played(blues, { 1: without(3.5) }, 'blues-brothers')).toMatchObject({
+      from: 'C',
+      to: 'F',
+      kind: 'missed',
+      slips: 1,
+    })
+    // The same note, before a bar of the same chord.
+    expect(played(blues, { 0: without(3.5) }, 'blues-brothers')).toBeNull()
+    // A wrong key there is the change's too, and one before it isn't.
+    const wrong = (count: number): Playing => ({
+      as: (note) => [
+        ...notesToPlay(note),
+        ...(note.hand === 'lh' && note.at === count ? [49] : []),
+      ],
+    })
+    expect(played(blues, { 1: wrong(3.5) }, 'blues-brothers')).toMatchObject({
+      to: 'F',
+      kind: 'wrong',
+    })
+    expect(played(blues, { 1: wrong(1.5) }, 'blues-brothers')).toBeNull()
+  })
 })
 
 describe('two chords round and round', () => {
   // How many bars it takes, and the tempo at the end, when these bars go wrong.
-  function go(bad: (bar: number) => boolean, rhythm: RhythmId, tempo = 80) {
+  function go(
+    bad: (bar: number) => boolean,
+    rhythm: RhythmId,
+    tempo = 80,
+    // Keys of a tune over it, on the second count of each bar.
+    over: (bar: number) => readonly number[] = () => [],
+  ) {
     const [first = [], second = []] = chart('I | IV')
     const [from, to] = [first[0], second[0]]
     if (!from || !to) throw new Error('no chords')
-    const loop = new ChangeLoop(rhythm, [from, to], tempo, 0)
+    const loop = new ChangeLoop(
+      rhythm,
+      [from, to],
+      tempo,
+      0,
+      tuneNotes(0, 'major'),
+    )
     const done = new Set<number>()
     for (let now = 0; now < 1e6 && !loop.isOver(now); now += 50) {
       for (const bar of loop.run.bars) {
         if (done.has(bar.index) || bar.at > now + 500) continue
         done.add(bar.index)
-        pressAll(loop.run, keysFor(bar, bad(bar.index) ? LATE : {}))
+        pressAll(loop.run, [
+          ...keysFor(bar, bad(bar.index) ? LATE : {}),
+          ...over(bar.index).map((note) => ({
+            note,
+            at: bar.at + bar.countMs * 1.5,
+          })),
+        ])
       }
       loop.advance(now)
     }
@@ -146,5 +214,42 @@ describe('two chords round and round', () => {
 
   it('gives a rhythm of two bars its two bars', () => {
     expect(go(() => false, 'oom-pah-pah').bars).toBe(4 * CLEAN_PASSES + 1)
+  })
+
+  it('welcomes the key’s notes over a left hand alone, and no others', () => {
+    const loop = (note: number) =>
+      go(
+        () => false,
+        'left-hand-split',
+        90,
+        (bar) => (bar <= 4 && bar > 0 ? [note] : []),
+      ).bars
+    expect(loop(74)).toBe(2 * CLEAN_PASSES + 1)
+    expect(loop(73)).toBe(2 * CLEAN_PASSES + 1 + 4)
+  })
+
+  it('starts again after a wrong key in a bar left to a tune', () => {
+    const loop = (note: number) =>
+      go(
+        () => false,
+        'improvising-1-5-123',
+        60,
+        // The second bar of the F in the first pass.
+        (bar) => (bar === 4 ? [note] : []),
+      ).bars
+    expect(loop(74)).toBe(4 * CLEAN_PASSES + 1)
+    expect(loop(73)).toBe(4 * CLEAN_PASSES + 1 + 4)
+  })
+
+  it('leads into the first chord while it counts in, as into the others', () => {
+    const { bars, loop } = go(() => false, 'blues-brothers', 90)
+    expect(bars).toBe(4 * CLEAN_PASSES + 1)
+    const leads = loop.run.bars.slice(0, 5).map(({ notes }) =>
+      notes
+        .filter((n) => n.at === 3.5)
+        .map(({ chord }) => courseChordLabel(chord))
+        .join(),
+    )
+    expect(leads).toEqual(['C', 'C', 'F', 'F', 'C'])
   })
 })

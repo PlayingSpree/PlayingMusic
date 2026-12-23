@@ -1,13 +1,13 @@
 import {
   formatSpelling,
   pitchClass,
-  type NoteSpelling,
+  type Hand,
   type PitchClass,
 } from '../../theory'
 import { songChordLabel } from '../song'
 import type { CourseChord } from './chords'
 import { toneSpelling, type LaidNote } from './layOut'
-import type { Play } from './patterns'
+import type { Play, Rhythm } from './patterns'
 
 // Where the app puts a chord on the keyboard, to play it and to show it. Only an
 // example: the judge takes any inversion, and the left hand in any octave.
@@ -17,6 +17,7 @@ import type { Play } from './patterns'
 // together. The left hand stays below the right.
 const LEFT_FROM = 41
 const RIGHT_FROM = 60
+const HIGHEST = 76
 
 const from = (low: number, pc: PitchClass) => low + pitchClass(pc - low)
 
@@ -58,6 +59,30 @@ export function notesToPlay({ play, hand, chord }: LaidNote): number[] {
   return play === 'lowest' ? notes.slice(0, 1) : notes.slice(1)
 }
 
+// Every key of a bar, by the hand that plays it first.
+export function keysOf(notes: readonly LaidNote[]): Record<Hand, number[]> {
+  const hands = new Map<number, Hand>()
+  for (const note of notes) {
+    for (const midi of notesToPlay(note)) {
+      if (!hands.has(midi)) hands.set(midi, note.hand)
+    }
+  }
+  const of = (hand: Hand) =>
+    [...hands.keys()].filter((k) => hands.get(k) === hand)
+  return { lh: of('lh'), rh: of('rh') }
+}
+
+// The lowest and the highest key to show for a rhythm, whatever the chord.
+export function keyRange({ notes }: Rhythm): readonly [number, number] {
+  const octaves = notes.flatMap(({ play }) =>
+    typeof play === 'string' ? [] : play.map(({ octave }) => octave),
+  )
+  return [
+    LEFT_FROM + 12 * Math.min(0, ...octaves),
+    Math.max(HIGHEST, RIGHT_FROM + 12 * Math.max(0, ...octaves)),
+  ]
+}
+
 const slash = ({ root, bass }: CourseChord) =>
   bass.pc === root.pc ? '' : `/${formatSpelling(bass)}`
 
@@ -68,11 +93,10 @@ export function courseChordLabel(chord: CourseChord): string {
 }
 
 // The notes a tone pattern names, as the grid shows them.
-export function playLabel(
+export function playLabels(
   play: Exclude<Play, string>,
   chord: CourseChord,
   hand: LaidNote['hand'],
-): string {
-  const names: NoteSpelling[] = play.map((t) => toneSpelling(t, chord, hand))
-  return names.map(formatSpelling).join(' ')
+): string[] {
+  return play.map((t) => formatSpelling(toneSpelling(t, chord, hand)))
 }

@@ -165,6 +165,44 @@ describe('hand by hand', () => {
     expect(startTempo('oom-pah-pah')).toBe(60)
   })
 
+  it('goes straight to the left hand where it is the only one', () => {
+    const { bars } = practice(
+      (bar) => (bar.index === 4 || bar.index === 5 ? 'bad' : asAsked(bar)),
+      12,
+      'left-hand-split',
+    )
+    // Taken back, it is heard for two bars, with the right hand free.
+    expect(parts(bars)).toBe('··BBBBBRRRBB')
+  })
+
+  it('gives a two-bar rhythm its place in the pattern in every bar', () => {
+    const { bars } = practice(asAsked, 6, 'improvising-1-5-123')
+    expect(bars.map(({ freeFrom }) => freeFrom)).toEqual([
+      2.5, 0, 2.5, 0, 2.5, 0,
+    ])
+  })
+
+  it('ends a two-bar rhythm after one time through the chords too', () => {
+    const id = 'improvising-1-5-123'
+    const { lesson } = practice(asAsked, 100, id, 82)
+    const { bars } = lesson.run
+    const from = bars.findIndex(({ chords }) => chords[0] !== C)
+    // C itself takes two of the eight, and one more bar was on its way.
+    expect(bars.length - (from - 2)).toBeLessThanOrEqual(9)
+    expect(lesson.state.done).toBe(true)
+  })
+
+  it('leads into the first chord again from the last', () => {
+    const { bars } = practice(asAsked, 60, 'blues-brothers', 122)
+    const roots = bars.map(({ chords }) => chords[0])
+    const into = bars.map(
+      ({ notes }) => notes.find(({ at }) => at === 3.5)?.chord,
+    )
+    const last = roots.findIndex((r, i) => r !== C && roots[i + 1] === C)
+    expect(last).toBeGreaterThan(0)
+    expect(into.slice(0, last + 1)).toEqual(roots.slice(1, last + 2))
+  })
+
   it('hears a two-bar rhythm whole, with a chord for each two bars', () => {
     const lesson = new HandByHand(
       chordLoop('oom-pah-pah', [C, namedChord(spellingOf('F'), 'maj')]),

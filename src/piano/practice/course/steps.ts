@@ -1,6 +1,7 @@
 import type { CourseChord } from './chords'
 import type { Verdict } from './judge'
-import { getRhythm, type RhythmId } from './patterns'
+import type { PitchClass } from '../../theory'
+import { getRhythm, hasRightHand, type RhythmId } from './patterns'
 import { BarRun, layLoop, type LaidBar, type Part } from './run'
 import { startTempo, TARGET_TEMPO, TEMPO_STEP } from './tempos'
 
@@ -48,7 +49,8 @@ export function afterBar(
   if (part !== 'both' && state.part === 'right' && verdict.asks) {
     if (verdict.both) return { ...fresh, part: 'both' }
   }
-  if (!own || !verdict.asks) return state
+  // A bar left to a tune has only a wrong key to count.
+  if (!own || (!verdict.asks && verdict.both)) return state
   const good = state.part === 'both' ? verdict.both : verdict.right
   const clean = good ? state.clean + 1 : 0
   const bad = good ? 0 : state.bad + 1
@@ -91,6 +93,7 @@ export interface LessonLoop {
   chords: readonly CourseChord[] // then these
   from: number // beats a minute
   target: number
+  tune?: ReadonlySet<PitchClass> // what a free hand may play
 }
 
 // New chords go into a rhythm already known, at its first tempo: one new thing
@@ -129,11 +132,13 @@ export class HandByHand {
   constructor(loop: LessonLoop, startAt: number) {
     const rhythm = getRhythm(loop.rhythm)
     this.loop = loop
-    this.held = loop.first === null ? [] : layLoop(rhythm, [loop.first])
-    this.changing = layLoop(rhythm, loop.chords)
+    this.held =
+      loop.first === null ? [] : layLoop(rhythm, [loop.first], loop.tune)
+    this.changing = layLoop(rhythm, loop.chords, loop.tune)
     this.run = new BarRun(startAt)
     this.current = {
-      part: 'right',
+      // With nothing for the right hand there is no step for it alone.
+      part: hasRightHand(rhythm) ? 'right' : 'both',
       beatsPerMinute: loop.from,
       changing: loop.first === null,
       clean: 0,
@@ -178,7 +183,7 @@ export class HandByHand {
         {
           slowest: startTempo(this.loop.rhythm),
           target: this.loop.target,
-          cycle: this.changing.length,
+          cycle: this.changing.filter(asksFor).length,
         },
       )
       if (changed(was, this.current)) this.era++
@@ -198,6 +203,8 @@ export class HandByHand {
     this.turn++
   }
 }
+
+const asksFor = ({ notes }: LaidBar) => notes.some((note) => !note.optional)
 
 const changed = (a: HandStep, b: HandStep) =>
   a.part !== b.part ||

@@ -822,3 +822,11 @@ export type RhythmId = keyof typeof RHYTHMS
 export function getRhythm(id: RhythmId): Rhythm {
   return RHYTHMS[id]
 }
+
+// Without it the pattern is the left hand's alone, under a tune.
+export const hasRightHand = ({ notes }: Rhythm): boolean =>
+  notes.some(({ hand }) => hand === 'rh')
+
+// Whether it plays chords in any inversion, and not only single notes.
+export const playsChords = ({ notes }: Rhythm): boolean =>
+  notes.some(({ play }) => typeof play === 'string')

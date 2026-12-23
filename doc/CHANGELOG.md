@@ -9,6 +9,22 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.23.0 — 2026-12-23 — Course: ballad patterns and blues
+
+- **Course has section 1's melodic interludes and section 2's blues**, 14 more lessons in the
+  course's order, learned and played as the others. A lesson that falls before the player's
+  place counts as watched (PIANO.md §6.11).
+- The blues is learned on C F G and played over the 12-bar blues, in C and in G. Greensleeves
+  is played on itself, the broken chord ballad round the circle of fifths.
+- Single notes count in any octave. Two notes at once in the left hand are both needed, the
+  root at the bottom. Where a hand is left to a tune, any note of the key is welcome, and a
+  wrong key gets a cross.
+- They come up in Review and Play too. The two-chord loop lets you play a tune over it, and
+  resting in a bar left to a tune isn't taken for nobody being there.
+- The keyboard on the screen shows every key of the bar and which hand plays it. A long chart
+  has eight bars to a line on a wide screen.
+- A left-hand note come late is no longer taken for the lowest note of the next chord.
+
 ## 1.22.0 — 2026-12-23 — Course: the planned sitting
 
 - **Course plans the sitting.** Start plays New, then Review, then Play, moving on by itself

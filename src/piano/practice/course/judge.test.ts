@@ -5,6 +5,7 @@ import {
   pitchClass,
   progressionInKey,
   spellingOf,
+  tuneNotes,
 } from '../../theory'
 import {
   ADD_TWOS,
@@ -13,11 +14,11 @@ import {
   SLASH_CHORDS,
   type CourseChord,
 } from './chords'
-import { rightHandTones } from './hands'
+import { notesToPlay, rightHandTones } from './hands'
 import type { HandState, Verdict } from './judge'
 import type { LaidNote } from './layOut'
 import { getRhythm, RHYTHMS, type RhythmId } from './patterns'
-import { BarRun, layLoop, type Part } from './run'
+import { BarRun, layLoop, type Part, type PlacedBar } from './run'
 import { startTempo, TARGET_TEMPO, TEMPO_STEP } from './tempos'
 import { keysFor, pressAll, type KeyPress, type Playing } from './testing'
 import { DELIVERY_MS, ON_TIME_MS, ON_TIME_SHARE, REACH_MS } from './timing'
@@ -31,6 +32,8 @@ const FOUR_CHORDS = progressionInKey(
 ).flat()
 
 const START = 5000
+
+const pitchClasses = (note: LaidNote) => notesToPlay(note).map(pitchClass)
 
 function runOf(
   id: RhythmId,
@@ -74,9 +77,7 @@ const states = (run: BarRun, bar = 0): (HandState | null)[] =>
     .marks(bar)
     .flatMap(({ rh, lh }) => [rh?.state, lh?.state].map((s) => s ?? null))
 
-const ALL_IDS = Object.keys(RHYTHMS) as RhythmId[]
-// Blues Brothers' left hand opens before its first bar, which comes with it.
-const PLAYABLE = ALL_IDS.filter((id) => id !== 'blues-brothers')
+const PLAYABLE = Object.keys(RHYTHMS) as RhythmId[]
 
 function temposOf(id: RhythmId): number[] {
   const tempos: number[] = []
@@ -205,6 +206,17 @@ describe('early and late', () => {
     // Or taken for the next one, until that is played.
     const both = { count: 3.5, off: 320, next: 90 }
     expect(unclean('straight-beat-eighths', 60, [C, C], both).bars).toEqual([0])
+  })
+
+  it('doesn’t take a late left hand for the lowest note of the next chord', () => {
+    // A is in F too, so it goes to the chord it nearly falls on.
+    const chords = [chord('A', 'min'), chord('F')]
+    const run = runOf('more-six-eight', chords, 40)
+    const last = START + 5 * 500
+    const keys = play(run).map((key) =>
+      key.at === last ? { ...key, at: last + 300 } : key,
+    )
+    expect(slipsOf(judged(run, keys))).toEqual(['0:5 lh missed'])
   })
 
   it('takes a late message for the time of its key', () => {
@@ -417,6 +429,177 @@ describe('joining back in', () => {
     const run = runOf('1-5-123-5-1', [C])
     expect(slipsOf(judged(run, play(run)))).toEqual([])
     expect(pitchClass(62)).toBe(2)
+  })
+})
+
+describe('two notes at once in the left hand', () => {
+  const shuffle = (as: Playing['as']) => {
+    const run = runOf('boogie-shuffle', [C])
+    return slipsOf(judged(run, play(run, as && { as })))
+  }
+
+  it('are both needed, in any octave', () => {
+    const left = (notes: readonly number[]) => (note: LaidNote) =>
+      note.hand === 'rh'
+        ? [60, 64, 67]
+        : pitchClasses(note).includes(7)
+          ? notes
+          : [36, 45]
+    expect(shuffle(left([36, 43]))).toEqual([])
+    expect(shuffle(left([48, 55]))).toEqual([])
+    expect(shuffle(left([36]))).toEqual([
+      '0:0 lh missed',
+      '0:2 lh missed',
+      '0:6 lh missed',
+      '0:8 lh missed',
+    ])
+  })
+
+  it('aren’t made up of one of them and a note of the right hand', () => {
+    const missing = (id: RhythmId, chords: CourseChord[], pc: number) => {
+      const run = runOf(id, chords)
+      const as = (note: LaidNote) =>
+        notesToPlay(note).filter(
+          (key) => note.at > 0 || note.hand === 'rh' || pitchClass(key) !== pc,
+        )
+      return slipsOf(judged(run, play(run, { as }))).slice(0, 1)
+    }
+    expect(missing('boogie-shuffle', [C], 0)).toEqual(['0:0 lh missed'])
+    expect(missing('boogie-shuffle', [C], 7)).toEqual(['0:0 lh missed'])
+    expect(missing('boogie-shuffle', [chord('F')], 5)).toEqual([
+      '0:0 lh missed',
+    ])
+  })
+
+  it('cost their own bar alone when they come late', () => {
+    // The sixth and the root of C are both in F, which comes next.
+    const run = runOf('boogie-shuffle', [C, chord('F')], 72)
+    const beat = START + 11 * (60_000 / 72 / 3)
+    const keys = play(run).map((key) =>
+      Math.abs(key.at - beat) < 1 ? { ...key, at: key.at + 150 } : key,
+    )
+    expect(slipsOf(judged(run, keys))).toEqual(['0:11 lh late'])
+  })
+})
+
+describe('single notes', () => {
+  it('count in any octave, but no other note does', () => {
+    const run = runOf('broken-chord-ballad', [chord('F')])
+    // Everything within two octaves, for a small keyboard.
+    const folded = play(run).map(({ note, at }) => ({
+      note: 48 + (note % 24),
+      at,
+    }))
+    expect(slipsOf(judged(run, folded))).toEqual([])
+    const again = runOf('1-5-123', [C])
+    const second = (note: LaidNote) =>
+      note.at === 1.5 ? [65] : notesToPlay(note)
+    expect(slipsOf(judged(again, play(again, { as: second })))).toEqual([
+      '0:1.5 null wrong',
+      '0:1.5 rh missed',
+    ])
+  })
+
+  it('played as written are not right turned round', () => {
+    const shape = (as: readonly number[]) => {
+      const run = runOf('blues-brothers', [chord('G')])
+      const first = ({ at, hand }: LaidNote) => hand === 'rh' && at < 2
+      const keys = keysFor(run.bars[0] as PlacedBar, {
+        as: (note) => (first(note) ? as : notesToPlay(note)),
+      })
+      return slipsOf(judged(run, keys).slice(0, 1))
+    }
+    expect(shape([67, 71, 74])).toEqual([])
+    expect(shape([55, 59, 62])).toEqual([])
+    expect(shape([62, 67, 71])).toEqual(['0:0 rh missed', '0:1 rh missed'])
+  })
+})
+
+describe('a tune over the left hand', () => {
+  const withTune = (
+    id: RhythmId,
+    tune: readonly [count: number, note: number][],
+    beatsPerMinute = 60,
+  ) => {
+    const rhythm = getRhythm(id)
+    const run = new BarRun(START)
+    for (const bar of layLoop(rhythm, [C], tuneNotes(0, 'major'))) {
+      run.add({ ...bar, meter: rhythm.meter, beatsPerMinute, part: 'both' })
+    }
+    const extra = tune.map(([count, note]) => ({
+      note,
+      at: START + (count * 60_000) / beatsPerMinute,
+    }))
+    return slipsOf(judged(run, [...play(run), ...extra]))
+  }
+
+  it('may have any note of the key at any time, and no other', () => {
+    for (const id of ['left-hand-split', 'left-hand-1-5-123'] as const) {
+      expect(
+        withTune(id, [
+          [-0.1, 76],
+          [0, 69],
+          [0.3, 71],
+          [0.95, 72],
+          [1.7, 79],
+          [2.4, 77],
+        ]),
+      ).toEqual([])
+      expect(withTune(id, [[1.7, 78]])).toEqual(['0:1.75 null wrong'])
+    }
+  })
+
+  it('is free once the run-up of the improvising is over', () => {
+    const riff: [number, number][] = [
+      [2.75, 81],
+      [3.5, 77],
+      [4.25, 74],
+      [5, 69],
+      [6.5, 71],
+    ]
+    expect(withTune('improvising-1-5-123', riff)).toEqual([])
+    expect(withTune('improvising-1-5-123', [[5, 70]])).toEqual([
+      '1:1 null wrong',
+    ])
+  })
+
+  it('isn’t the left hand’s suggested note come late', () => {
+    // C and G are what the left hand may play on 1 and 1&.
+    const riff: [number, number][] = [
+      [3.5, 76],
+      [4.25, 72],
+      [4.8, 79],
+      [5.75, 72],
+    ]
+    expect(withTune('improvising-1-5-123', riff)).toEqual([])
+    // Nor is the third again, once it is free.
+    expect(withTune('improvising-1-5-123', [[2.4, 88]], 72)).toEqual([])
+  })
+
+  it('may run on into the run-up of the next chord', () => {
+    // The same key again on 2&, and another one of its name.
+    for (const note of [62, 74]) {
+      expect(withTune('improvising-1-5-123', [[1.25, note]])).toEqual([])
+    }
+  })
+
+  it('doesn’t make up a left hand’s pair with one note of it', () => {
+    const run = runOf('left-hand-split', [C])
+    const as = (note: LaidNote) =>
+      note.at === 1 ? [52, 79] : notesToPlay(note)
+    expect(slipsOf(judged(run, play(run, { as })))).toEqual(['0:1 lh missed'])
+  })
+
+  it('leaves a bar with nothing that has to be played out of the count', () => {
+    const run = runOf('improvising-1-5-123', [C])
+    expect(judged(run, []).map(({ asks }) => asks)).toEqual([true, false])
+  })
+
+  it('doesn’t stand in for the left hand', () => {
+    const run = runOf('left-hand-split', [C])
+    expect(slipsOf(judged(run, [{ note: 77, at: START }]))).toContain(
+      '0:0 lh missed',
+    )
   })
 })
 

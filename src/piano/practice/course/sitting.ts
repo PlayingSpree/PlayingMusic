@@ -5,8 +5,11 @@ import {
   keyTonic,
   PROGRESSIONS,
   progressionInKey,
+  spellingOf,
+  songInMeter,
   SONGS,
   tuneInKey,
+  tuneNotes,
   type NamedChord,
   type OwnProgression,
   type PitchClass,
@@ -16,7 +19,7 @@ import {
 } from '../../theory'
 import type { CourseChord } from './chords'
 import type { ChordLesson, Lesson, RhythmLesson } from './lessons'
-import { getRhythm, type Rhythm, type RhythmId } from './patterns'
+import { getRhythm, playsChords, type Rhythm, type RhythmId } from './patterns'
 import {
   isSolid,
   OPEN_LESSONS,
@@ -36,6 +39,7 @@ export interface Piece {
   bars: readonly (readonly CourseChord[])[]
   isSong: boolean // somebody's, or the player's own
   tune?: readonly TuneNote[] // counted from the first bar
+  tuneNotes: ReadonlySet<PitchClass> // what a free hand may play over it
 }
 
 export interface SittingPart {
@@ -57,6 +61,18 @@ export const FIRST_CHORDS: readonly CourseChord[] = progressionInKey(
   getProgression('one-six-four-five'),
   0,
 ).flat()
+
+// The blues has only the three major ones.
+const BLUES_CHORDS: readonly CourseChord[] = progressionInKey(
+  getProgression('one-four-five'),
+  0,
+)
+  .slice(0, 3)
+  .flat()
+
+// What a rhythm is learned on, C first.
+export const chordsToLearnOn = (rhythm: RhythmId): readonly CourseChord[] =>
+  getRhythm(rhythm).section === 2 ? BLUES_CHORDS : FIRST_CHORDS
 
 // About this many bars make a whole play.
 export const PLAY_BARS = 16
@@ -139,7 +155,8 @@ function carries(rhythm: Rhythm, source: Source): boolean {
 }
 
 // A progression goes round until it is long enough. In a plain one each chord
-// lasts for as many bars as the rhythm takes; a song has bars of its own.
+// lasts for as many bars as the rhythm takes; a song, or a lesson's own piece, has
+// bars of its own.
 const roundsOf = (bars: number) => Math.max(1, Math.round(PLAY_BARS / bars))
 
 function repeat<T>(list: readonly T[], times: number): T[] {
@@ -151,9 +168,9 @@ function pieceOf(
   key: PitchClass,
   written: readonly (readonly CourseChord[])[],
   rhythm: Rhythm,
+  whole: boolean,
 ): Piece {
   const song = isSong(source)
-  const whole = song || isOwnSong(source)
   const bars = written.flatMap((bar) => repeat([bar], whole ? 1 : rhythm.bars))
   const rounds = roundsOf(bars.length)
   const tonic = formatSpelling(keyTonic(key, source.mode))
@@ -168,7 +185,8 @@ function pieceOf(
     name: source.name,
     key: source.mode === 'minor' ? `${tonic}m` : tonic,
     bars: repeat(bars, rounds),
-    isSong: whole,
+    isSong: song || isOwnSong(source),
+    tuneNotes: tuneNotes(key, source.mode),
     ...(song &&
       tune.length > 0 && {
         tune: Array.from({ length: rounds }, (_, round) =>
@@ -187,6 +205,8 @@ export function piecesFor(
   watched: readonly Lesson[],
   focus: ChordLesson | null,
   own: readonly OwnProgression[] = [],
+  // Only this one, in these keys, however its bars are counted.
+  named?: RhythmLesson['plays'],
 ): Piece[] {
   const rhythm = getRhythm(rhythmId)
   const { knows, slashes } = chordsOf(focus ? [...watched, focus] : watched)
@@ -195,11 +215,20 @@ export function piecesFor(
   const isFocus = (chord: CourseChord) =>
     slashFocus ? isSlash(chord) : focusNames.has(nameOf(chord))
   const found: { piece: Piece; focused: number }[] = []
-  for (const source of [...PROGRESSIONS, ...SONGS, ...own]) {
+  const all: Source[] = named
+    ? [
+        ...PROGRESSIONS,
+        ...SONGS.flatMap((song) => songInMeter(song, rhythm.meter) ?? []),
+      ].filter(({ id }) => id === named.id)
+    : [...PROGRESSIONS, ...SONGS, ...own]
+  const namedKeys = named?.keys.map((name) => spellingOf(name).pc)
+  for (const source of all) {
     if (!carries(rhythm, source)) continue
     // The player's own in its own key, or the first that has only known chords.
     const mine = isOwnSong(source)
-    const keys = mine ? [source.key, ...ALL_PITCH_CLASSES] : ALL_PITCH_CLASSES
+    const keys = mine
+      ? [source.key, ...ALL_PITCH_CLASSES]
+      : (namedKeys ?? ALL_PITCH_CLASSES)
     for (const key of keys) {
       const plain = !mine && !isSong(source)
       const bars = progressionInKey(source, key).map((bar) =>
@@ -212,7 +241,13 @@ export function piecesFor(
       const chords = bars.flat()
       if (!chords.every(knows)) continue
       found.push({
-        piece: pieceOf(source, key, bars, rhythm),
+        piece: pieceOf(
+          source,
+          key,
+          bars,
+          rhythm,
+          !plain || named !== undefined,
+        ),
         focused: chords.filter(isFocus).length / chords.length,
       })
       if (mine) break
@@ -252,11 +287,28 @@ function pickPiece(
 const isRhythm = (lesson: Lesson): lesson is RhythmLesson =>
   lesson.kind === 'rhythm'
 
+// The course's own piece for the lesson, where the version can carry it, or else
+// anything it can.
+export function piecesOf(
+  lesson: Lesson,
+  rhythm: RhythmId,
+  watched: readonly Lesson[],
+  own: readonly OwnProgression[] = [],
+): Piece[] {
+  const plays = isRhythm(lesson) ? lesson.plays : undefined
+  const named = plays ? piecesFor(rhythm, watched, null, [], plays) : []
+  const focus = lesson.kind === 'chords' ? lesson : null
+  return named.length > 0 ? named : piecesFor(rhythm, watched, focus, own)
+}
+
 // The rhythms chords can go into, out of the lessons before theirs: solid ones
-// first, then the latest.
+// first, then the latest. Not those of single notes, nor the blues.
 function rhythmsForChords(record: CourseRecord, own: Lesson): RhythmId[] {
   const watched = OPEN_LESSONS.slice(0, OPEN_LESSONS.indexOf(own))
     .filter(isRhythm)
+    .filter(({ section, rhythm }) => {
+      return section === 1 && playsChords(getRhythm(rhythm))
+    })
     .reverse()
   const solid = watched.filter(({ id }) => isSolid(record, id))
   const first = OPEN_LESSONS.filter(isRhythm).slice(0, 1)
@@ -287,10 +339,9 @@ function deal(
     lesson.kind === 'rhythm'
       ? [version ?? lesson.rhythm]
       : rhythmsForChords(record, lesson)
-  const focus = lesson.kind === 'chords' ? lesson : null
   const taken = new Set([...not, record.reviews[lesson.id]?.piece])
   for (const rhythm of rhythms) {
-    const all = piecesFor(rhythm, watched, focus, own)
+    const all = piecesOf(lesson, rhythm, watched, own)
     const songs = all.filter(({ id, isSong }) => isSong && !taken.has(id))
     const aSong = kind === 'play' && songs.length > 0 && random() < 0.5
     const piece = pickPiece(aSong ? songs : all, random, taken)

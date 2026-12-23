@@ -129,7 +129,7 @@ describe('the course record', () => {
     )
     saved.watch('half-beat-bounce')
     saved.watch('oom-pah')
-    saved.unwatch('oom-pah')
+    saved.unwatch('1-5-123')
     saved.setTempo('half-beat-bounce', 70)
     saved.addSolidDay('half-beat-bounce')
     saved.reviewed('half-beat-bounce', { clean: true, piece: 'one-four-five' })

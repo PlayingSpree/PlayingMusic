@@ -3,35 +3,35 @@ import { pitchClass } from '../theory'
 // One chord on a keyboard, for Course: which keys, and which hand's. As wide as
 // it is given, so it fits a phone. The letters say the hand, not the color.
 
-const LOW = 41 // F2, the lowest the left hand is shown
-const HIGH = 76 // E5
+const RANGE = [41, 76] as const // F2 to E5
 const WHITE = new Set([0, 2, 4, 5, 7, 9, 11])
 const isWhite = (midi: number) => WHITE.has(pitchClass(midi))
-const KEYS = Array.from({ length: HIGH - LOW + 1 }, (_, i) => LOW + i)
-const WHITES = KEYS.filter(isWhite)
 
 const KEY = 20
 const HEIGHT = 84
 const BLACK_HEIGHT = 52
-
-function xOf(midi: number): number {
-  const whites = WHITES.filter((white) => white < midi).length
-  return isWhite(midi) ? whites * KEY : whites * KEY - KEY * 0.3
-}
 
 export function ChordKeys({
   left,
   right,
   held = NONE,
   wrong = NONE,
+  range: [low, high] = RANGE,
   label,
 }: {
   left: readonly number[]
   right: readonly number[]
   held?: ReadonlySet<number>
   wrong?: ReadonlySet<number>
+  range?: readonly [low: number, high: number] // both white keys
   label: string
 }) {
+  const keys = Array.from({ length: high - low + 1 }, (_, i) => low + i)
+  const whites = keys.filter(isWhite)
+  const xOf = (midi: number) => {
+    const below = whites.filter((white) => white < midi).length
+    return isWhite(midi) ? below * KEY : below * KEY - KEY * 0.3
+  }
   const key = (midi: number) => {
     const white = isWhite(midi)
     const width = white ? KEY : KEY * 0.6
@@ -80,11 +80,11 @@ export function ChordKeys({
     <svg
       role="img"
       aria-label={label}
-      viewBox={`-1 -1 ${WHITES.length * KEY + 2} ${HEIGHT + 2}`}
+      viewBox={`-1 -1 ${whites.length * KEY + 2} ${HEIGHT + 2}`}
       className="w-full max-w-[560px] rounded-lg border-2 border-card-border bg-keybed"
     >
-      {WHITES.map(key)}
-      {KEYS.filter((midi) => !isWhite(midi)).map(key)}
+      {whites.map(key)}
+      {keys.filter((midi) => !isWhite(midi)).map(key)}
     </svg>
   )
 }

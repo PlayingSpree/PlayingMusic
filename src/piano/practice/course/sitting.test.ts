@@ -7,7 +7,7 @@ import {
 } from '../../theory'
 import { courseChordLabel, notesToPlay } from './hands'
 import { TARGET_TEMPO } from './tempos'
-import { getRhythm } from './patterns'
+import { getRhythm, type RhythmId } from './patterns'
 import { PlayThrough } from './playThrough'
 import {
   addSolidDay,
@@ -26,8 +26,10 @@ import {
 import { reviewed } from './reviews'
 import {
   anotherPlay,
+  chordsToLearnOn,
   minutesOf,
   piecesFor,
+  piecesOf,
   planLesson,
   planSitting,
   type Piece,
@@ -56,10 +58,10 @@ describe('the player’s place', () => {
       'left-note-right-chord',
       'c-family',
       'straight-beat',
+      'broken-chord-ballad',
       'half-beat-bounce',
     ])
-    expect(nextLesson(record)?.id).toBe('oom-pah')
-    // Not on the list yet, but behind the player all the same.
+    expect(nextLesson(record)?.id).toBe('1-5-123')
     expect(isWatched(record, 'broken-chord-ballad')).toBe(true)
     expect(isWatched(record, '1-5-123')).toBe(false)
     expect(record.fresh).toEqual(['half-beat-bounce'])
@@ -68,7 +70,7 @@ describe('the player’s place', () => {
   it('moves on with each lesson watched, and back again', () => {
     const two = watch(at('half-beat-bounce'), 'oom-pah')
     expect(two.fresh).toEqual(['half-beat-bounce', 'oom-pah'])
-    const back = unwatch(two, 'oom-pah')
+    const back = unwatch(two, '1-5-123')
     expect(back).toEqual(at('half-beat-bounce'))
     expect(unwatch(two, 'straight-beat')).toMatchObject({
       place: 'c-family',
@@ -91,11 +93,11 @@ describe('the player’s place', () => {
     expect(addSolidDay(twice, id, '2026-12-28')).toBe(twice)
   })
 
-  it('lists section 1, in the order of its pages', () => {
-    const pages = OPEN_LESSONS.map(({ page }) => page)
+  it('lists sections 1 and 2, in the order of their pages', () => {
+    const pages = OPEN_LESSONS.map(({ section, page }) => section * 1000 + page)
     expect(pages).toEqual([...pages].sort((a, b) => a - b))
-    expect(OPEN_LESSONS).toHaveLength(21)
-    expect(OPEN_LESSONS.some(({ id }) => id === '1-5-123')).toBe(false)
+    expect(OPEN_LESSONS).toHaveLength(35)
+    expect(OPEN_LESSONS.at(-1)?.id).toBe('blues-brothers')
   })
 })
 
@@ -160,13 +162,68 @@ describe('what there is to play', () => {
     expect(charts('d-e-a-b-flat').join()).toContain('A | D | E | A')
   })
 
+  const played = (id: string, version?: RhythmId) => {
+    const own = lesson(id)
+    if (own.kind !== 'rhythm') throw new Error(id)
+    return piecesOf(own, version ?? own.rhythm, watchedLessons(at(id)))
+  }
+
+  it('plays the blues over the 12-bar blues, in C and in G', () => {
+    for (const own of OPEN_LESSONS) {
+      if (own.kind !== 'rhythm' || own.section !== 2) continue
+      for (const version of [own.rhythm, ...own.versions]) {
+        const pieces = played(own.id, version)
+        const inG = 'G | G | G | G | C | C | G | G | D | C | G | G'
+        const inC = 'C | C | C | C | F | F | C | C | G | F | C | C'
+        expect(pieces.map(chart), version).toEqual(
+          own.id === 'blues-brothers' ? [inG] : [inC, inG],
+        )
+      }
+    }
+    const roots = (id: RhythmId) => chordsToLearnOn(id).map(courseChordLabel)
+    expect(roots('straight-eight-boogie')).toEqual(['C', 'F', 'G'])
+    expect(roots('1-5-123')).toEqual(['C', 'Am', 'F', 'G'])
+  })
+
+  it('plays Greensleeves in three quarters or in six eighths', () => {
+    const own = lesson('greensleeves')
+    if (own.kind !== 'rhythm') throw new Error()
+    for (const version of [own.rhythm, ...own.versions]) {
+      const pieces = played('greensleeves', version)
+      const names = new Set(pieces.map(({ name, key }) => `${name} in ${key}`))
+      if (getRhythm(version).meter.counts === 12) {
+        // Two of its bars would make one, and some have a chord each.
+        expect(names.size).toBeGreaterThan(1)
+        continue
+      }
+      expect(names, version).toEqual(new Set(['Greensleeves in Am']))
+      expect(pieces[0]?.bars).toHaveLength(32)
+    }
+    const split = piecesFor(
+      'six-eight-split',
+      watchedLessons(at('twist')),
+      null,
+    )
+    expect(split.some(({ id }) => id === 'greensleeves')).toBe(false)
+  })
+
+  it('plays the ballad round the circle, and the last one over Silent Night', () => {
+    const circle = 'C | F | B° | Em | Am | Dm | G | C'
+    expect(played('broken-chord-ballad').map(chart)).toEqual([
+      `${circle} | ${circle}`,
+    ])
+    expect(played('1-5-123-three-four').map(({ id }) => id)).toEqual([
+      'silent-night',
+    ])
+  })
+
   it('can be played clean, every progression in every rhythm on the list', () => {
     // One key each: a key changes no rhythm.
-    const watched = watchedLessons(at('more-six-eight'))
+    const watched = watchedLessons(at('blues-brothers'))
     for (const own of watched) {
       if (own.kind !== 'rhythm') continue
       for (const id of [own.rhythm, ...own.versions]) {
-        const all = piecesFor(id, watched, null)
+        const all = piecesOf(own, id, watched)
         const pieces = all.filter(
           (piece, i) => all.findIndex((p) => p.id === piece.id) === i,
         )
@@ -219,6 +276,7 @@ describe('a sitting', () => {
       'review left-note-right-chord',
       'review c-family',
       'review straight-beat',
+      'review broken-chord-ballad',
       'play half-beat-bounce',
     ])
   })
@@ -241,7 +299,7 @@ describe('a sitting', () => {
     expect(plan(record, { minutes: 1 })?.newMinutes).toBe(2)
     expect(plan(record, { minutes: 1 })?.parts).toHaveLength(3)
     // Everything once, and no more.
-    expect(plan(record, { minutes: 1440 })?.parts).toHaveLength(22)
+    expect(plan(record, { minutes: 1440 })?.parts).toHaveLength(29)
   })
 
   it('takes two new ones in turn', () => {
@@ -257,7 +315,8 @@ describe('a sitting', () => {
     expect(partsOf(plan(record))).toEqual([
       'review left-note-right-chord',
       'review c-family',
-      'play straight-beat',
+      'review straight-beat',
+      'play broken-chord-ballad',
     ])
   })
 
@@ -266,12 +325,14 @@ describe('a sitting', () => {
     expect(last?.lesson.kind).toBe('chords')
     expect(last?.rhythm).toBe('oom-pah')
     // A solid one is easier still.
-    const record = solidOn(
+    let record = solidOn(
       at('d-e-a-b-flat'),
       'straight-beat',
       '2026-12-01',
       '2026-12-02',
     )
+    // But not one of single notes, solid or not.
+    record = solidOn(record, '1-5-123', '2026-12-01', '2026-12-02')
     expect(playOf(plan(record))?.rhythm).toBe('straight-beat')
   })
 
@@ -298,6 +359,23 @@ describe('a sitting', () => {
       piece: first,
     })
     expect(playOf(plan(next))?.piece.id).not.toBe(first)
+  })
+
+  it('has the blues in review and in play, though it is one piece', () => {
+    const id = 'straight-eight-boogie'
+    let record = learned(at(id), id)
+    // Only the blues is due.
+    for (const { id: other } of watchedLessons(record)) {
+      if (other !== 'triad-blues') {
+        record = reviewed(record, other, TODAY, { clean: true, piece: 'x' })
+      }
+    }
+    const sitting = plan(record)
+    expect(partsOf(sitting)).toEqual(['review triad-blues', `play ${id}`])
+    for (const { piece } of sitting?.parts ?? []) {
+      expect(piece).toMatchObject({ id: 'twelve-bar-blues', isSong: false })
+      expect(piece.bars).toHaveLength(12)
+    }
   })
 
   it('goes on with another lesson while there is time', () => {
@@ -368,6 +446,21 @@ describe('the player’s own progressions', () => {
     expect(text('slash-chords')).toBe('C | G/B | Am |')
   })
 
+  it('go with the interludes, but not where the course has its own piece', () => {
+    const song = own('I | vi | IV | V', 0)
+    const offered = (id: string) => {
+      const lesson = OPEN_LESSONS.find((l) => l.id === id)
+      if (lesson?.kind !== 'rhythm') throw new Error(id)
+      const { rhythm } = lesson
+      return piecesOf(lesson, rhythm, watchedLessons(at(id)), [song]).some(
+        (piece) => piece.id === 'own',
+      )
+    }
+    expect(offered('1-5-123')).toBe(true)
+    expect(offered('triad-blues')).toBe(false)
+    expect(offered('greensleeves')).toBe(false)
+  })
+
   it('are played for as long as they are', () => {
     const long = own(Array.from({ length: 40 }, () => 'I').join(' | '), 0)
     expect(pieces('oom-pah-pah', 'oom-pah-pah', long)[0]?.bars).toHaveLength(40)
@@ -375,6 +468,25 @@ describe('the player’s own progressions', () => {
 })
 
 describe('tunes', () => {
+  it('are counted as the rhythm counts them', () => {
+    const greensleeves = getSong('greensleeves')
+    const lesson = OPEN_LESSONS.find(({ id }) => id === 'greensleeves')
+    if (!lesson) throw new Error()
+    const [inThree, inSix] = (
+      ['left-hand-split', '1-5-123-six-eight'] as const
+    ).map((id) => piecesOf(lesson, id, watchedLessons(at('greensleeves')))[0])
+    const first = greensleeves.tune?.[1]
+    expect(inThree?.tune?.[1]?.start).toBe(first?.start)
+    expect(inSix?.tune?.[1]?.start).toBe(2 * (first?.start ?? 0))
+    expect(inSix?.tune?.at(-1)?.start).toBe(
+      2 * (inThree?.tune?.at(-1)?.start ?? 0),
+    )
+    // Its own notes are among the ones a hand may play over it.
+    for (const { midi } of inThree?.tune ?? []) {
+      expect(inThree?.tuneNotes.has((midi % 12) as PitchClass)).toBe(true)
+    }
+  })
+
   it('go round with the song, and other progressions have none', () => {
     const all = piecesFor(
       'half-beat-bounce',

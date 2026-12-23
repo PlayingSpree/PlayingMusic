@@ -222,6 +222,17 @@ export function keyTonic(key: PitchClass, mode: Mode): NoteSpelling {
     : spellScaleTonic(minorScale(key))
 }
 
+// The notes a tune in this key may use. In minor both sixths and both sevenths,
+// as tunes there have them: Greensleeves in A minor has G and G♯, F and F♯.
+export function tuneNotes(
+  key: PitchClass,
+  mode: Mode,
+): ReadonlySet<PitchClass> {
+  const steps =
+    mode === 'major' ? MAJOR_SCALE_SEMITONES : [0, 2, 3, 5, 7, 8, 9, 10, 11]
+  return new Set(steps.map((step) => pitchClass(key + step)))
+}
+
 // "E♭ major", "C♯ minor".
 export function keyName(key: PitchClass, mode: Mode): string {
   return `${formatSpelling(keyTonic(key, mode))} ${mode}`

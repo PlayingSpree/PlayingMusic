@@ -1,7 +1,8 @@
+import type { PitchClass } from '../../theory'
 import type { CourseChord } from './chords'
 import type { Verdict } from './judge'
 import { getRhythm, type RhythmId } from './patterns'
-import { BarRun, layLoop, type LaidBar } from './run'
+import { BarRun, layLoop, pickup, type LaidBar } from './run'
 import { startTempo, TEMPO_STEP } from './tempos'
 
 // Two chords round and round, for the change that held a play back (PIANO.md
@@ -29,18 +30,20 @@ export class ChangeLoop {
     chords: readonly [CourseChord, CourseChord],
     beatsPerMinute: number,
     startAt: number,
+    tuneNotes?: ReadonlySet<PitchClass>,
   ) {
     this.rhythm = rhythm
     this.tempo = beatsPerMinute
-    this.laid = layLoop(getRhythm(rhythm), chords)
+    this.laid = layLoop(getRhythm(rhythm), chords, tuneNotes)
     this.run = new BarRun(startAt)
     const { meter } = getRhythm(rhythm)
+    // What leads into the first bar costs nothing here either.
     this.run.add({
       meter,
       beatsPerMinute,
-      part: 'none',
+      part: 'both',
       chords: [],
-      notes: [],
+      notes: pickup(getRhythm(rhythm), [[chords[0]]]),
     })
     this.addBar()
   }
@@ -60,7 +63,8 @@ export class ChangeLoop {
   private judge(verdict: Verdict): void {
     if (this.clean >= CLEAN_PASSES) return
     this.lastBar = verdict
-    if (verdict.asks && !verdict.both) {
+    // Also a wrong key in a bar left to a tune.
+    if (!verdict.both) {
       this.passIsClean = false
       this.clean = 0
     }

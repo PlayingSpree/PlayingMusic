@@ -9,12 +9,12 @@ import { goalMinutesNow } from '../../shared/appStore'
 import { playNoteAt, silenceNotes } from '../../shared/audio/playNotes'
 import { metronome } from '../audio/metronome'
 import { playClock } from '../audio/playClock'
-import type { OwnProgression } from '../theory'
+import { tuneNotes, type OwnProgression } from '../theory'
 import {
   anotherPlay,
   ChangeLoop,
   chordLoop,
-  FIRST_CHORDS,
+  chordsToLearnOn,
   getLesson,
   HandByHand,
   isClean,
@@ -52,6 +52,8 @@ import { libraryStore } from './libraryStore'
 const AHEAD_MS = 150
 // One that missed even that by more is left out, rather than played out of time.
 const TOO_LATE_MS = 100
+// Rhythms are learned in C.
+const LEARNING_TUNE = tuneNotes(0, 'major')
 // From Start to the first bar.
 const LEAD_MS = 600
 // A clock that jumped this far was asleep: the music starts over. Up to here it
@@ -349,7 +351,7 @@ export function createCourseStore({
     const learn = (part: SittingPart, from?: number) => {
       stop()
       const { rhythm } = part
-      const [first, ...others] = FIRST_CHORDS
+      const [first, ...others] = chordsToLearnOn(rhythm)
       if (first === undefined) return
       const steps =
         part.lesson.kind === 'chords'
@@ -360,7 +362,7 @@ export function createCourseStore({
               saved.record.tempos[rhythm] ?? null,
             )
       lesson = new HandByHand(
-        { ...steps, from: from ?? steps.from },
+        { ...steps, from: from ?? steps.from, tune: LEARNING_TUNE },
         firstBeat(LEAD_MS),
       )
       showLesson(part, lesson, clock.now())
@@ -452,6 +454,7 @@ export function createCourseStore({
         beatsPerMinute,
         firstBeat(AHEAD_MS),
         part.piece.tune,
+        part.piece.tuneNotes,
       )
       set({
         session: {
@@ -544,6 +547,7 @@ export function createCourseStore({
         [heldBack.from, heldBack.to],
         beatsPerMinute,
         firstBeat(AHEAD_MS),
+        part.piece.tuneNotes,
       )
       showLoop(part, loop, heldBack, clock.now())
     }
@@ -586,13 +590,13 @@ export function createCourseStore({
     }
 
     // How many whole bars have gone by since the last key, or since the one that
-    // counted in.
-    const quietBars = ({ bars: [countIn, first] }: BarRun, now: number) => {
-      if (!countIn || !first) return 0
-      const barOf = (at: number) =>
-        Math.floor((at - first.at) / (first.at - countIn.at))
-      return barOf(now) - Math.max(0, barOf(lastKeyAt) + 1)
-    }
+    // counted in. A bar left to a tune says nothing: resting there is right.
+    const quietBars = ({ bars }: BarRun, now: number) =>
+      bars.filter(({ index, at, countMs, meter, notes }) => {
+        const over = at + meter.counts * countMs <= now
+        const asks = notes.some(({ optional }) => !optional)
+        return index > 0 && at > lastKeyAt && over && asks
+      }).length
 
     // Whether anything on the screen is to change.
     const isNews = (...parts: unknown[]) => {

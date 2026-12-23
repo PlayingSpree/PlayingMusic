@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseBars, progressionInKey, tuneNotes } from '../../theory'
 import {
   isClean,
   isUpToSpeed,
@@ -35,6 +36,68 @@ describe('a whole play', () => {
     expect(play.run.soundsUntil(1).map(({ kind }) => kind)).toEqual(['click'])
     expect(play.isOver).toBe(true)
     expect(play.score).toEqual({ clean: 16, bars: 16, beatsPerMinute: 90 })
+  })
+
+  it('has what leads into the first bar in the count, at no cost', () => {
+    const [G] = progressionInKey({ bars: parseBars('I'), mode: 'major' }, 7)
+    if (!G) throw new Error()
+    const play = new PlayThrough('blues-brothers', [G, G, G, G], 112, 0)
+    const [count, ...rest] = play.run.bars
+    expect(count?.notes.map(({ at, hand }) => `${hand} ${at}`)).toEqual([
+      'lh 3.5',
+    ])
+    pressAll(
+      play.run,
+      rest.flatMap((bar) => keysFor(bar)),
+    )
+    play.advance(1e6)
+    expect(play.score).toMatchObject({ clean: 4, bars: 4 })
+  })
+
+  it('counts a bar left to a tune only where a wrong key was in it', () => {
+    const [C] = FIRST_CHORDS
+    if (!C) throw new Error()
+    const chart = [C, C, C, C].map((chord) => [chord])
+    const id = 'improvising-1-5-123'
+    const key = tuneNotes(0, 'major')
+    const play = new PlayThrough(id, chart, 60, 0, [], key)
+    const second = play.run.bars[2]?.at ?? 0
+    pressAll(play.run, [
+      ...play.run.bars.flatMap((bar) => keysFor(bar)),
+      { note: 77, at: second + 1000 },
+      { note: 78, at: second + 2000 },
+    ])
+    play.advance(1e6)
+    expect(play.results).toEqual([true, false, true, null])
+    expect(play.score).toMatchObject({ clean: 2, bars: 3 })
+  })
+
+  it('brings the grid back for wrong keys in bars left to a tune too', () => {
+    const [C] = FIRST_CHORDS
+    if (!C) throw new Error()
+    const chart = Array.from({ length: 6 }, () => [C])
+    // The odd ones of the chart are left to a tune.
+    const needsGrid = (late: readonly number[], wrong: readonly number[]) => {
+      const id = 'improvising-1-5-123'
+      const key = tuneNotes(0, 'major')
+      const play = new PlayThrough(id, chart, 60, 0, [], key)
+      const own = ({ index }: { index: number }) => index - 1
+      pressAll(play.run, [
+        ...play.run.bars.flatMap((bar) =>
+          keysFor(bar, late.includes(own(bar)) ? { off: 280 } : {}),
+        ),
+        ...play.run.bars
+          .filter((bar) => wrong.includes(own(bar)))
+          .map(({ at }) => ({ note: 78, at: at + 2000 })),
+      ])
+      play.advance(1e6)
+      return play.needsGrid
+    }
+    expect(needsGrid([], [1])).toBe(false)
+    expect(needsGrid([2], [1])).toBe(true)
+    // A rest between two slipped bars is no clean bar.
+    expect(needsGrid([0, 2], [])).toBe(true)
+    expect(needsGrid([0, 4], [])).toBe(false)
   })
 
   it('costs a slipped bar alone, wherever the player joins back in', () => {

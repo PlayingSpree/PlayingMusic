@@ -15,11 +15,17 @@ import {
   DAYS_FOR_SOLID,
   getRhythm,
   isSolid,
+  hasRightHand,
+  keyRange,
+  keysOf,
   leftHandNote,
   rightHandNotes,
   TARGET_TEMPO,
   type CourseChord,
   type Slip,
+  type Part,
+  type PlacedBar,
+  type RhythmId,
 } from '../practice/course'
 import {
   courseStore,
@@ -124,6 +130,21 @@ function Keys({ chord, wrong }: { chord: CourseChord; wrong?: number[] }) {
   )
 }
 
+// The keys of a bar, on as many as the rhythm ever takes.
+function BarKeys({ bar, rhythm }: { bar: PlacedBar; rhythm: RhythmId }) {
+  const held = useMidi((s) => s.heldNotes)
+  const { lh, rh } = keysOf(bar.notes)
+  return (
+    <ChordKeys
+      left={lh}
+      right={rh}
+      held={held}
+      range={keyRange(getRhythm(rhythm))}
+      label="This bar on the keyboard, L for the left hand and R for the right"
+    />
+  )
+}
+
 function NewChords({ session }: { session: Of<'chords'> }) {
   const { chords, index, wrong } = session
   const chord = chords[index]
@@ -149,20 +170,31 @@ function NewChords({ session }: { session: Of<'chords'> }) {
   )
 }
 
+const HANDS = {
+  none: ['Listen', 'Both hands, two bars. Then the right hand is yours.'],
+  right: ['Right hand', 'The app plays the left.'],
+  both: ['Both hands', 'All yours.'],
+} as const satisfies Record<Part, readonly [title: string, note: string]>
+
+// For a rhythm that leaves the right hand to a tune.
+const LEFT_ALONE = {
+  none: ['Listen', 'Two bars. Then the left hand is yours.'],
+  right: ['Listen', 'The app plays the left hand again.'],
+  both: ['Left hand', 'Yours. The right may play along or rest.'],
+} as const satisfies Record<Part, readonly [title: string, note: string]>
+
 function Learning({ session }: { session: Of<'learning'> }) {
   const { position, next, step, target, coming, lastBar } = session
-  const { bar, count, marks } = position
+  const { bar, count } = position
   const { chords, meter } = bar
   const chord =
     chords[Math.floor((Math.max(0, count) * chords.length) / meter.counts)]
   const after = next?.chords[0]
   const isNew =
     chord && after && courseChordLabel(after) !== courseChordLabel(chord)
-  const [title, note] = {
-    none: ['Listen', 'Both hands, two bars. Then the right hand is yours.'],
-    right: ['Right hand', 'The app plays the left.'],
-    both: ['Both hands', 'All yours.'],
-  }[bar.part] as [string, string]
+  const { rhythm } = session.part
+  const solo = !hasRightHand(getRhythm(rhythm))
+  const [title, note] = (solo ? LEFT_ALONE : HANDS)[bar.part]
   const needed = cleanNeeded(step, target)
   return (
     <>
@@ -183,7 +215,7 @@ function Learning({ session }: { session: Of<'learning'> }) {
         </div>
       </div>
       <BeatGrid position={position} />
-      <GridLegend marks={marks} />
+      <GridLegend position={position} />
       <div
         role="status"
         className="flex min-h-[76px] w-full flex-col items-center gap-1 text-center"
@@ -197,7 +229,7 @@ function Learning({ session }: { session: Of<'learning'> }) {
           {coming === null ? (
             <Pips clean={step.clean} needed={needed} />
           ) : (
-            `Coming up: ${comingText(bar, coming)}`
+            `Coming up: ${comingText(bar, coming, solo)}`
           )}
         </span>
         {lastBar !== null && lastBar.part !== 'none' && (
@@ -213,7 +245,7 @@ function Learning({ session }: { session: Of<'learning'> }) {
           />
         )}
       </div>
-      {chord && <Keys chord={chord} />}
+      <BarKeys bar={bar} rhythm={rhythm} />
       <GoOn>Go on</GoOn>
     </>
   )
@@ -222,10 +254,11 @@ function Learning({ session }: { session: Of<'learning'> }) {
 function comingText(
   now: Of<'learning'>['position']['bar'],
   coming: Of<'learning'>['position']['bar'],
+  solo: boolean,
 ): string {
   const { part, beatsPerMinute } = coming
   if (part !== now.part) {
-    if (part === 'both') return 'both hands'
+    if (part === 'both') return solo ? 'your left hand' : 'both hands'
     return now.part === 'both' ? 'the app takes the left hand' : 'your turn'
   }
   const by = Math.abs(beatsPerMinute - now.beatsPerMinute)
@@ -392,7 +425,7 @@ function Playing({ session }: { session: Of<'playing'> }) {
 }
 
 function Change({ session }: { session: Of<'change'> }) {
-  const { change, clean, position, next, lastBar } = session
+  const { part, change, clean, position, next, lastBar } = session
   const [from, to] = [change.from, change.to].map(courseChordLabel)
   const chord = position.bar.chords[0]
   const now = chord && courseChordLabel(chord)
@@ -426,11 +459,12 @@ function Change({ session }: { session: Of<'change'> }) {
         <span className="font-extrabold text-ink-soft">
           <Pips clean={clean} needed={CLEAN_PASSES} of="times clean" />
         </span>
-        {lastBar?.asks && (
+        {/* One left to a tune has something to say only of a wrong key. */}
+        {lastBar && (lastBar.asks || !lastBar.both) && (
           <LastBar clean={lastBar.both} slips={lastBar.slips} />
         )}
       </div>
-      {chord && <Keys chord={chord} />}
+      <BarKeys bar={position.bar} rhythm={part.rhythm} />
       <GoOn>Back to the song</GoOn>
     </>
   )
@@ -438,9 +472,12 @@ function Change({ session }: { session: Of<'change'> }) {
 
 const BARS_IN_LINE = 4
 const LINES_SHOWN = 4
+// More bars than this don't fit a wide screen's height four to a line.
+const LONG_CHART = 20
 
-// The chords, four bars to a line, as on a chart. While it plays only a few lines
-// of a long one are up: the one before, the one being played and what follows.
+// The chords, four bars to a line, as on a chart, or eight where all of a long one
+// is up and has the width. While it plays only a few lines of it are: the one
+// before, the one being played and what follows.
 function Chart({
   bars,
   at,
@@ -455,10 +492,14 @@ function Chart({
   const top = Math.max(0, Math.min(line - 1, lines - LINES_SHOWN))
   const first = at === null ? 0 : top * BARS_IN_LINE
   const last = at === null ? bars.length : first + LINES_SHOWN * BARS_IN_LINE
+  const long = at === null && bars.length > LONG_CHART
   return (
     <ol
       start={first + 1}
-      className="grid w-full grid-cols-4 gap-1.5 sm:gap-2.5"
+      className={cx(
+        'grid w-full grid-cols-4 gap-1.5 sm:gap-2.5',
+        long && 'lg:grid-cols-8',
+      )}
     >
       {bars.map((chords, i) => {
         if (i < first || i >= last) return null
@@ -473,7 +514,7 @@ function Chart({
               // Long names go under one another on a phone.
               chords.length > 1
                 ? 'gap-x-1 text-base leading-tight sm:text-2xl'
-                : 'text-xl sm:text-3xl',
+                : cx('text-xl sm:text-3xl', long && 'lg:text-2xl'),
               here
                 ? 'border-ink bg-ink text-surface'
                 : result === false
@@ -587,6 +628,10 @@ function NextStep({ session }: { session: Of<'done'> }) {
   const target = TARGET_TEMPO[rhythm]
   const days = record.solidDays[lesson.id]?.length ?? 0
   const text = (() => {
+    // Another version of the rhythm adds no day to the lesson.
+    if (upToSpeed && lesson.kind === 'rhythm' && lesson.rhythm !== rhythm) {
+      return 'Up to speed.'
+    }
     if (upToSpeed && isSolid(record, lesson.id)) {
       return `★ ${lesson.name} is solid.`
     }
