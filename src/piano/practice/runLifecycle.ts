@@ -2,12 +2,14 @@ import { pitchClass } from '../theory'
 import { computeRunHint, REVEAL_AFTER_MISSES, type Hint } from './hints'
 import type { AttemptPhase, LifecycleHost, LifecycleState } from './lifecycle'
 import type { ScalePrompt } from './prompts'
+import { HEAR_OUT_MS, readRunNote } from './wrongNotes'
 
 // The §6.6 scale-run attempt machine: a run is a sequence of single notes,
 // which §6.2's held-set judging can't express, so it gets its own machine
 // reporting the same LifecycleState — the pill, stats recording, callouts
-// and Report take a run exactly as they take a chord. Pure TS; the one
-// timer is the §6.2 auto-advance, so tests drive it with fake timers.
+// and Report take a run exactly as they take a chord. Pure TS; its timers are
+// the §6.2 auto-advance and the wait that tells a brushed key from a wrong one
+// (§6.4), so tests drive it with fake timers.
 //
 // - 'armed': judging note-ons. There is no 'awaiting-release': only a key
 //   going down is judged, so keys held over from the last prompt — or the
@@ -36,6 +38,7 @@ export class RunLifecycle {
   // hint to its reveal on a single bad spot (§6.6).
   private wrong: number[] = []
   private advanceTimer: ReturnType<typeof setTimeout> | null = null
+  private brushTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(host: LifecycleHost) {
     this.host = host
@@ -53,6 +56,7 @@ export class RunLifecycle {
 
   promptShown(prompt: ScalePrompt): void {
     this.clearAdvance()
+    this.clearBrush()
     this.prompt = prompt
     this.shownAt = this.host.now()
     this.missCount = 0
@@ -81,6 +85,7 @@ export class RunLifecycle {
   // still tracked, so a key down now is never judged as a note-on later.
   stop(): void {
     this.clearAdvance()
+    this.clearBrush()
     this.prompt = null
     this.phase = 'idle'
     this.reactionMs = null
@@ -131,6 +136,7 @@ export class RunLifecycle {
   // returns a miss to 'armed' and clears its marks — the reveal stays, now
   // over what's left.
   private progress(): void {
+    this.clearBrush()
     this.played += 1
     this.wrong = []
     if (this.played >= this.notes.length) {
@@ -157,11 +163,34 @@ export class RunLifecycle {
   }
 
   private miss(note: number): void {
-    if (this.wrong.length === 0) this.missCount += 1
+    if (this.wrong.length === 0) {
+      this.noteWrong(note)
+      this.missCount += 1
+    }
     if (!this.wrong.includes(note)) this.wrong.push(note)
     this.hint = computeRunHint(this.stage(), this.wrong, this.rest())
     this.phase = 'missed'
     this.emit()
+  }
+
+  // The first key tried at a position is what the player took the next note to
+  // be (§6.4, What you play instead), until the rest is shown. One with the right
+  // key right behind it was only brushed.
+  private noteWrong(note: number): void {
+    const expected = this.notes[this.played]
+    if (this.prompt === null || expected === undefined) return
+    if (this.played === 0 || this.stage() >= REVEAL_AFTER_MISSES) return
+    const wrong = readRunNote(note, expected, this.prompt.scale)
+    if (wrong === null) return
+    this.brushTimer = setTimeout(() => {
+      this.brushTimer = null
+      this.host.onWrongNotes?.([wrong])
+    }, HEAR_OUT_MS)
+  }
+
+  private clearBrush(): void {
+    if (this.brushTimer !== null) clearTimeout(this.brushTimer)
+    this.brushTimer = null
   }
 
   // The §6.4 hint stage: the miss count, held below the reveal where the

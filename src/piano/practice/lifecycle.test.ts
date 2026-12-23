@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttemptLifecycle, type LifecycleState } from './lifecycle'
 import { createPrompt } from './prompts'
 import { DEFAULT_PRACTICE_SETTINGS, type PracticeSettings } from './settings'
+import { HEAR_OUT_MS, type WrongNote } from './wrongNotes'
 import {
   voicingLibrary,
   type ChordTypeId,
@@ -40,12 +41,14 @@ function setup(
   }
   const advances: number[] = []
   const emitted: LifecycleState[] = []
+  const wrong: WrongNote[][] = []
   const machine = new AttemptLifecycle({
     settings: () => settings,
     now: () => Date.now(), // driven by fake timers
     onState: (state) => emitted.push(state),
     onAdvance: () => advances.push(Date.now()),
     revealOnMisses,
+    onWrongNotes: (notes) => wrong.push([...notes]),
   })
   let held = new Set<number>()
   const press = (...notes: number[]) => {
@@ -60,7 +63,16 @@ function setup(
     held = new Set()
     machine.heldChange(held)
   }
-  return { machine, settings, advances, emitted, press, release, releaseAll }
+  return {
+    machine,
+    wrong,
+    settings,
+    advances,
+    emitted,
+    press,
+    release,
+    releaseAll,
+  }
 }
 
 beforeEach(() => {
@@ -491,5 +503,62 @@ describe('lifecycle — block scales (§6.3)', () => {
       kind: 'reveal',
       notes: [...C_MAJOR, 72],
     })
+  })
+})
+
+describe('what was played instead (§6.4)', () => {
+  const MIN_FOR_MAJ = [{ right: 4, played: 3 }]
+
+  it('hears the rest of the shape out before reading it', () => {
+    const { machine, wrong, press } = setup()
+    machine.promptShown(prompt(0, 'maj7', 'any'))
+    press(63) // the ✕ lands here
+    press(60, 67)
+    press(70)
+    expect(wrong).toEqual([])
+    vi.advanceTimersByTime(HEAR_OUT_MS)
+    expect(wrong).toEqual([[...MIN_FOR_MAJ, { right: 11, played: 10 }]])
+  })
+
+  it('reads it at once when the hand comes up', () => {
+    const { machine, wrong, press, releaseAll } = setup()
+    machine.promptShown(prompt(0, 'maj', 'any'))
+    press(60, 63, 67)
+    releaseAll()
+    expect(wrong).toEqual([MIN_FOR_MAJ])
+    vi.advanceTimersByTime(HEAR_OUT_MS)
+    expect(wrong).toHaveLength(1)
+  })
+
+  it('leaves keys pressed later out of it', () => {
+    const { machine, wrong, press } = setup()
+    machine.promptShown(prompt(0, 'maj', 'any'))
+    press(60, 63, 67)
+    vi.advanceTimersByTime(HEAR_OUT_MS)
+    press(64)
+    expect(wrong).toEqual([MIN_FOR_MAJ])
+  })
+
+  it('reads only the first miss of a prompt', () => {
+    const { machine, wrong, press, releaseAll } = setup()
+    machine.promptShown(prompt(0, 'maj', 'any'))
+    press(60, 63, 64, 67) // brushed
+    releaseAll()
+    press(60, 63, 67)
+    releaseAll()
+    expect(wrong).toEqual([])
+    machine.promptShown(prompt(5, 'maj', 'any'))
+    press(65, 68, 72)
+    releaseAll()
+    expect(wrong).toEqual([MIN_FOR_MAJ])
+  })
+
+  it('forgets a shape cut short by leaving', () => {
+    const { machine, wrong, press } = setup()
+    machine.promptShown(prompt(0, 'maj', 'any'))
+    press(60, 63, 67)
+    machine.stop()
+    vi.advanceTimersByTime(HEAR_OUT_MS)
+    expect(wrong).toEqual([])
   })
 })

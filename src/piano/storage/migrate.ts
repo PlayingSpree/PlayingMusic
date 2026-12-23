@@ -28,6 +28,7 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
     reading: emptyReading(),
     customProgressions: [],
     songsByEar: emptySongsByEar(),
+    wrongNotes: {},
   }
 }
 

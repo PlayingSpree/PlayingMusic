@@ -47,6 +47,9 @@ export class PromptJudge {
         if (this.active === active || sound === null) host.onSound?.(sound)
       },
       onMixUp: (mixUp) => host.onMixUp?.(mixUp),
+      onWrongNotes: (wrong) => {
+        if (this.active === active) host.onWrongNotes?.(wrong)
+      },
     })
     this.set = new AttemptLifecycle(heardWhen('set'))
     this.run = new RunLifecycle(heardWhen('run'))

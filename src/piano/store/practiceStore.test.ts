@@ -13,6 +13,9 @@ import {
   comboMetrics,
   DEFAULT_PRACTICE_SETTINGS,
   GRADE_TIME_MS,
+  HABIT_TIMES,
+  HEAR_OUT_MS,
+  RIGHTS_TO_CLEAR,
   RECENT_OUTCOME_WINDOW,
   INITIAL_UNLOCK_COUNT,
   InMemoryComboStats,
@@ -28,6 +31,7 @@ import {
   InMemoryBestStreak,
   InMemoryDailyActivity,
   InMemoryPresetProgress,
+  InMemoryWrongNotes,
 } from '../storage'
 import {
   createPracticeStore,
@@ -88,6 +92,7 @@ function setup(
     activity: new InMemoryDailyActivity(),
     progress: new InMemoryPresetProgress(),
     bestStreak: new InMemoryBestStreak(),
+    wrongNotes: new InMemoryWrongNotes(),
     ...deps,
   })
   let held = new Set<number>()
@@ -3111,5 +3116,183 @@ describe('practiceStore — sides (§7.1)', () => {
     expect(store.getState().passedChordCount()).toBeGreaterThan(0)
     store.getState().setSide('scales')
     expect(store.getState().passedChordCount()).toBe(0)
+  })
+})
+
+describe('what you play instead (§6.4)', () => {
+  const cMajor = presetsOf({
+    kind: 'explicit',
+    chords: [{ root: 0, typeId: 'maj' }],
+  })
+  const E_FLAT = { '4>3': { times: HABIT_TIMES, since: 0 } }
+
+  const missThenRight = (s: ReturnType<typeof setup>) => {
+    s.press(60, 63, 67)
+    s.releaseAll()
+    s.press(60, 64, 67)
+    s.releaseAll()
+    vi.advanceTimersByTime(ADVANCE)
+  }
+  const right = (s: ReturnType<typeof setup>) => {
+    s.press(60, 64, 67)
+    s.releaseAll()
+    vi.advanceTimersByTime(ADVANCE)
+  }
+
+  it('says so under the ✕ at the third time, and in the Report', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    const s = setup({ presets: cMajor, wrongNotes })
+    for (let i = 1; i < HABIT_TIMES; i++) {
+      s.press(60, 63, 67)
+      s.releaseAll()
+      expect(s.store.getState().wrongAgain).toBeNull()
+      right(s)
+    }
+    s.press(60, 63, 67)
+    s.releaseAll()
+    expect(s.store.getState().wrongAgain).toBe('You keep playing E♭ here')
+    right(s)
+    expect(s.store.getState().wrongAgain).toBeNull()
+    expect(wrongNotes.all()).toEqual({ '0:maj': E_FLAT })
+    s.store.getState().endSession()
+    expect(s.store.getState().report?.wrongNotes?.habits).toMatchObject([
+      { name: 'C maj', plays: 'E♭ where E belongs' },
+    ])
+  })
+
+  it('brings it to mind before the next session, until it is fixed', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    wrongNotes.save({ '0:maj': E_FLAT, '2:maj': E_FLAT })
+    const s = setup({ presets: cMajor, wrongNotes }, false)
+    s.store.getState().start()
+    // Only what this session can deal.
+    expect(s.store.getState().watchFor).toMatchObject([{ name: 'C maj' }])
+    s.store.getState().ready()
+    for (let i = 0; i < RIGHTS_TO_CLEAR; i++) right(s)
+    expect(wrongNotes.all()).toEqual({ '2:maj': E_FLAT })
+    s.store.getState().endSession()
+    expect(s.store.getState().report?.wrongNotes).toMatchObject({
+      habits: [],
+      fixed: [{ name: 'C maj' }],
+    })
+    s.store.getState().dismissReport()
+    s.store.getState().start()
+    expect(s.store.getState().watchFor).toEqual([])
+  })
+
+  it('is one habit of the chord whichever hand is asked', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    const hands = new Set<unknown>()
+    for (const chordHand of ['any', 'lh', 'rh'] as const) {
+      const s = setup({
+        presets: cMajor,
+        wrongNotes,
+        settings: () => ({ ...DEFAULT_PRACTICE_SETTINGS, chordHand }),
+      })
+      const { prompt } = s.store.getState()
+      hands.add(prompt?.hand)
+      missThenRight(s)
+      s.store.getState().endSession()
+    }
+    expect(hands.size).toBe(3)
+    expect(Object.keys(wrongNotes.all())).toEqual(['0:maj'])
+    expect(wrongNotes.all()['0:maj']?.['4>3']?.times).toBe(3)
+  })
+
+  it('names another chord by its own root, not by the one asked', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    wrongNotes.save({
+      '2:maj': { '0>1,4>5,7>8': { times: HABIT_TIMES - 1, since: 0 } },
+    })
+    const dMajor = presetsOf({
+      kind: 'explicit',
+      chords: [{ root: 2, typeId: 'maj' }],
+    })
+    const s = setup({ presets: dMajor, wrongNotes })
+    s.press(63, 67, 70)
+    s.releaseAll()
+    expect(s.store.getState().wrongAgain).toBe('You keep playing E♭ maj here')
+  })
+
+  it('stays under the ✕ of a run only until its note is found', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    const s = setup({ wrongNotes }, false)
+    s.store.getState().setSide('scales')
+    s.store.getState().start()
+    s.store.getState().ready()
+    const { run, prompt } = s.store.getState()
+    if (run === null || prompt?.kind !== 'scale') throw new Error('No run')
+    wrongNotes.save({
+      [`s:${prompt.scale.root}:major`]: {
+        '7>6': { times: HABIT_TIMES - 1, since: 0 },
+      },
+    })
+    const tap = (note: number) => {
+      s.press(note)
+      vi.advanceTimersByTime(HEAR_OUT_MS)
+      s.release(note)
+    }
+    const [n0 = 0, n1 = 0, n2 = 0, n3 = 0, n4 = 0] = run.notes
+    // Two other misses first, so this one shows the rest of the run.
+    for (const note of [n0, n0 + 1, n1, n1 + 1, n2, n3, n4 - 1]) tap(note)
+    expect(s.store.getState().wrongAgain).not.toBeNull()
+    tap(n4)
+    expect(s.store.getState().hint?.kind).toBe('reveal')
+    expect(s.store.getState().wrongAgain).toBeNull()
+  })
+
+  it('stays out of every other mode too', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    const saved = { '0:maj': E_FLAT }
+    wrongNotes.save(saved)
+    for (const mode of ['song', 'ear', 'smooth', 'songsByEar'] as const) {
+      const s = setup({ presets: cMajor, wrongNotes }, false)
+      s.store.getState().setMode(mode)
+      s.store.getState().start()
+      expect(s.store.getState().watchFor).toEqual([])
+      expect(s.store.getState().mode).toBe(mode)
+      if (s.store.getState().awaitingReady) s.store.getState().ready()
+      for (let i = 0; i < HABIT_TIMES; i++) {
+        s.press(60, 63, 67)
+        vi.advanceTimersByTime(HEAR_OUT_MS)
+        s.releaseAll()
+        expect(s.store.getState().wrongAgain).toBeNull()
+        right(s)
+      }
+      expect(wrongNotes.all()).toBe(saved)
+      s.store.getState().endSession()
+    }
+  })
+
+  it('stays out of Learn, where the answer is on the screen', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    const s = setup({ presets: cMajor, wrongNotes }, false)
+    s.store.getState().setMode('learn')
+    s.store.getState().start()
+    for (let i = 0; i < HABIT_TIMES; i++) missThenRight(s)
+    expect(wrongNotes.all()).toEqual({})
+    expect(s.store.getState().wrongAgain).toBeNull()
+  })
+
+  it('counts a scale by the note missed, whatever its shape', () => {
+    const wrongNotes = new InMemoryWrongNotes()
+    const s = setup({ wrongNotes }, false)
+    s.store.getState().setSide('scales')
+    s.store.getState().start()
+    s.store.getState().ready()
+    const { run, prompt } = s.store.getState()
+    if (run === null || prompt?.kind !== 'scale') throw new Error('No run')
+    run.notes.forEach((note, i) => {
+      if (i === 2) {
+        s.press(note - 1)
+        vi.advanceTimersByTime(HEAR_OUT_MS)
+        s.release(note - 1)
+      }
+      s.press(note)
+      s.release(note)
+    })
+    expect(wrongNotes.all()).toEqual({
+      [`s:${prompt.scale.root}:major`]: { '4>3': { times: 1, since: 0 } },
+    })
   })
 })

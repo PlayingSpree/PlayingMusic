@@ -5,6 +5,7 @@ import { shapeHand } from './combos'
 import { createPrompt } from './prompts'
 import { RunLifecycle } from './runLifecycle'
 import { DEFAULT_PRACTICE_SETTINGS } from './settings'
+import { HEAR_OUT_MS, type WrongNote } from './wrongNotes'
 
 // MIDI shorthand: C4=60 D4=62 E4=64 F4=65 G4=67 A4=69 B4=71 C5=72
 const C_UP = [60, 62, 64, 65, 67, 69, 71, 72]
@@ -22,12 +23,14 @@ const cMajor = (shapeId: ScaleShapeId) =>
 function setup(revealOnMisses?: () => boolean) {
   const advances: number[] = []
   const emitted: LifecycleState[] = []
+  const wrong: WrongNote[] = []
   const machine = new RunLifecycle({
     settings: () => DEFAULT_PRACTICE_SETTINGS,
     now: () => Date.now(), // driven by fake timers
     onState: (state) => emitted.push(state),
     onAdvance: () => advances.push(Date.now()),
     revealOnMisses,
+    onWrongNotes: (notes) => wrong.push(...notes),
   })
   let held = new Set<number>()
   const press = (...notes: number[]) => {
@@ -45,7 +48,7 @@ function setup(revealOnMisses?: () => boolean) {
       release(note)
     }
   }
-  return { machine, advances, emitted, press, release, play }
+  return { machine, wrong, advances, emitted, press, release, play }
 }
 
 beforeEach(() => {
@@ -295,5 +298,60 @@ describe('run lifecycle — stop', () => {
     })
     vi.advanceTimersByTime(ADVANCE)
     expect(advances).toHaveLength(0)
+  })
+})
+
+describe('what was played instead (§6.4)', () => {
+  // Down long enough to be meant.
+  const heardOut = () => vi.advanceTimersByTime(HEAR_OUT_MS)
+
+  it('reads the first wrong key at each position, if it is off the scale', () => {
+    const { machine, wrong, play } = setup()
+    machine.promptShown(cMajor('up-1'))
+    play(60, 62, 63, 61) // E♭ for E, then a fumble
+    heardOut()
+    play(64)
+    play(67) // a step skipped
+    heardOut()
+    play(65)
+    expect(wrong).toEqual([{ right: 4, played: 3 }])
+    play(68)
+    heardOut()
+    play(67)
+    expect(wrong).toEqual([
+      { right: 4, played: 3 },
+      { right: 7, played: 8 },
+    ])
+  })
+
+  it('reads nothing in a key brushed on the way to the right one', () => {
+    const { machine, wrong, press, play } = setup()
+    machine.promptShown(cMajor('up-1'))
+    play(60, 62, 64, 65)
+    press(66, 67)
+    heardOut()
+    expect(wrong).toEqual([])
+  })
+
+  it('reads nothing on the first note, or once the rest is shown', () => {
+    const { machine, wrong, play } = setup()
+    machine.promptShown(cMajor('up-1'))
+    for (const note of [61, 60, 64, 62, 65, 64]) {
+      play(note) // the 3rd miss: the rest is shown
+      heardOut()
+    }
+    play(66)
+    heardOut()
+    play(65)
+    expect(wrong).toEqual([])
+  })
+
+  it('forgets a key cut short by leaving', () => {
+    const { machine, wrong, play } = setup()
+    machine.promptShown(cMajor('up-1'))
+    play(60, 62, 63)
+    machine.stop()
+    heardOut()
+    expect(wrong).toEqual([])
   })
 })

@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.17.0 — 2026-12-23 — What you play instead
+
+- **What you play instead**: when the same wrong note comes back a third time, the app says
+  so. Under the ✕: *You keep playing E♭ here*. In the Report: *C maj: you play E♭ where E
+  belongs. That's C min.* Three right answers later it is gone, and the Report says it is
+  fixed (PIANO.md §6.4).
+- Three chords of one type with the same note off are named as one habit: *maj chords: you
+  play the 3rd a half step low.* Scales too: *A harmonic minor: you play G where G♯ belongs.*
+- The *Ready?* panel names up to three to **watch for** among what the session can deal, and
+  Progress lists them all (§7.3, §7.5).
+- Free and Daily only. Grades, passes and what gets dealt don't change.
+
 ## 1.16.0 — 2026-12-23 — Show what I know
 
 - **Show what I know**: a preset you already know part of no longer starts from its first

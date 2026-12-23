@@ -104,7 +104,7 @@ function computePatternHint(
   return { kind: 'constraint', text: 'Notes out of order for this pattern' }
 }
 
-function degreeName(degree: number): string {
+export function degreeName(degree: number): string {
   if (degree === 1) return 'root'
   if (degree === 2) return '2nd'
   if (degree === 3) return '3rd'

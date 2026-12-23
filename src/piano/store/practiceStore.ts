@@ -16,6 +16,7 @@ import {
   streakAfter,
   createPoolResolver,
   createPrompt,
+  poolChordKey,
   Dealer,
   songChordLabel,
   comboKey,
@@ -40,6 +41,7 @@ import {
   SessionRun,
   SongEngine,
   wrongHeldKeys,
+  WrongNoteWatch,
   type AttemptPhase,
   type ChordPool,
   type ChordPrompt,
@@ -91,6 +93,8 @@ import {
   type SongInKey,
   type SongState,
   type StatBucket,
+  type HabitWords,
+  type WrongNotesSource,
 } from '../practice'
 import {
   BUILT_IN_VOICING_LIBRARY,
@@ -109,6 +113,7 @@ import {
   PersistedDailyActivity,
   PersistedPresetProgress,
   PersistedSongsByEar,
+  PersistedWrongNotes,
   recordsForSide,
   type BestStreakSource,
   type DailyActivitySource,
@@ -303,6 +308,10 @@ export interface PracticeStoreState {
   reactionMs: number | null
   missCount: number
   hint: Hint | null
+  // Said under the ✕ when this miss is one that keeps coming back (§6.4), and
+  // the ones to keep in mind while the ready gate is up (§7.3).
+  wrongAgain: string | null
+  watchFor: readonly HabitWords[]
   // The hidden chord to play now (§6.7), a new object each time it sounds;
   // null cuts it off.
   earSound: EarSound | null
@@ -479,6 +488,7 @@ export interface PracticeStoreDeps {
   progress?: PresetProgressSource
   bestStreak?: BestStreakSource
   songsByEar?: SongsByEarSource
+  wrongNotes?: WrongNotesSource
   memory?: PresetMemory
   rng?: Rng
   now?: () => number
@@ -500,6 +510,7 @@ export function createPracticeStore({
   progress: progressStore = new PersistedPresetProgress(appStorage),
   bestStreak = new PersistedBestStreak(appStorage),
   songsByEar = new PersistedSongsByEar(appStorage),
+  wrongNotes = new PersistedWrongNotes(appStorage),
   memory = persistedPresetMemory,
   rng = Math.random,
   now = Date.now,
@@ -526,6 +537,8 @@ export function createPracticeStore({
   // grade climbs already announced. Replaced wholesale at each session start,
   // which is what makes a session start over.
   let run = new SessionRun()
+  // Which wrong notes it is making, and which of those are habits (§6.4).
+  let wrongWatch = new WrongNoteWatch(wrongNotes)
   // Is a session running (§7.2)? True from start() until the session ends —
   // through a Report (endSession/the length) or a restart (discardSession) —
   // and it stays true across a pause(), which is what lets the Stage resume
@@ -840,6 +853,16 @@ export function createPracticeStore({
     // The pool this mode's chords are named through.
     const namingPool = () => (get().mode === 'daily' ? pool.withoutKey() : pool)
 
+    const spellRootHere = (root: PitchClass) => namingPool().rootSpelling(root)
+
+    // Wrong notes are read where a chord or scale is asked by name and recalled
+    // (§6.4): Learn shows the answer, Song is on the clock, both kinds of Ear have
+    // mix-ups, and Smooth asks for the nearest shape of a chord already known.
+    const tellsWrongNotes = () => {
+      const { graded, byEar, smooth } = MODE_POLICY[get().mode]
+      return graded && !byEar && !smooth
+    }
+
     const nextPrompt = () => {
       if (get().mode === 'songsByEar') {
         finder.start()
@@ -859,8 +882,10 @@ export function createPracticeStore({
       const dealt = naming.promptFor(combo)
       const prompt =
         smooth && dealt.kind === 'chord' ? smoothly(dealt, chain) : dealt
+      wrongWatch.promptShown()
       set({
         prompt,
+        wrongAgain: null,
         justPassed: false,
         pace: null,
         // By ear, naming what is coming would answer it (§6.7).
@@ -914,7 +939,19 @@ export function createPracticeStore({
       if (paused) return
       stopPreview()
       if (MODE_POLICY[get().mode].gatesOnReady && get().prompt === null) {
-        set({ awaitingReady: true })
+        set({
+          awaitingReady: true,
+          watchFor: tellsWrongNotes()
+            ? wrongWatch.watchFor(
+                new Set(
+                  (candidates().find((c) => c.length > 0) ?? []).map(
+                    poolChordKey,
+                  ),
+                ),
+                spellRootHere,
+              )
+            : [],
+        })
         if (MODE_POLICY[get().mode].byEar) startPreview()
         return
       }
@@ -973,6 +1010,9 @@ export function createPracticeStore({
             : { ...result.event, label: changeLabel(change), from },
         )
       }
+      if (tellsWrongNotes()) {
+        wrongWatch.repDone(poolChordKey(currentCombo), next.missCount === 0)
+      }
       publishLearnProgress()
       // A climb comes back as a candidate: whether it is *worth* saying is
       // about the rep, whether it has already been said is about the session
@@ -1021,11 +1061,35 @@ export function createPracticeStore({
         if (state.phase === 'advancing' && get().phase !== 'advancing') {
           recordRep(state)
         }
+        // A run goes on past the note it was about, the reveal still up.
+        const { wrongAgain, run: runBefore } = get()
+        if (
+          wrongAgain !== null &&
+          (state.hint === null || state.run?.played !== runBefore?.played)
+        ) {
+          set({ wrongAgain: null })
+        }
         set(state)
       },
       onSound: (earSound) => set({ earSound }),
       onMixUp: (mixUp) =>
         run.noteMixUp(asDealt(mixUp, pool.ear.combos, voicings())),
+      onWrongNotes: (wrong) => {
+        const { prompt } = get()
+        if (currentCombo === null || prompt === null) return
+        if (!tellsWrongNotes()) return
+        set({
+          wrongAgain: wrongWatch.noted(
+            poolChordKey(currentCombo),
+            wrong,
+            // Played for it, another chord goes by its own root.
+            (root) =>
+              root === prompt.rootSpelling.pc
+                ? prompt.rootSpelling
+                : spellRootHere(root),
+          ),
+        })
+      },
       onAdvance: () => {
         // The learn loop ends on its set, not on a length (§5.4) — checked
         // here, between prompts, for the same reason the length is.
@@ -1266,6 +1330,7 @@ export function createPracticeStore({
     const resetSession = () => {
       run = new SessionRun()
       chain = null
+      wrongWatch = new WrongNoteWatch(wrongNotes)
       dealer = newDealer() // last session's unlocks are this one's pool
       songsDealt = []
       // A fresh loop grades from nothing (§5.4): last session's reps are gone,
@@ -1326,6 +1391,7 @@ export function createPracticeStore({
           .learnProgress.chords.filter((chord) => !chord.rehearsed)
           .map((chord) => chord.label),
         heard: heardInSession(run.events, voicings()),
+        wrongNotes: wrongWatch.report(spellRootHere),
       }
     }
 
@@ -1409,6 +1475,8 @@ export function createPracticeStore({
       reactionMs: null,
       missCount: 0,
       hint: null,
+      wrongAgain: null,
+      watchFor: [],
       earSound: null,
       earPreview: null,
       find: null,

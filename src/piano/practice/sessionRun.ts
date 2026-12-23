@@ -32,6 +32,7 @@ import {
   type SessionMode,
 } from './session'
 import type { ComboGrade } from './stats'
+import type { ReportWrongNotes } from './wrongNotes'
 
 // Live session tallies (§7). Each fresh session zeroes these. Learn-mode
 // prompts never count toward accuracy (§7); time-to-correct includes retries.
@@ -67,6 +68,8 @@ export interface SessionRunContext {
   learnRemaining: readonly string[]
   // First tries by chord type (§6.7); read only by ear.
   heard?: readonly HeardSound[]
+  // The wrong notes that keep coming back (§6.4), in words.
+  wrongNotes?: ReportWrongNotes | null
 }
 
 export class SessionRun {
@@ -217,6 +220,7 @@ export class SessionRun {
             }
           : null,
       farther: this.#farther,
+      wrongNotes: ctx.wrongNotes ?? null,
       chords: ctx.chords,
       setAside: ctx.setAside,
       goal: ctx.goal,

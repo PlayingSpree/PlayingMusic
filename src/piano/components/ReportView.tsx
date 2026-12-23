@@ -10,6 +10,7 @@ import {
   type ReportProgression,
   type ReportSmooth,
   type ReportSongsByEar,
+  type ReportWrongNotes,
   type SessionReport,
   type Side,
 } from '../practice'
@@ -18,6 +19,7 @@ import { cx } from '../../shared/ui/cx'
 import { goalLine } from './goalLine'
 import { gradeRing } from './grades'
 import { noun, Noun } from './sides'
+import { WrongNotes } from './WrongNotes'
 
 // The end-of-session Report (PIANO.md §7.4): a full screen replacing the
 // Draft-v5 summary modal. Headline + grade, the four stat cards with
@@ -207,6 +209,10 @@ export function ReportView({
             </div>
           )}
 
+        {report.wrongNotes !== null && (
+          <WrongNotesPlayed wrongNotes={report.wrongNotes} />
+        )}
+
         <p className="text-[15px] font-extrabold text-info-light">
           {goalLine(report.goal.todayMinutes, goalMinutes, report.goal.streak)}
         </p>
@@ -243,6 +249,28 @@ export function ReportView({
         </div>
       </div>
     </main>
+  )
+}
+
+// The wrong notes that keep coming back, and those that stopped (§6.4).
+function WrongNotesPlayed({
+  wrongNotes: { habits, fixed },
+}: {
+  wrongNotes: ReportWrongNotes
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <SectionLabel>What you play instead</SectionLabel>
+      {habits.length > 0 && <WrongNotes habits={habits} />}
+      {fixed.map(({ name, plays }) => (
+        <div
+          key={`${name} ${plays}`}
+          className="text-[15px] font-semibold text-primary-light"
+        >
+          ✓ Fixed: {name} (you played {plays})
+        </div>
+      ))}
+    </div>
   )
 }
 

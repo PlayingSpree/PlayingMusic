@@ -247,6 +247,7 @@ function FeedbackPill() {
   const justPassed = usePractice((s) => s.justPassed)
   const justRehearsed = usePractice((s) => s.justRehearsed)
   const gradeUp = usePractice((s) => s.gradeUp)
+  const wrongAgain = usePractice((s) => s.wrongAgain)
 
   const base =
     'inline-flex items-center gap-2 rounded-full px-[18px] py-1.5 font-extrabold'
@@ -357,6 +358,11 @@ function FeedbackPill() {
       {content}
       {/* Out of flow: the line keeps the feedback area a fixed height, so the
           keyboard below it doesn't hop every time a grade climbs. */}
+      {wrongAgain !== null && (
+        <span className="absolute top-full mt-1 w-max max-w-[calc(100vw-2rem)] text-base font-bold text-warn">
+          {wrongAgain}
+        </span>
+      )}
       {(showGradeUp || showPassed || showRehearsed) && (
         <span className="absolute top-full mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-tint px-3.5 py-0.5 text-sm font-semibold text-primary-light">
           {showGradeUp && (

@@ -93,6 +93,27 @@ export function chordRootNames(chord: Chord): NoteSpelling[] {
   )
 }
 
+// A note `steps` semitones from a written one, named to be told apart from it:
+// a white key plainly, a black one on the same letter a half step off (E♭ for E)
+// and on the next one a whole step off (E♭ for D♭, never D♯), or on the other of
+// the two where that takes more than one accidental.
+export function spellBeside(note: NoteSpelling, steps: number): NoteSpelling {
+  const pc = pitchClass(note.pc + steps)
+  const white = LETTER_PCS.indexOf(pc)
+  const at = white === -1 ? LETTERS.indexOf(note.letter) : white
+  const next = at + Math.sign(steps)
+  const letters =
+    Math.abs(steps) === 2 && white === -1 ? [next, at] : [at, next]
+  for (const letterIndex of letters) {
+    const letter = LETTERS[(letterIndex + 7) % 7]
+    const naturalPc = LETTER_PCS[(letterIndex + 7) % 7]
+    if (letter === undefined || naturalPc === undefined) continue
+    const accidental = signedPcDelta(pc - naturalPc)
+    if (Math.abs(accidental) <= 1) return { letter, accidental, pc }
+  }
+  return spellRoot(pc)
+}
+
 export function formatSpelling(spelling: NoteSpelling): string {
   const { letter, accidental } = spelling
   const mark = accidental > 0 ? '♯'.repeat(accidental) : '♭'.repeat(-accidental)

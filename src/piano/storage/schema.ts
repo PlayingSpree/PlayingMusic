@@ -26,6 +26,7 @@ import {
   type Preset,
   type PresetProgressRecord,
   type PromptOutcome,
+  type WrongNotes,
 } from '../practice'
 import {
   BUILT_IN_VOICING_RULES,
@@ -48,6 +49,7 @@ import {
 import { DATE_KEY_PATTERN } from '../../shared/days'
 import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
 import { sanitizeSongsByEar } from './songsByEar'
+import { sanitizeWrongNotes } from './wrongNotes'
 
 export const SCHEMA_VERSION = 2
 
@@ -191,6 +193,9 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
   customProgressions: OwnProgression[]
   // Added within v2: where songs by ear stand (§6.7). Absent reads as none played.
   songsByEar: SongsByEar
+  // Added within v2: the wrong notes played in place of right ones, by item
+  // (§6.4). Absent reads as none.
+  wrongNotes: WrongNotes
 }
 
 // The current schema — what AppStorage holds and every consumer reads.
@@ -214,6 +219,7 @@ export function defaultState(): PersistedState {
     reading: emptyReading(),
     customProgressions: [],
     songsByEar: emptySongsByEar(),
+    wrongNotes: {},
   }
 }
 
@@ -852,5 +858,6 @@ export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
     reading: sanitizeReading(raw.reading),
     customProgressions: sanitizeCustomProgressions(raw.customProgressions),
     songsByEar: sanitizeSongsByEar(raw.songsByEar),
+    wrongNotes: sanitizeWrongNotes(raw.wrongNotes),
   }
 }

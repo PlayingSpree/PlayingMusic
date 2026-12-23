@@ -1086,6 +1086,37 @@ without previewing the next one; Learn previews it (§6.6).
 
 All overlays use color **and** a shape/icon distinction, never color alone.
 
+**What you play instead.** A wrong note that keeps coming back is named: *C maj: you play E♭
+where E belongs. That's C min.* The mark on the key is gone in a second, and *Still shaky*
+says which chord, never what goes wrong in it (`practice/wrongNotes.ts`).
+
+- **A wrong note** is a key within a whole step of a right note that is missing, with
+  something of the right answer beside it. A key pressed next to a right one that is also
+  down was brushed, and a key on its own is a hunt; neither counts. Two or more at once count
+  if they make a chord the app knows (C min7 for C maj7). In a run it is the first key tried
+  at a position, and only one outside the scale: a note of the scale is a step skipped, not a
+  note taken wrongly. One with the right key down within the quarter second below was brushed.
+- **Only the first miss of a chord or block** is read: after it the player is searching. The ✘
+  lands on the first wrong key, before the rest of the hand, so the keys of the next quarter
+  second are read with it. A run is read until its reveal.
+- **Three times** makes a habit, and **three right answers since** the last time end it. No
+  dates, and a slip now and then never adds up. It is counted on the ✔, like the rep, and per
+  chord or scale, since the same wrong note in another voicing, shape or hand is the same
+  mistake.
+- **Two wrong notes are named together only when they are played together.** E and G in one
+  C dim are C maj; on different days they are two habits and no chord. A note counts as made
+  whether it was alone or with another.
+- **Three roots of one type** with the same note off are one habit of the type: *maj chords:
+  you play the 3rd a half step low.*
+- **Where it is said.** Under the ✘ as it happens again (*You keep playing E♭ here*), without
+  the note that belongs there, as the reveal still waits for the 3rd miss. In the Report
+  (§7.4). On the next *Ready?* panel (§7.3). On Progress, all of them (§7.5). **Never at the
+  prompt itself**: that would answer it, and lift the grade by doing so.
+- **Free and Daily only.** Learn shows the answer, Song's clock leaves no whole shape to read,
+  Ear and Songs by ear have their own *Mixed up* (§6.7), and Smooth is about the way to a
+  chord already known (§6.10). Grades, passes and weighting (§5) are untouched: a
+  missed chord comes up more already.
+
 ### 6.5 Song mode
 
 Song mode simulates playing a real song: a chord progression looped against a metronome,
@@ -1853,6 +1884,9 @@ counts a new progression in).
     share in the session; a type never dealt on it is moved there. The same note or tap
     that starts the session stops them, so nobody has to sit through it, and every Stage entry
     plays them again.
+  - **Watch for**: with wrong notes that keep coming back (§6.4) among what the session can
+    deal, the panel names up to three (*C maj: E, not E♭*). It is the one moment ahead of the
+    mistake with no clock running.
 - **Top bar, per mode**: the session label (preset + mode) opening the sheet —
   Daily has no preset, so it names its leg's pool instead: `Passed chords · ☀ Daily` —
   an
@@ -2105,6 +2139,8 @@ count as prompts, a hit being a first-try success (§6.5).
   free practice as where these chords actually unlock. The headline follows the
   same split: `Set rehearsed!` when the loop finished, `Learning paused` when it
   was ended early, since a finished loop and an abandoned one are different news.
+- **What you play instead** (§6.4), below them: up to three habits that came up in this
+  session, and as *Fixed* the ones it ended. Absent when there is neither.
 - **Heard first try** and **Mixed up** take those two places after an **Ear** session, which
   passes nothing and trains the type rather than the chord. The first counts each chord type's
   prompts and first tries over all its bass notes. The second names the three pairs most often
@@ -2172,6 +2208,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   chord type's recent reps, over all its bass notes (§6.7). The one place on the page for
   chords by ear: the header's Total prompts, the charts, the lists and the chord stats
   below stay for chords by name, as the two would blur each other's trend.
+- **What you play instead** (§6.4), while there is any: every wrong note that keeps coming
+  back. Not in the chord stats, whose rows are per voicing.
 - Accuracy over time and time-to-correct trend (30 days), the goal/streak
   calendar (12 weeks), most-improved / needs-work chords, goal history, and the
   lifetime **best combo streak** (the longest run of consecutive first-try
@@ -2376,6 +2414,10 @@ per day and level the sums its figures come from (pages, spots, right, judged fo
 rhythm, beats, time, and tries and right answers for each reading skill). By level, because a page at 3 and one at
 8 have nothing to compare. Sums rather than grades, so any span can be graded again. Absent
 reads as never having read a page.
+
+**Wrong notes** (§6.4) add another such field: per chord or scale, up to four mistakes, each
+as the wrong notes made together (semitones above the root, right and played) with how often
+and the right answers since. A fixed one is dropped, so it stays small. Absent reads as none.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands

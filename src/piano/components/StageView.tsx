@@ -8,6 +8,7 @@ import {
   SONG_STEPS,
   songInKey,
   type SessionMode,
+  type HabitWords,
   type Side,
 } from '../practice'
 import { keyName } from '../theory'
@@ -70,6 +71,7 @@ export function StageView({
   const awaitingReady = usePractice((s) => s.awaitingReady)
   const ready = usePractice((s) => s.ready)
   const earPreview = usePractice((s) => s.earPreview)
+  const watchFor = usePractice((s) => s.watchFor)
   const done = usePractice((s) => s.done)
   const sessionLength = usePractice((s) => s.sessionLength)
   const sessionActiveMs = usePractice((s) => s.sessionActiveMs)
@@ -231,6 +233,7 @@ export function StageView({
             side={side}
             mode={mode}
             preview={earPreview}
+            watchFor={watchFor}
             onReady={ready}
           />
         ) : mode === 'songsByEar' ? (
@@ -255,11 +258,13 @@ function ReadyPanel({
   side,
   mode,
   preview,
+  watchFor,
   onReady,
 }: {
   side: Side
   mode: SessionMode
   preview: EarPreview | null
+  watchFor: readonly HabitWords[]
   onReady: () => void
 }) {
   return (
@@ -279,7 +284,23 @@ function ReadyPanel({
             : `Tap here or play any note — the timer starts with the first ${noun(side, 1)}.`}
       </span>
       {preview !== null && <EarSamples preview={preview} />}
+      {watchFor.length > 0 && <WatchFor habits={watchFor} />}
     </button>
+  )
+}
+
+// The wrong notes that keep coming back on what is about to be dealt (§6.4):
+// said here, before the clock, and never at the prompt itself.
+function WatchFor({ habits }: { habits: readonly HabitWords[] }) {
+  return (
+    <span className="mt-4 flex flex-col items-center gap-1.5 text-lg text-ink-soft">
+      <span className="text-sm font-bold text-warn">Watch for</span>
+      {habits.map(({ name, reminder }) => (
+        <span key={`${name} ${reminder}`}>
+          <b className="text-ink">{name}:</b> {reminder}
+        </span>
+      ))}
+    </span>
   )
 }
 

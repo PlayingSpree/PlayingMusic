@@ -17,10 +17,14 @@ import {
   comboKeyBucket,
   comboLabel,
   handLabel,
+  habitsIn,
+  habitWords,
   handStandings,
   heardLately,
+  itemSide,
   rankMostImproved,
   rankWorstCombos,
+  RIGHTS_TO_CLEAR,
   soundLabel,
   type HandStanding,
   type HeardSound,
@@ -33,6 +37,7 @@ import { useLibrary } from '../store/libraryStore'
 import { usePractice } from '../store/practiceStore'
 import { noun, Noun } from './sides'
 import { shortDate } from './shortDate'
+import { WrongNotes } from './WrongNotes'
 import { StatCard, TrendChart, type TrendDay } from './trends'
 import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import { cx } from '../../shared/ui/cx'
@@ -68,7 +73,7 @@ export function ProgressView({
 
   const data = useMemo(() => {
     const library = voicingLibrary(customRules)
-    const { dailyRecords, comboStats } = appStorage.state
+    const { dailyRecords, comboStats, wrongNotes } = appStorage.state
     const sideRecords = recordsForSide(dailyRecords, side)
     const todayKey = localDateKey(new Date())
     const trendKeys = lastDateKeys(todayKey, TREND_DAYS)
@@ -149,6 +154,9 @@ export function ProgressView({
       })),
       hands: standings.some((s) => s.played > 0) ? standings : null,
       heard: side === 'chords' ? heardLately(allRows, library) : [],
+      habits: habitsIn(wrongNotes)
+        .filter(({ items }) => itemSide(items[0] ?? '') === side)
+        .flatMap((habit) => habitWords(habit) ?? []),
       empty: allRecords.length === 0 && combos.length === 0,
     }
   }, [goalMinutes, customRules, side])
@@ -209,6 +217,21 @@ export function ProgressView({
             )}
 
             {data.heard.length > 0 && <ByEarCard heard={data.heard} />}
+
+            {data.habits.length > 0 && (
+              <Card
+                className="flex flex-col gap-2 px-[18px] py-4"
+                aria-label="What you play instead"
+              >
+                <div className="flex flex-col">
+                  <b className="text-base">What you play instead</b>
+                  <span className="text-xs text-ink-muted">
+                    Gone once you play it right {RIGHTS_TO_CLEAR} times
+                  </span>
+                </div>
+                <WrongNotes habits={data.habits} />
+              </Card>
+            )}
 
             <div className="grid gap-3 lg:grid-cols-2">
               <TrendChart

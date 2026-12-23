@@ -15,6 +15,7 @@ import {
 } from './stats'
 import type { HeardSound, MixedUpPair } from './earSounds'
 import type { HeardNumeral, NumeralMixUps } from './hiddenSongs'
+import type { ReportWrongNotes } from './wrongNotes'
 import {
   MODE_POLICY,
   summarizeSession,
@@ -212,6 +213,8 @@ export interface SessionReport {
   increment: { prompts: number; activeMinutes: number }
   passedLabels: string[]
   shaky: ShakyChord[]
+  // Null when the session has none to tell of (§6.4).
+  wrongNotes: ReportWrongNotes | null
   unlocked: ReportUnlock | null
   learn: ReportLearn | null
   ear: ReportEar | null
@@ -240,6 +243,7 @@ export interface SessionReportInput {
   songsByEar?: ReportSongsByEar | null
   // Smooth only: changes that first went to the right chord farther off.
   farther?: number
+  wrongNotes?: ReportWrongNotes | null
   // The session's chords and the preset's benched ones, for the §5.2 offer.
   chords: readonly ReportChord[]
   setAside: readonly { chordKey: string; label: string }[]
@@ -323,6 +327,7 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
     increment: input.increment,
     passedLabels: [...input.passedLabels],
     shaky,
+    wrongNotes: input.wrongNotes ?? null,
     unlocked: input.unlocked,
     learn: MODE_POLICY[input.mode].hasLearnLoop ? (input.learn ?? null) : null,
     ear: MODE_POLICY[input.mode].byEar ? (input.ear ?? null) : null,

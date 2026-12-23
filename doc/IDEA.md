@@ -11,7 +11,6 @@ Nothing is waiting in line: what was here is built.
 
 ## Small, any time
 
-- "What you play instead": name the wrong notes that keep coming back
 - Preset revamp: a preset page and maker
 
 ## Later

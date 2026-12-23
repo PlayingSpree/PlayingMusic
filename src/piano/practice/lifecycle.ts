@@ -17,6 +17,7 @@ import {
   smoothHint,
   smoothMatches,
 } from './smooth'
+import { HEAR_OUT_MS, readWrongNotes, type WrongNote } from './wrongNotes'
 
 // The §6.2 attempt lifecycle as an explicit state machine — pure TS, no
 // DOM/MIDI; timers are plain setTimeout/clearTimeout so tests drive it with
@@ -73,6 +74,8 @@ export interface LifecycleHost {
   onSound?(sound: EarSound | null): void
   // By ear: the hidden chord was taken for another one (§6.7).
   onMixUp?(mixUp: MixUp): void
+  // A miss put these in place of right notes (§6.4, What you play instead).
+  onWrongNotes?(wrong: readonly WrongNote[]): void
 }
 
 export class AttemptLifecycle {
@@ -89,6 +92,9 @@ export class AttemptLifecycle {
   private hint: Hint | null = null
   private stallTimer: ReturnType<typeof setTimeout> | null = null
   private advanceTimer: ReturnType<typeof setTimeout> | null = null
+  // The keys of the prompt's first miss while its shape is still landing.
+  private landing: Set<number> | null = null
+  private landingTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(host: LifecycleHost) {
     this.host = host
@@ -107,6 +113,7 @@ export class AttemptLifecycle {
   promptShown(prompt: Prompt): void {
     this.clearStall()
     this.clearAdvance()
+    this.clearLanding()
     this.prompt = prompt
     this.shownAt = this.host.now()
     this.missCount = 0
@@ -120,6 +127,7 @@ export class AttemptLifecycle {
 
   heldChange(held: ReadonlySet<number>): void {
     this.held = held
+    this.hearOut(held)
     switch (this.phase) {
       case 'idle':
       case 'advancing': // notes during the advance window are ignored (step 2)
@@ -152,6 +160,7 @@ export class AttemptLifecycle {
   stop(): void {
     this.clearStall()
     this.clearAdvance()
+    this.clearLanding()
     this.prompt = null
     this.phase = 'idle'
     this.reactionMs = null
@@ -215,6 +224,31 @@ export class AttemptLifecycle {
       : computeHint(stage, this.held, this.prompt, settings)
     this.phase = 'missed'
     this.emit()
+    // Only the first miss is what the player took the answer to be; after it
+    // they are searching. It lands on the first wrong key, before the rest.
+    if (this.missCount > 1) return
+    this.landing = new Set(this.held)
+    this.landingTimer = setTimeout(() => this.landed(), HEAR_OUT_MS)
+  }
+
+  private hearOut(held: ReadonlySet<number>): void {
+    if (this.landing === null) return
+    if (held.size === 0) this.landed()
+    else held.forEach((note) => this.landing?.add(note))
+  }
+
+  private landed(): void {
+    const { landing, prompt } = this
+    this.clearLanding()
+    if (landing === null || prompt === null) return
+    const wrong = readWrongNotes(landing, prompt)
+    if (wrong.length > 0) this.host.onWrongNotes?.(wrong)
+  }
+
+  private clearLanding(): void {
+    if (this.landingTimer !== null) clearTimeout(this.landingTimer)
+    this.landingTimer = null
+    this.landing = null
   }
 
   private clearStall(): void {
