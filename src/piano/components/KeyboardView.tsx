@@ -209,19 +209,20 @@ export function Keys({
   // The keyboard is a visual instrument display; its per-key marks are
   // redundant with the feedback line's role="status" text, so screen
   // readers get one labeled image instead of ~60 unlabeled divs.
+  // Where the screen is too narrow the keys are, too: a marked one must be seen.
   return (
-    <div className="flex justify-center overflow-x-auto">
+    <div className="flex justify-center">
       <div
         role="img"
         aria-label="On-screen keyboard showing held and highlighted keys"
-        className="flex rounded-2xl border-2 border-card-border bg-keybed p-2 shadow-hard"
+        className="flex min-w-0 rounded-2xl border-2 border-card-border bg-keybed p-2 shadow-hard"
       >
         {whiteKeys(range).map((midi) => {
           const sharp = midi + 1
           const hasSharp =
             HAS_SHARP.has(pitchClass(midi)) && sharp <= range.high
           return (
-            <div key={midi} className="relative">
+            <div key={midi} className="relative w-8 min-w-0 sm:w-9">
               <Key
                 midi={midi}
                 state={keyState(midi, marks)}
@@ -284,8 +285,8 @@ function Key({
 }) {
   const base =
     color === 'white'
-      ? `h-36 w-8 rounded-b border border-[#41466e] sm:w-9 ${KEY_BG.white[state]}`
-      : `absolute right-0 top-0 z-10 h-[5.5rem] w-5 translate-x-1/2 rounded-b shadow-[0_0_0_1px_var(--color-keybed)] ${KEY_BG.black[state]}`
+      ? `h-36 rounded-b border border-[#41466e] ${KEY_BG.white[state]}`
+      : `absolute right-0 top-0 z-10 h-[5.5rem] w-5/8 max-w-5 translate-x-1/2 rounded-b shadow-[0_0_0_1px_var(--color-keybed)] ${KEY_BG.black[state]}`
   // Dark marks on light keys, light marks on dark keys (Tailwind needs the
   // class names spelled out in full to see them).
   const onWhite = color === 'white'

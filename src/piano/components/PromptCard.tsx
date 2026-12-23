@@ -39,6 +39,13 @@ const CHORD_NAME_SIZE_CLASSES: Record<ChordNameSize, string> = {
   xl: 'text-8xl sm:text-9xl',
 }
 
+// A scale's name has long words (Mixolydian), which these sizes would push off
+// both sides of a phone.
+const SCALE_NAME_CAPS: Partial<Record<ChordNameSize, string>> = {
+  lg: 'max-sm:text-[min(4.5rem,18.5vw)]',
+  xl: 'max-sm:text-[min(6rem,18.5vw)]',
+}
+
 // The inline next-2 preview (§7.3) scales with the name so it stays readable
 // from the same distance — the next one larger than the one after it.
 const PREVIEW_NEXT: Record<ChordNameSize, string> = {
@@ -149,6 +156,7 @@ export function PromptCard() {
             className={cx(
               'font-extrabold tracking-tight',
               CHORD_NAME_SIZE_CLASSES[chordNameSize],
+              prompt.kind === 'scale' && SCALE_NAME_CAPS[chordNameSize],
             )}
           >
             {named ? (

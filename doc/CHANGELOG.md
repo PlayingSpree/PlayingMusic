@@ -9,6 +9,11 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.19.2 — 2026-12-23 — Stages fit a phone
+
+- On a phone, Learn's **End** is back on the screen, the on-screen keyboard shows all of its
+  keys, and long scale names no longer run off the sides (PIANO.md §7.3).
+
 ## 1.19.1 — 2026-12-23 — Smooth asks every passed chord
 
 - **Smooth** keeps every passed chord coming up. With three or four chords it could settle

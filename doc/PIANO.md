@@ -2076,6 +2076,7 @@ counts a new progression in).
   its progress and marks, and the held keys, map back into it, so the keyboard
   never jumps mid-rep. Runs also show the run's progress and, in Learn, the next
   key, and a shown run's thumb keys carry a `1` (§6.6).
+  On a screen too narrow for it the keys narrow, so that no marked one is ever off the edge.
 - **Feedback**: a pill under the prompt — correct flash + reaction time + optional
   chime, auto-advance (default 800 ms). A Practice-mode answer past the **slow
   bar** turns the flash amber and adds a **`· slow`** chip. The bar is not a

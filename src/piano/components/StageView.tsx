@@ -142,7 +142,8 @@ export function StageView({
       <header
         className={cx(
           'flex items-center gap-3.5 px-6 py-4',
-          mode === 'song' && 'flex-wrap', // its chips are too many for a phone
+          // Their chips are too many for a phone.
+          (mode === 'song' || learning) && 'flex-wrap',
         )}
       >
         <RaisedButton variant="raised" size="sm" onClick={onOpenSheet}>
@@ -222,7 +223,12 @@ export function StageView({
           </>
         )}
 
-        <RaisedButton variant="outline" size="sm" onClick={onEnd}>
+        <RaisedButton
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          onClick={onEnd}
+        >
           End
         </RaisedButton>
       </header>
