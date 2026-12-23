@@ -238,7 +238,7 @@ function describeBackup(backup: AppBackup): string {
   const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`
   const parts = [
     piano &&
-      `chords, scales & reading: ${days(Object.keys(piano.dailyRecords).length)}`,
+      `chords, scales, reading & Course: ${days(Object.keys(piano.dailyRecords).length)}`,
     melodies && `melodies: ${days(Object.keys(melodies.dailyRecords).length)}`,
     pieces && `pieces: ${pieces.state.pieces.length}`,
   ].filter(Boolean)
@@ -263,7 +263,7 @@ function describeRestore(backup: AppBackup): string {
     )
   }
   const sides = piano
-    ? 'Restoring replaces the Chords, Scales and Reading progress, settings and custom presets in this browser. Pieces and Melodies stay as they are.'
-    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales, Reading and Pieces stay as they are.'
+    ? 'Restoring replaces the Chords, Scales, Reading and Course progress, settings and custom presets in this browser. Pieces and Melodies stay as they are.'
+    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales, Reading, Course and Pieces stay as they are.'
   return sides + goalLine
 }

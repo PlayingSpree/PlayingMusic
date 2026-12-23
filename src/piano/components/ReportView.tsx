@@ -12,7 +12,6 @@ import {
   type ReportSongsByEar,
   type ReportWrongNotes,
   type SessionReport,
-  type Side,
 } from '../practice'
 import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import { cx } from '../../shared/ui/cx'
@@ -138,7 +137,7 @@ export function ReportView({
         )}
 
         {report.unlocked !== null && (
-          <UnlockBanner side={side} unlocked={report.unlocked} />
+          <UnlockBanner unlocked={report.unlocked} />
         )}
 
         {report.suggestion !== null && (
@@ -466,10 +465,8 @@ function StatCard({
 }
 
 function UnlockBanner({
-  side,
   unlocked,
 }: {
-  side: Side
   unlocked: NonNullable<SessionReport['unlocked']>
 }) {
   const pct =
@@ -488,8 +485,10 @@ function UnlockBanner({
             style={{ width: `${pct}%` }}
           />
         </div>
-        {unlocked.unlocked} / {unlocked.total} — bring every unlocked{' '}
-        {noun(side, 1)} to a good grade to open more
+        {unlocked.unlocked} / {unlocked.total}
+        {unlocked.unlocked < unlocked.total
+          ? ' — each pass opens the next'
+          : ' — all open'}
       </div>
     </Card>
   )

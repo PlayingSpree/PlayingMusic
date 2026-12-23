@@ -3,7 +3,8 @@
 The piano side of PlayingMusic, formerly the app PlayingChord: practicing piano chords
 and scales with a MIDI keyboard. The app shows a random chord or scale from a chosen
 preset, the user plays it on their connected MIDI keyboard, and the app validates the
-input and moves on to the next one.
+input and moves on to the next one. **Reading** (§6.8), **Pieces** (§6.9) and **Course**
+(§6.11) stand beside the two, each with a tab and rules of its own.
 
 [DESIGN.md](DESIGN.md) covers what the whole app shares — Home's frame, the daily goal
 and streak, saved data, platform — and carries the spec version. "The app" below means
@@ -36,7 +37,8 @@ this side. Version numbers below are PlayingChord's own, in
   unlock gate and its narrows, to a chosen length) — and **Song**
   (a real progression in a key, or 2–4 random chords from the active preset's pool, looped
   to a metronome — the bar boundary judges, not the player's success; §6.5) — and **Ear** (a passed chord is
-  played, not named, and the player plays it back; §6.7) — and **Smooth** (each passed
+  played, not named, and the player plays it back; §6.7), **Songs by ear** (a hidden song
+  found chord by chord; §6.7) — and **Smooth** (each passed
   chord in the inversion nearest to the last; §6.10). Free practice keeps a
   **worst chords only** toggle (replacing the old review mode) — plus subtle
   miss-weighting always.
@@ -105,7 +107,7 @@ this side. Version numbers below are PlayingChord's own, in
 - No melody training here — that is the Melodies side ([MELODIES.md](MELODIES.md)).
 - Scales are *recall* (knowing the notes of a key), not technique: fingering is shown but
   can't be seen over MIDI, so it is never judged, and neither is evenness (§3.6). Reading
-  does judge rhythm (§6.8), because there it is written on the page.
+  and Course do judge rhythm (§6.8, §6.11), because there it is part of what is asked.
 - No library of songs, and no editing of scores: the player brings the file (§6.9), and
   whatever wrote it is where it gets changed.
 - No hand-split drills (e.g. "left hand plays the root, right hand plays the chord") — a
@@ -1620,7 +1622,8 @@ the beat instead of following the player.
 - **A note that goes by, or a wrong key, is a slip.** The note turns red with an ✕ on it, and
   its bar gets its mark. A note played up to a second out of its time is one slip in its own
   bar, not a second one where it landed; a wrong key is one where it was played, though the
-  next bar may have that note. There is no early or late: it counts or it doesn't.
+  next bar may have that note. It counts or it doesn't;
+  how early or late it was is an option (below) and marks nothing.
 - **Whoever gets lost joins back in anywhere.** What went by is marked once they play on. Who
   stops for good isn't marked for the bars after, and a pass without a single key marks
   nothing and stands still, or a loop would click on in an empty room.
@@ -2587,8 +2590,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
 
 ### 7.6 Goals, streaks & settings
 
-- **Goals & streaks** are the whole app's (DESIGN.md §3): chords, scales, reading, pieces
-  and melodies meet one goal and keep one streak. What this side counts as **active minutes** is any
+- **Goals & streaks** are the whole app's (DESIGN.md §3): chords, scales, reading, Course,
+  pieces and melodies meet one goal and keep one streak. What this side counts as **active minutes** is any
   playing: the gaps between held-note changes, up to 30 seconds each, in a session or
   not. Shown on Home, in the Report's goal line, and detailed in Progress.
 - **Settings** (a tab of the app's Settings, grouped into cards: Sound / Notation /

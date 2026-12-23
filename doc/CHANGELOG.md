@@ -9,6 +9,12 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.24.1 — 2026-12-23 — Small disagreements between the parts
+
+- The restore text says that Course's progress is replaced too.
+- The Report's unlock line says the same rule as Home, *each pass opens the next*, and *all
+  open* when nothing is left (PIANO.md §7.4).
+
 ## 1.24.0 — 2026-12-23 — Course: inversions and the remaining chords
 
 - **Course** goes on to sections 3, 4 and 5: ten more lessons (PIANO.md §6.11).
