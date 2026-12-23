@@ -13,7 +13,7 @@ import type { PatternVoicingRule } from './voicingRules'
 // pitch class for a specific chord. Odd degree classes — 1/3/5/7, root
 // through seventh — must come from the chord's own quality (a triad has no
 // 7th, so degree 7 is unsatisfiable on it: undefined, same "incompatible
-// pairing" the preset editor already warns about for constraint rules).
+// pairing" the preset maker already warns about for constraint rules).
 // Even degree classes — 2/4/6, the "color" degrees also spelled 9/11/13 —
 // use the chord's own interval when it has one (a dom9's 9th, a maj6's 6th)
 // and otherwise fall back to the plain major scale above the root, so e.g.

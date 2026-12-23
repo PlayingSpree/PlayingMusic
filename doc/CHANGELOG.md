@@ -9,6 +9,24 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.19.0 — 2026-12-23 — Presets page and maker
+
+- **Change** on Home opens the new **Presets** page: every preset under what it teaches,
+  with a line on what is in it and how many of its chords are passed. A tap picks it, so
+  picking one and starting is three clicks, one fewer than before (PIANO.md §7.7).
+- **→** beside a preset, or **All chords →** on Home, opens the preset's own page: all its
+  chords in the order they open, with letters, new, set aside and locked. Tap one to set it
+  aside, bring it back or open it. This replaces *Edit pool*. Start and *Show what I know*
+  are there too.
+- **+ Your own** makes a preset from chords you play or type (`Am F C G`), by chord type and
+  root, or by key. No name needed. Pressing a key picks a root, for scales too. Any preset
+  can be copied and changed, and the copy keeps what you have passed.
+- Setting a chord aside, resetting a preset's progress and deleting a preset can be undone.
+- Editing a voicing says which passed chords it takes out of your presets.
+- Settings no longer lists presets and voicings: custom voicings are made in the maker, and
+  export and import are at the bottom of the Presets page. The session sheet, now under
+  **Options** on Home, picks from the same list.
+
 ## 1.18.0 — 2026-12-23 — Pieces in time
 
 - Pieces: **In time** beside *Waits for me*. One bar is counted in, a metronome clicks, and

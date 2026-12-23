@@ -1,13 +1,11 @@
-// UI components (PIANO.md §7, §8). The v9 primitives (ui.tsx) are imported
-// directly where used — kept out of this barrel because it also re-exports the
-// legacy fields.tsx, which still defines a Toggle/Chip of its own.
+// UI components (PIANO.md §7, §8).
 export * from './MidiGate'
 export * from './DevicePicker'
 export * from './PromptCard'
 export * from './KeyboardView'
 export * from './PianoSettings'
 export * from './VoicingBuilder'
-export * from './PresetEditor'
+export * from './PresetsView'
 export * from './fields'
 export * from './PianoHome'
 export * from './SessionSheet'

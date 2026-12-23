@@ -320,7 +320,7 @@ export function setAsideChord(
 }
 
 // Opens a chord for play, whichever way it is closed (§5.2) — the single
-// action behind Home's *Bring back* and *Unlock now*. A set-aside chord drops
+// action behind the preset page's 💤 and 🔒 (§7.7). A set-aside chord drops
 // off that list; a not-yet-reached one drags the unlock frontier forward to
 // cover it, which opens every chord before it too (the frontier is a prefix,
 // §5.1) — the caller says so on the control rather than doing it silently.

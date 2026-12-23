@@ -1,48 +1,27 @@
-import { useRef, useState } from 'react'
-import { BUILT_IN_VOICING_RULES, type VoicingRule } from '../theory'
 import {
-  builtInPresets,
-  builtInScalePresets,
   CHORD_NAME_SIZES,
   DAILY_CAP_MINUTES,
   DAILY_CHORD_SHARES,
   LEARNING_AT_ONCE,
-  describeVoicingRule,
   MAX_DELAY_MS,
-  poolChords,
   type ChordNameSize,
-  isScalePreset,
-  poolScales,
-  type Preset,
 } from '../practice'
-import type { ImportResult } from '../storage'
 import { useSettings } from '../store/settingsStore'
-import { useLibrary } from '../store/libraryStore'
 import { practiceStore } from '../store/practiceStore'
 import { DevicePicker } from './DevicePicker'
-import { VoicingBuilder } from './VoicingBuilder'
-import { PresetEditor } from './PresetEditor'
 import { ChordHandChips, FingeringToggle, ScaleHandChips } from './HandControls'
 import { Card, Chip, Stepper, Toggle } from '../../shared/ui/ui'
-import { saveFile } from '../../shared/ui/saveFile'
 import { cx } from '../../shared/ui/cx'
 import { formatMinutes } from './daily'
 
 // The piano side's settings (PIANO.md §7.6), a tab of the app's Settings,
 // grouped into cards: Sound / Notation / Matching & timing / Daily practice &
-// unlocks / Voicing rules / Presets / Preset library. The daily goal and the
-// backup are the app's (DESIGN.md §2). Mode sub-settings and the session
+// unlocks. The daily goal and the backup are the app's (DESIGN.md §2), and the
+// presets have a page of their own (§7.7). Mode sub-settings and the session
 // length live in the session sheet (§7.2), not here — except daily practice's
 // cap, since daily isn't started from the sheet (§5.3).
 
-type Editing =
-  | { kind: 'rule'; rule: VoicingRule | null } // null = new
-  | { kind: 'preset'; preset: Preset | null }
-  | null
-
 export function PianoSettings() {
-  const [editing, setEditing] = useState<Editing>(null)
-
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3 text-sm font-semibold text-ink-soft">
@@ -56,18 +35,6 @@ export function PianoSettings() {
         <MatchingSection />
         <DailySection />
       </div>
-
-      <VoicingRulesSection
-        editing={editing?.kind === 'rule' ? editing : null}
-        onEdit={(rule) => setEditing({ kind: 'rule', rule })}
-        onClose={() => setEditing(null)}
-      />
-      <PresetsSection
-        editing={editing?.kind === 'preset' ? editing : null}
-        onEdit={(preset) => setEditing({ kind: 'preset', preset })}
-        onClose={() => setEditing(null)}
-      />
-      <LibrarySection />
     </div>
   )
 }
@@ -369,275 +336,5 @@ function DailySection() {
         the drill at once
       </p>
     </SettingsCard>
-  )
-}
-
-function LibraryRow({
-  name,
-  detail,
-  onEdit,
-  onResetProgress,
-}: {
-  name: string
-  detail: string
-  onEdit?: () => void
-  onResetProgress?: () => void
-}) {
-  return (
-    <li className="flex items-center justify-between gap-3 border-b border-track py-2 last:border-0 text-sm">
-      <div className="min-w-0">
-        <span className="font-semibold text-ink">{name}</span>
-        <span className="ml-2 font-semibold text-ink-muted">· {detail}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        {onResetProgress && (
-          <SmallButton
-            onClick={onResetProgress}
-            title="Restart this preset's unlocks at the first few"
-          >
-            Reset progress
-          </SmallButton>
-        )}
-        {onEdit ? (
-          <SmallButton onClick={onEdit}>Edit</SmallButton>
-        ) : (
-          <span className="text-xs text-ink-faint">built-in</span>
-        )}
-      </div>
-    </li>
-  )
-}
-
-function SmallButton({
-  onClick,
-  title,
-  children,
-}: {
-  onClick: () => void
-  title?: string
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className="rounded-[10px] border-2 border-muted-border px-3 py-1 text-xs font-semibold text-ink-soft transition-colors hover:text-ink"
-    >
-      {children}
-    </button>
-  )
-}
-
-function VoicingRulesSection({
-  editing,
-  onEdit,
-  onClose,
-}: {
-  editing: { kind: 'rule'; rule: VoicingRule | null } | null
-  onEdit: (rule: VoicingRule | null) => void
-  onClose: () => void
-}) {
-  const customRules = useLibrary((s) => s.customRules)
-  return (
-    <SettingsCard
-      title="Voicing rules"
-      hint="two-hand patterns or bass/span/doubling specs (§3.3)"
-    >
-      {editing ? (
-        <VoicingBuilder rule={editing.rule} onClose={onClose} />
-      ) : (
-        <>
-          <ul className="flex flex-col">
-            {BUILT_IN_VOICING_RULES.map((rule) => (
-              <LibraryRow
-                key={rule.id}
-                name={rule.name}
-                detail={describeVoicingRule(rule)}
-              />
-            ))}
-            {customRules.map((rule) => (
-              <LibraryRow
-                key={rule.id}
-                name={rule.name}
-                detail={describeVoicingRule(rule)}
-                onEdit={() => onEdit(rule)}
-              />
-            ))}
-          </ul>
-          <SmallButton onClick={() => onEdit(null)}>+ New rule</SmallButton>
-        </>
-      )}
-    </SettingsCard>
-  )
-}
-
-function describePreset(preset: Preset): string {
-  if (isScalePreset(preset)) {
-    const scales = poolScales(preset.pool).length
-    const shapes = preset.shapeIds.length
-    return `${scales} scale${scales === 1 ? '' : 's'} × ${shapes} shape${shapes === 1 ? '' : 's'}`
-  }
-  const chords = poolChords(preset.pool).length
-  const rules = preset.voicingIds.length
-  return `${chords} chord${chords === 1 ? '' : 's'} × ${rules} rule${rules === 1 ? '' : 's'}`
-}
-
-function PresetsSection({
-  editing,
-  onEdit,
-  onClose,
-}: {
-  editing: { kind: 'preset'; preset: Preset | null } | null
-  onEdit: (preset: Preset | null) => void
-  onClose: () => void
-}) {
-  const customPresets = useLibrary((s) => s.customPresets)
-  const resetProgress = (presetId: string) =>
-    practiceStore.getState().resetPresetProgress(presetId)
-  // Both kinds, under their own headings, whichever side Home is on (§7.6):
-  // Settings is where everything is managed, and a filtered list would make
-  // a scale preset seem to vanish while the app sits on Chords.
-  const groups = [
-    {
-      title: 'Chords',
-      builtIns: builtInPresets() as readonly Preset[],
-      customs: customPresets.filter((p) => !isScalePreset(p)),
-    },
-    {
-      title: 'Scales',
-      builtIns: builtInScalePresets() as readonly Preset[],
-      customs: customPresets.filter(isScalePreset),
-    },
-  ]
-
-  return (
-    <SettingsCard title="Presets" hint="what the generator draws from (§4)">
-      {editing ? (
-        <PresetEditor preset={editing.preset} onClose={onClose} />
-      ) : (
-        <>
-          {groups.map((group) => (
-            <div key={group.title} className="flex flex-col">
-              <span className="pt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">
-                {group.title}
-              </span>
-              <ul className="flex flex-col">
-                {group.builtIns.map((preset) => (
-                  <LibraryRow
-                    key={preset.id}
-                    name={preset.name}
-                    detail={describePreset(preset)}
-                    onResetProgress={() => resetProgress(preset.id)}
-                  />
-                ))}
-                {group.customs.map((preset) => (
-                  <LibraryRow
-                    key={preset.id}
-                    name={preset.name}
-                    detail={describePreset(preset)}
-                    onEdit={() => onEdit(preset)}
-                    onResetProgress={() => resetProgress(preset.id)}
-                  />
-                ))}
-              </ul>
-            </div>
-          ))}
-          <SmallButton onClick={() => onEdit(null)}>+ New preset</SmallButton>
-        </>
-      )}
-    </SettingsCard>
-  )
-}
-
-// Hands the browser a JSON file to save.
-function LibrarySection() {
-  return (
-    <SettingsCard
-      title="Preset library"
-      hint="share custom presets and voicing rules — an import merges into yours"
-    >
-      <LibraryTransferRow />
-    </SettingsCard>
-  )
-}
-
-function LibraryTransferRow() {
-  const customRules = useLibrary((s) => s.customRules)
-  const customPresets = useLibrary((s) => s.customPresets)
-  const exportJson = useLibrary((s) => s.exportJson)
-  const importJson = useLibrary((s) => s.importJson)
-  const fileInput = useRef<HTMLInputElement>(null)
-  const [result, setResult] = useState<ImportResult | null>(null)
-
-  const onFile = async (file: File | undefined) => {
-    if (!file) return
-    setResult(importJson(await file.text()))
-  }
-
-  const empty = customRules.length === 0 && customPresets.length === 0
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="w-16 text-sm text-ink-soft">Library</span>
-        <SmallButton
-          onClick={() =>
-            void saveFile(exportJson(), 'playingmusic-library.json')
-          }
-          title={empty ? 'Nothing custom to export yet' : undefined}
-        >
-          Export library
-        </SmallButton>
-        <SmallButton onClick={() => fileInput.current?.click()}>
-          Import…
-        </SmallButton>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,application/json"
-          className="hidden"
-          aria-label="Import library file"
-          onChange={(e) => {
-            void onFile(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-      </div>
-      {result && <ImportReport result={result} />}
-    </div>
-  )
-}
-
-function ImportReport({ result }: { result: ImportResult }) {
-  if (!result.ok) {
-    return <p className="text-sm text-danger">✘ {result.error}</p>
-  }
-  const { plan } = result
-  const added = plan.presets.length + plan.voicingRules.length
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      <p className="text-primary-light">
-        ✔ Imported {plan.presets.length} preset
-        {plan.presets.length === 1 ? '' : 's'}, {plan.voicingRules.length}{' '}
-        voicing rule{plan.voicingRules.length === 1 ? '' : 's'}
-        {added === 0 ? ' (nothing new)' : ''}
-      </p>
-      {plan.alreadyPresent.length > 0 && (
-        <p className="text-ink-muted">
-          Already present: {plan.alreadyPresent.join(', ')}
-        </p>
-      )}
-      {plan.conflicts.length > 0 && (
-        <p className="text-info-light">
-          ⚠ Conflicts (kept your version): {plan.conflicts.join(', ')}
-        </p>
-      )}
-      {plan.invalid > 0 && (
-        <p className="text-ink-muted">
-          {plan.invalid} invalid entr{plan.invalid === 1 ? 'y' : 'ies'} skipped
-        </p>
-      )}
-    </div>
   )
 }

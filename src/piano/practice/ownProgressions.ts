@@ -47,7 +47,10 @@ const NOT_CHORDS = /^(?:[/:.]+|-)$/ // rhythm slashes, repeat dots, a lone dash
 
 // Chords are a bar each, until a line has bar lines: then what stands between
 // two of them is one bar. % is the bar before again, and x2 the line again.
-export function readProgression(text: string): ReadProgression {
+export function readProgression(
+  text: string,
+  maxChords = MAX_OWN_CHORDS,
+): ReadProgression {
   const bars: TextChord[][] = []
   const problems: TextProblem[] = []
   let lineStart = 0
@@ -75,7 +78,7 @@ export function readProgression(text: string): ReadProgression {
           })
         }
         // Past the limit already says too long; no need to build all of x9999.
-        for (let i = 1; i < times && bars.length <= MAX_OWN_CHORDS; i++) {
+        for (let i = 1; i < times && bars.length <= maxChords; i++) {
           bars.push(...lineBars)
         }
         bar = null
@@ -93,9 +96,9 @@ export function readProgression(text: string): ReadProgression {
     lineStart += line.length + 1
   }
   const count = bars.flat().length
-  if (count > MAX_OWN_CHORDS) {
+  if (count > maxChords) {
     problems.push({
-      message: `Too long: a progression holds up to ${MAX_OWN_CHORDS} chords.`,
+      message: `Too long: up to ${maxChords} chords.`,
     })
   }
   return { bars, problems }

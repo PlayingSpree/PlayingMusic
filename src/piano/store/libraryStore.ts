@@ -51,7 +51,8 @@ export interface LibraryStoreState {
   // Add or replace (by id). False when the item didn't survive
   // sanitizing — the editors validate first, so that's a bug guard.
   saveRule(rule: VoicingRule): boolean
-  savePreset(preset: Preset): boolean
+  // `at` is where a deleted preset stood, to put it back there.
+  savePreset(preset: Preset, at?: number): boolean
   saveProgression(progression: OwnProgression): boolean
   // False when the rule is still referenced by a custom preset: deletion is
   // blocked (§4 presets reference rules by id), edit the presets first.
@@ -107,10 +108,17 @@ export function createLibraryStore(
         return true
       },
 
-      savePreset(preset: Preset): boolean {
-        const [clean] = sanitizeCustomPresets([preset], get().customRules)
+      savePreset(preset: Preset, at?: number): boolean {
+        const { customRules, customPresets } = get()
+        const [clean] = sanitizeCustomPresets([preset], customRules)
         if (!clean) return false
-        commit(get().customRules, upsert(get().customPresets, clean))
+        const isNew = customPresets.every((entry) => entry.id !== clean.id)
+        commit(
+          customRules,
+          isNew && at !== undefined
+            ? customPresets.toSpliced(at, 0, clean)
+            : upsert(customPresets, clean),
+        )
         return true
       },
 

@@ -1,24 +1,17 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { RaisedButton, SectionLabel } from '../../shared/ui/ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { RaisedButton } from '../../shared/ui/ui'
 import { cx } from '../../shared/ui/cx'
-import { windowInUse } from '../../shared/windowInUse'
 import {
-  addChord,
   barsInKey,
-  captureChord,
   guessKey,
   MIN_OWN_CHORDS,
-  nameChord,
   newLibraryId,
-  NO_CAPTURE,
   numeralName,
   OWN_PROGRESSION_PREFIX,
   progressionText,
   readProgression,
-  removeLastChord,
   songChordsInKey,
   songChordLabel,
-  type TextProblem,
 } from '../practice'
 import {
   ALL_PITCH_CLASSES,
@@ -28,13 +21,9 @@ import {
   type OwnProgression,
 } from '../theory'
 import { libraryStore } from '../store/libraryStore'
-import { midiStore } from '../store/midiStore'
 import { settingsStore } from '../store/settingsStore'
-
-const MAX_PROBLEMS_SHOWN = 3
-
-const FIELD_CLASS =
-  'w-full min-w-0 rounded-[14px] border-2 border-card-border bg-surface px-3.5 py-2.5 text-ink placeholder:text-ink-faint'
+import { ChordText } from './ChordText'
+import { FIELD_CLASS } from './fields'
 
 const keyId = ({ key, mode }: Key) => `${key}:${mode}`
 
@@ -60,34 +49,12 @@ export function ProgressionEditor({
   const [name, setName] = useState(
     own === null || own.name === numeralName(own.bars) ? '' : own.name,
   )
-  const [unheard, setUnheard] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const helpId = useId()
-  const textRef = useRef<HTMLTextAreaElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)
-
-  // The keyboard writes into the same text. Every window hears it, so only the
-  // one in use listens (DESIGN.md §3).
-  useEffect(() => {
-    let capture = NO_CAPTURE
-    return midiStore.subscribe((state, prev) => {
-      if (state.heldNotes === prev.heldNotes || !windowInUse()) return
-      const step = captureChord(capture, prev.heldNotes, state.heldNotes)
-      capture = step.capture
-      if (step.played === null) return
-      const named = nameChord(step.played)
-      setUnheard(named.ok ? null : named.message)
-      if (named.ok) setText((current) => addChord(current, named.name))
-    })
-  }, [])
 
   // In a long one, what matters stays in sight: the first chord that can't be
   // read, else the newest.
   useEffect(() => {
-    const area = textRef.current
-    if (area && document.activeElement !== area) {
-      area.scrollTop = area.scrollHeight
-    }
     const row = rowRef.current
     if (row === null) return
     const wrong = row.querySelector<HTMLElement>('[data-unread]')
@@ -104,11 +71,6 @@ export function ProgressionEditor({
     progression: { id: '', name: '', mode: key.mode, bars },
     key: key.key,
   })
-
-  const edit = (next: string) => {
-    setText(next)
-    setUnheard(null)
-  }
 
   const save = () => {
     const { saveProgression, customProgressions } = libraryStore.getState()
@@ -145,41 +107,7 @@ export function ProgressionEditor({
         </RaisedButton>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel>Chords</SectionLabel>
-        <textarea
-          ref={textRef}
-          autoFocus
-          rows={3}
-          value={text}
-          placeholder="Am F C G"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          aria-label="Chords"
-          aria-describedby={helpId}
-          onChange={(e) => edit(e.target.value)}
-          className={cx(FIELD_CLASS, 'resize-none text-lg font-semibold')}
-        />
-        <div className="flex items-start gap-3">
-          <p id={helpId} className="flex-1 text-[13px] text-ink-muted">
-            Type them as on a song sheet, or play them: each chord is added as
-            you let go.
-          </p>
-          <RaisedButton
-            variant="outline"
-            size="sm"
-            className="px-3! py-1.5!"
-            aria-label="Take off the last chord"
-            disabled={text.trim() === ''}
-            onClick={() => edit(removeLastChord(text))}
-          >
-            ⌫ Last
-          </RaisedButton>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2" aria-live="polite">
+      <ChordText text={text} problems={read.problems} onEdit={setText}>
         {count > 0 && (
           <div
             ref={rowRef}
@@ -214,23 +142,6 @@ export function ProgressionEditor({
             })}
           </div>
         )}
-        {read.problems.slice(0, MAX_PROBLEMS_SHOWN).map((problem, i) => (
-          <Problem
-            key={i}
-            problem={problem}
-            onFix={({ start, end, text: better }) =>
-              edit(text.slice(0, start) + better + text.slice(end))
-            }
-          />
-        ))}
-        {read.problems.length > MAX_PROBLEMS_SHOWN && (
-          <p className="text-[13px] text-warn">
-            and {read.problems.length - MAX_PROBLEMS_SHOWN} more like it
-          </p>
-        )}
-        {unheard !== null && (
-          <p className="text-[14px] font-semibold text-warn">⚠ {unheard}</p>
-        )}
         {bars.some((bar) => bar.length > 1) && (
           <p className="text-[13px] text-ink-muted">
             Song plays one chord to a bar, so chords that share one get a bar
@@ -243,7 +154,7 @@ export function ProgressionEditor({
             chord before it.
           </p>
         )}
-      </div>
+      </ChordText>
 
       <label className="flex items-center justify-between gap-3 text-[15px] font-semibold text-ink-soft">
         <span>
@@ -324,29 +235,5 @@ export function ProgressionEditor({
         </div>
       )}
     </>
-  )
-}
-
-// What is wrong, naming the word, with a close chord to take instead.
-function Problem({
-  problem: { message, fix },
-  onFix,
-}: {
-  problem: TextProblem
-  onFix: (fix: NonNullable<TextProblem['fix']>) => void
-}) {
-  return (
-    <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-warn">
-      <span>⚠ {message}</span>
-      {fix !== undefined && (
-        <button
-          type="button"
-          onClick={() => onFix(fix)}
-          className="rounded-lg border-2 border-warn px-2 py-0.5 font-extrabold"
-        >
-          Use {fix.text}
-        </button>
-      )}
-    </p>
   )
 }

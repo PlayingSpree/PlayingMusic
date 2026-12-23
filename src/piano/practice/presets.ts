@@ -162,7 +162,7 @@ export function expandPreset(
   }
   // Combos whose rule is missing (a deleted custom rule) or unsatisfiable
   // (§4: e.g. a triad against a bass-on-the-7th rule) are dropped rather
-  // than crashing prompt creation — the preset editor warns about them, but
+  // than crashing prompt creation — the preset maker warns about them, but
   // a saved preset may still contain some. Satisfiability is root-
   // independent, so it's checked once per (type × rule).
   const satisfiable = new Map<string, boolean>()

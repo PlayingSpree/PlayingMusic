@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { knownOffer } from '../store/knownStore'
 import { resolveAppPool, usePractice } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
@@ -18,7 +18,7 @@ import {
   type Side,
 } from '../practice'
 import { EarLine } from './EarLine'
-import { HandTag } from './HandControls'
+import { HandNote, HandTags } from './HandControls'
 import { SmoothLine } from './SmoothLine'
 import { MODE_LABELS, START_LABEL } from './modes'
 import { SongLine } from './SongLine'
@@ -41,7 +41,8 @@ import { formatMinutes } from './daily'
 // the mode selector and Start), and the Progress button with this week's
 // first-try delta. The goal, the streak and the switch itself are the app's
 // (DESIGN.md §2). `onOpenSheet` opens the session sheet for full config
-// (preset / mode / length, §7.2).
+// (preset / mode / length, §7.2), `onPresets` the Presets page (§7.7), on one
+// preset's own page when one is named.
 // The Continue card is about the *selected preset* — its unlock progress and
 // its in-play chords — which is what Learn, free practice and Song draw from.
 // Daily practice doesn't (§5.3: every preset's passed chords under a time
@@ -54,11 +55,13 @@ import { formatMinutes } from './daily'
 export function PianoHome({
   onStart,
   onOpenSheet,
+  onPresets,
   onShowKnown,
   onProgress,
 }: {
   onStart: () => void
   onOpenSheet: () => void
+  onPresets: (open: string | null) => void
   onShowKnown: () => void
   onProgress: () => void
 }) {
@@ -69,10 +72,7 @@ export function PianoHome({
   const setMode = usePractice((s) => s.setMode)
   const progress = usePractice((s) => s.progress)
   const chordPassStatus = usePractice((s) => s.chordPassStatus)
-  const canSetChordAside = usePractice((s) => s.canSetChordAside)
-  const chordsOpenedWith = usePractice((s) => s.chordsOpenedWith)
-  const setChordAside = usePractice((s) => s.setChordAside)
-  const openChordForPlay = usePractice((s) => s.openChordForPlay)
+  const sessionLength = usePractice((s) => s.sessionLength)
   const dailyCapMinutes = useSettings((s) => s.settings.dailyCapMinutes)
   const dailyChordShare = useSettings((s) => s.settings.dailyChordShare)
   const dailyPlan = usePractice((s) => s.dailyPlan)
@@ -80,17 +80,11 @@ export function PianoHome({
   const diatonicKey = usePractice((s) => s.diatonicKey)
   const learnSet = usePractice((s) => s.learnSelection)
   const customRules = useLibrary((s) => s.customRules)
-  const [showLocked, setShowLocked] = useState(false)
-  // The §5.2 by-hand pool controls. Behind a toggle rather than always on:
-  // the row is read far more often than it is edited, and a chip that sets a
-  // chord aside on a stray click would be a trap in a row you scan every
-  // session.
-  const [editing, setEditing] = useState(false)
 
   const presetName = presets.find((p) => p.id === presetId)?.name ?? 'Practice'
 
   // In-play chips: unlocked chords with their worst-combo grade (§7.1), plus
-  // the locked ones behind the 🔒 chip. Each grade is the pool's own fold, the
+  // how many are locked. Each grade is the pool's own fold, the
   // figure the pass is judged on (§5.1) — Home re-mounts after every session,
   // so it reflects the latest play. `customRules` in the deps keeps it in step
   // with a library edit.
@@ -101,26 +95,17 @@ export function PianoHome({
       label: chord.label,
       passed: chord.passed,
       grade: chord.grade,
-      canSetAside: canSetChordAside(chord.key),
     })
     const chips = entries
       .filter((chord) => chord.unlocked && !chord.setAside)
       .map(withGrade)
     // Set aside by hand (§5.2): unlocked, but held out of play. Shown beside
-    // the row rather than folded into the 🔒 chip — these are chords the
-    // player benched and owes themselves, not ones they haven't reached.
+    // the row rather than counted as locked — these are chords the player
+    // benched and owes themselves, not ones they haven't reached.
     const aside = entries
       .filter((chord) => chord.unlocked && chord.setAside)
       .map(withGrade)
-    // Locked chords keep their unlock order (§5.1) — the list reads as
-    // "what's coming next", so the head of it opens next.
-    const locked = entries
-      .filter((chord) => !chord.unlocked)
-      .map((chord) => ({
-        key: chord.key,
-        label: chord.label,
-        opensWith: chordsOpenedWith(chord.key),
-      }))
+    const locked = entries.filter((chord) => !chord.unlocked).length
     return { chips, aside, locked }
     // chordPassStatus is a stable store method; re-run on preset/progress/lib.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,25 +129,6 @@ export function PianoHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [presetId, diatonicKey, progress, customRules],
   )
-
-  // The hands the letters in the row are for (§3.3): none on Any, nor in a
-  // preset no single hand can play. A new hand's row starts blank, which must
-  // not read as something lost, so it is said while a passed chord has none but
-  // was graded before. One only shown to be known (§5.5) never had any.
-  const { hands, handUnplayed } = useMemo(() => {
-    const dealt = side === 'chords' ? activePool.hands : []
-    return {
-      hands: dealt,
-      handUnplayed:
-        dealt.length > 0 &&
-        inPlay.chips.some(
-          (chip) =>
-            chip.passed &&
-            chip.grade === null &&
-            activePool.playedOtherwise(chip.key),
-        ),
-    }
-  }, [side, activePool, inPlay])
 
   // Show what I know (§5.5): in full on a preset with no progress yet, a small
   // button beside the pool after that, nothing where it has nothing to add.
@@ -287,7 +253,7 @@ export function PianoHome({
             variant="outline"
             size="sm"
             className="border-card-border"
-            onClick={onOpenSheet}
+            onClick={() => onPresets(null)}
           >
             Change ▾
           </RaisedButton>
@@ -313,25 +279,18 @@ export function PianoHome({
         <div className="mt-1 flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap">
             <SectionLabel>In play</SectionLabel>
-            {/* The letters below are these hands' own (§3.3). */}
-            {hands.map((hand) => (
-              <HandTag key={hand} hand={hand} />
-            ))}
+            <HandTags pool={activePool} />
             <button
               type="button"
-              className={cx(
-                'text-[13px] font-bold',
-                editing ? 'text-info-light' : 'text-ink-muted',
-              )}
-              aria-pressed={editing}
-              onClick={() => setEditing((open) => !open)}
+              className="-my-2 py-2 text-[13px] font-bold text-ink-muted"
+              onClick={() => onPresets(presetId)}
             >
-              {editing ? 'Done' : '✎ Edit pool'}
+              All {noun(side)} →
             </button>
             {known === 'later' && (
               <button
                 type="button"
-                className="text-[13px] font-bold text-ink-muted"
+                className="-my-2 py-2 text-[13px] font-bold text-ink-muted"
                 onClick={onShowKnown}
               >
                 ★ Show what I know
@@ -345,11 +304,6 @@ export function PianoHome({
                 label={chip.label}
                 passed={chip.passed}
                 grade={chip.grade}
-                action={
-                  editing && chip.canSetAside
-                    ? { glyph: '✕', run: () => setChordAside(chip.key) }
-                    : null
-                }
               />
             ))}
             {inPlay.aside.map((chip) => (
@@ -357,7 +311,6 @@ export function PianoHome({
                 key={chip.key}
                 tone="locked"
                 className="px-3 py-1.5 text-sm"
-                onClick={editing ? () => openChordForPlay(chip.key) : undefined}
               >
                 💤 {chip.label}
                 {chip.grade !== null && (
@@ -365,85 +318,47 @@ export function PianoHome({
                     {chip.grade}
                   </b>
                 )}
-                {editing && <span aria-hidden>↩</span>}
               </Chip>
             ))}
-            {inPlay.locked.length > 0 && (
+            {inPlay.locked > 0 && (
               <Chip
                 tone="locked"
                 className="px-3 py-1.5 text-sm"
-                onClick={() => setShowLocked((open) => !open)}
-                aria-expanded={showLocked}
+                onClick={() => onPresets(presetId)}
               >
-                🔒 {inPlay.locked.length} locked {showLocked ? '▴' : '▾'}
+                🔒 {inPlay.locked} locked →
               </Chip>
             )}
           </div>
-          {handUnplayed && (
-            <p className="text-[13px] text-ink-muted">
-              {hands.length > 1
-                ? 'Graded for each hand: no letter until one has played the chord.'
-                : `Graded for your ${hands[0] === 'lh' ? 'left' : 'right'} hand: no letter until it has played the chord.`}{' '}
-              What you passed stays passed, and your earlier grades are kept.
-            </p>
-          )}
-          {editing && (
-            <p className="text-[13px] text-ink-muted">
-              Set a {noun(side, 1)} aside to stop it being dealt — it also stops
-              holding up the next unlock. Bring it back any time.
-            </p>
-          )}
-          {/* What's still to come, in unlock order (§5.1) — the chip is a
-                  disclosure rather than a popover so it needs no focus trap.
-                  Editing opens it too: unlocking early (§5.2) is the other
-                  half of the controls and it acts on this list. */}
-          {(showLocked || editing) && inPlay.locked.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {inPlay.locked.map((chord) => (
-                <Chip
-                  key={chord.key}
-                  tone="locked"
-                  className="px-3 py-1.5 text-sm"
-                  onClick={
-                    editing ? () => openChordForPlay(chord.key) : undefined
-                  }
-                  // The frontier is a prefix (§5.1), so opening one chord
-                  // opens everything ahead of it — said on the control
-                  // rather than done silently.
-                  title={
-                    editing
-                      ? chord.opensWith > 0
-                        ? `Unlock now — also opens the ${counted(side, chord.opensWith)} before it`
-                        : 'Unlock now'
-                      : undefined
-                  }
-                >
-                  {chord.label}
-                  {editing && (
-                    <span aria-hidden>
-                      🔓{chord.opensWith > 0 && ` +${chord.opensWith}`}
-                    </span>
-                  )}
-                </Chip>
-              ))}
-            </div>
-          )}
+          <HandNote pool={activePool} />
         </div>
 
-        <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-2 sm:gap-2.5">
           {presetModes(side).map((id) => (
             <Chip
               key={id}
               selected={presetMode === id}
               onClick={() => setMode(id)}
               className={cx(
-                'px-4 py-2.5 text-base',
+                'px-3 py-2.5 text-base sm:px-4',
                 !activePool.canRun(id) && 'opacity-50',
               )}
             >
               {MODE_LABELS[id]}
             </Chip>
           ))}
+          {/* What else a session has: its length and the mode's own settings
+              (§7.2). */}
+          <RaisedButton
+            variant="outline"
+            size="sm"
+            className="ml-auto border-card-border max-sm:px-2!"
+            onClick={onOpenSheet}
+          >
+            {MODE_POLICY[presetMode].length === 'drafted' &&
+              `${sessionLength.value ?? '∞'} ${sessionLength.unit} · `}
+            Options ▾
+          </RaisedButton>
         </div>
 
         {/* Learn deals a chosen set plus enough passed chords to make
@@ -547,38 +462,30 @@ function legLine(leg: {
   return `${formatMinutes(leg.share)} min · ${leg.passed} passed`
 }
 
-// `action`, when given, makes the whole chip the button for it (§5.2) — a
-// nested button inside a chip would be invalid markup, and the row is only
-// clickable while editing anyway.
 function InPlayChip({
   label,
   passed,
   grade,
-  action,
 }: {
   label: string
   passed: boolean
   grade: DisplayGrade | null
-  action?: { glyph: string; run: () => void } | null
 }) {
-  const onClick = action ? action.run : undefined
   // Not passed yet: `new`, played or not (§7.1) — no letter, since what it's
   // waiting on is the pass.
   if (!passed) {
     return (
-      <Chip tone="info" className="px-3 py-1.5 text-sm" onClick={onClick}>
+      <Chip tone="info" className="px-3 py-1.5 text-sm">
         {label} · new
-        {action && <span aria-hidden>{action.glyph}</span>}
       </Chip>
     )
   }
   return (
-    <Chip className="px-3 py-1.5 text-sm" onClick={onClick}>
+    <Chip className="px-3 py-1.5 text-sm">
       {label}
       {grade !== null && (
         <b className={cx('font-extrabold', gradeText(grade))}>{grade}</b>
       )}
-      {action && <span aria-hidden>{action.glyph}</span>}
     </Chip>
   )
 }

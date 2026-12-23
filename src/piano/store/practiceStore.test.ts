@@ -1020,7 +1020,7 @@ describe('practiceStore — unlock progress (§5)', () => {
     }
     // Three chords must stay in play, so the fourth call was a no-op.
     expect(s.store.getState().progress.setAside).toBe(3)
-    expect(s.store.getState().canSetChordAside('3:maj')).toBe(false)
+    expect(s.store.getState().activePool().canSetAside('3:maj')).toBe(false)
   })
 
   it('a set-aside chord does not hold up the next unlock (§5.2)', () => {
@@ -1046,7 +1046,7 @@ describe('practiceStore — unlock progress (§5)', () => {
 
   it('openChordForPlay brings one back, and unlocks a locked one early', () => {
     const s = setup({ presets: sixRoots })
-    expect(s.store.getState().chordsOpenedWith('4:maj')).toBe(1)
+    expect(s.store.getState().activePool().openedWith('4:maj')).toBe(1)
 
     s.store.getState().openChordForPlay('4:maj')
     // The frontier is a prefix, so chord 3 opened with it (§5.1).

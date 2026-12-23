@@ -203,7 +203,7 @@ The list is developer-extensible — new types are data (id/name/intervals + spe
 **Extended chords (resolved, §9):** 9th/11th/13th chords are matched *literally* — every
 chord tone must be present (octave doubling per the active rule). They're legitimately
 hard and may need two hands; that's accepted. Presets should pair them with permissive
-rules (`any`, `open`) — the preset editor warns when a chord type can't satisfy a rule
+rules (`any`, `open`) — the preset maker warns when a chord type can't satisfy a rule
 (e.g. a 5+-tone chord vs. `closed`'s span ≤ 11; see §4).
 
 **Pitch-class identities:** some chords share pitch-class sets (Csus2 ≡ Gsus4) or are
@@ -247,7 +247,7 @@ can't express — an arbitrary two-hand voicing, spelled out as chord degrees fr
 bottom of each hand (LH `1-5`, RH `1-2-5`). A degree resolves against the specific chord being drilled (`theory/pattern.ts`):
 1/3/5/7 (root/third/fifth/seventh) come only from the chord's own quality — a triad has
 no 7th, so a pattern degree 7 is unsatisfiable on it, the same "incompatible pairing"
-the preset editor already warns about for constraint rules. 2/4/6 (the "color" degrees,
+the preset maker already warns about for constraint rules. 2/4/6 (the "color" degrees,
 also spelled 9/11/13) use the chord's own tone when it has one (a dom9's 9th) and
 otherwise fall back to the plain major scale above the root, so e.g. `1-2-5` (an add-2
 shape) is satisfiable over an ordinary triad. Degrees above 7 fold to 1-7 an octave up.
@@ -526,17 +526,18 @@ all 12 roots:
 21. Seventh-chord arpeggios (all five) — `up-1`
 
 The longer shapes get a couple of built-ins so they are reachable without the
-editor, not a copy of every preset per shape; any other combination is a custom
+maker, not a copy of every preset per shape; any other combination is a custom
 preset. An arpeggio's `block` combo doesn't exist (§3.6). A preset that pairs them
-drops it at expansion, as unsatisfiable chord combos are dropped, and the editor
+drops it at expansion, as unsatisfiable chord combos are dropped, and the maker
 warns about it.
 
-**Validation:** the preset editor warns when a chord type in the pool can't satisfy one
+**Validation:** the preset maker warns when a chord type in the pool can't satisfy one
 of the preset's voicing rules (e.g. 5+-tone extended chords vs. `closed`'s span ≤ 11).
 
-**Custom presets:** created/edited/deleted via a settings UI; stored in `localStorage`,
-referencing built-in or user-defined voicing rules. A new preset picks its kind first;
-a scale preset is roots × scale types × shapes, with no voicing references.
+**Custom presets:** made, copied from any other, edited and deleted on the Presets page
+(§7.7); stored in `localStorage`, referencing built-in or user-defined voicing rules. A new
+one is of the side that is open; a scale preset is roots × scale types × shapes, with no
+voicing references.
 **Import/export**: presets and any custom voicing rules they depend on serialize to
 JSON for backup/transfer across browsers or machines. Importing **merges**: new items
 are added, and on an id collision the local version wins, so it is safe to repeat. A
@@ -716,20 +717,24 @@ items at a time, flashcard-style, instead of the whole pool at once:
   the record is carried over **by item**: passed and set-aside marks follow
   their items, every item that was unlocked stays unlocked (the frontier
   reaches the furthest of them, opening anything the edit put in front of it,
-  not passed), and a removed item takes its marks with it. A custom diatonic
+  not passed), and a removed item takes its marks with it. A **copy** of a preset
+  starts with the original's marks in the same way: built-in presets can't be edited, so a copy is
+  how one is changed, and a player who passed twelve chords shouldn't start at three again for
+  taking one out. It starts fresh only if it asks for a voicing or shape the original doesn't,
+  since that was never shown. A custom diatonic
   pool keeps positional carry-over, like the built-in one. A pool shrinking
   under its saved record also reconciles (clamps) on load.
   Items passed ahead of the first locked one (§5.5) are indices of their own beside
   these, and join them once the unlocking reaches their place.
-  Progress can be reset per preset in Settings. (The persisted field is still named
+  Progress can be reset on the preset's own page (§7.7). (The persisted field is still named
   `masteredIndices` in the JSON schema — a wording-only rename isn't worth a schema
   migration, §8.)
 
 ### 5.2 Setting items aside (by-hand pool control)
 
 The queue above decides *when* items arrive. This decides *which* of them the
-player is willing to carry right now — the two controls on Home's In play row
-(§7.1) and the offer the Report makes (§7.4).
+player is willing to carry right now — a tap on an item on its preset's page
+(§7.7) and the offer the Report makes (§7.4).
 
 - **Set aside** takes an unlocked item out of play: nothing deals it in Learn
   or in either practice mode — daily practice included (§5.3) — and both narrows
@@ -753,15 +758,17 @@ player is willing to carry right now — the two controls on Home's In play row
   between. There is otherwise **no cap**: the floor is the only limit, and a
   pool at or under three items simply has nothing to spare. Setting aside is
   *triage*; permanently curating which items you practice is what a custom
-  preset is for (§7.6).
+  preset is for (§7.7).
 - **Opening an item** is the one inverse action, whichever way the item is
   closed. A set-aside item comes straight back. A not-yet-reached item drags
   the unlock frontier forward to cover it — and with it every item before it,
-  because the frontier is a prefix (§5.1) — which the control says on itself
-  rather than doing silently. Newly opened items are unlocked and *not* passed,
+  because the frontier is a prefix (§5.1) — which the page says as it does
+  it, with Undo beside it. Newly opened items are unlocked and *not* passed,
   so they take places in the learning window and the next automatic unlock
   waits on them too; passing is never granted by hand.
-- **Where:** Home and the Report only, both outside a live session. Mid-drill
+- **Where:** the preset's page and the Report only, both outside a live session. (Until the page
+  existed Home's row did it, behind an *Edit pool* toggle that kept a stray click from benching a
+  chord. Undo keeps it now, and the row on Home is only read.) Mid-drill
   re-locking would take the pool out from under the prompt on screen, and the
   Stage has no mouse affordances by design (§7.3). A change made while a session
   is paused redeals the live prompt, like every other pool change.
@@ -933,9 +940,9 @@ known stays exactly as it was.
   once, and what they had opened closes with them. After that a pass stays, like any other (§5.1).
 - **It is offered, never asked.** While a preset has no progress it is a line on Home (§7.1) and in
   the session sheet (§7.2); from then on, also when nothing turned out to be known, a small button
-  beside *Edit pool*. It isn't there at all when no more is left than the learning window holds, or
-  three: practice gets through those as fast. So a very small preset never has it. Custom and scale
-  presets do.
+  beside *In play*. The preset's own page (§7.7) has it as well. It isn't there at all when no more is
+  left than the learning window holds, or three: practice gets through those as fast. So a very small
+  preset never has it. Custom and scale presets do.
 
 ---
 
@@ -1709,7 +1716,8 @@ Report ends it.
 ```
 Home ──(Start / session sheet §7.2)──▶ Stage ──(length reached or End)──▶ Report
  ├──(Show what I know §5.5)──▶ its result ──▶ Free practice / Home
- ├──▶ Progress ──▶ Chord stats                     Report ──▶ Go again / Home
+ ├──▶ Presets §7.7 ──▶ a preset's page / the maker  Report ──▶ Go again / Home
+ ├──▶ Progress ──▶ Chord stats
  └──▶ Settings
 ```
 
@@ -1756,8 +1764,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   and each remembers **its own active preset**, so switching is never a preset change
   in disguise. It lives on Home only: a session runs on one side, the sheet stays on
   it, and changing side means going back Home.
-- **Continue card** (primary): the active preset's name with a **Change**
-  control (the preset picker, incl. the diatonic key picker); unlock progress —
+- **Continue card** (primary): the active preset's name with **Change**, which opens
+  the Presets page (§7.7); unlock progress —
   `N/total chords unlocked`, a bar, and what the next unlock waits on —
   `pass 1 more to unlock the next`: one pass in the steady state, more while
   items opened by hand crowd the learning window (§5.1);
@@ -1770,14 +1778,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   three (a *new* / *learning* split by first rep was tried in 10.5.0 and read as
   one distinction too many) — chords
   set aside by hand dimmed beside them (§5.2), plus one
-  `🔒 N locked` chip — this row is the per-chord breakdown that used to live
-  behind the top-bar unlock chip. The 🔒 chip is a **disclosure**: clicking it
-  names the locked chords, in unlock order (§5.1), so "what's coming next" is
-  answerable without guessing. An **Edit pool** toggle beside the row turns the
-  chips into the §5.2 controls — a chip sets its chord aside, a dimmed one
-  brings it back, a locked one unlocks early (saying how many open with it).
-  Behind a toggle because the row is read every session and edited rarely: a
-  chip that benched a chord on a stray click would be a trap in a row you scan.
+  `🔒 N locked` chip. The row is only read: *All chords →* beside it, and the 🔒 chip, open the
+  preset's own page (§7.7), which has every chord in order and the §5.2 controls.
   With a chord hand named (§3.3) the row is headed by it (*In play* `LH`), since its letters
   are then that hand's: a passed chord that hand hasn't played shows none. While one graded before does, a
   line under the row says so, and that what was passed and graded before is kept: on the first
@@ -1789,7 +1791,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   Free / Song / Ear / Songs by ear / Smooth — the Scales side has only the first two, as the
   others are about chords, §6.5, §6.7, §6.10)
   — configuration only, like everything else outside a session
-  (§7.2). With Song selected, a line under it says what will play, since a real
+  (§7.2) — and beside it **Options**, which opens the session sheet and says the length that is
+  set. With Song selected, a line under it says what will play, since a real
   progression has nothing to do with the preset above: *I V vi IV in C major · on to G
   major after 4 times round*; with Songs by ear, their key, their chords and what comes
   next. Then the **Start** button,
@@ -1839,8 +1842,10 @@ count. Song's settings (the progression, its key, tempo and the rest) are the ex
 persisted preferences that apply from the next beat or progression (§7.3), not
 session config, so they take effect as they're set.
 
-- **Preset**: the same picker as the Continue card — the switched-to side's
-  presets only (§7.1). Under a drafted preset with no progress yet, *Show what I know* (§5.5)
+- **Preset**: its name, which puts the Presets page's list (§7.7) in the sheet's place to
+  pick from — the switched-to side's presets only (§7.1). *Diatonic triads in a key* has its key
+  beside it; a custom one in a key keeps its own. Under a drafted preset with no progress yet,
+  *Show what I know* (§5.5)
   starts on that preset, in place of a session.
 - **Mode**: Learn / Free / Song / Ear / Songs by ear / Smooth, segmented (only the first two on the
   Scales side). Daily isn't drafted here: it has no preset and its one setting, the cap, is a
@@ -2314,21 +2319,9 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   and melodies meet one goal and keep one streak. What this side counts as **active minutes** is any
   playing: the gaps between held-note changes, up to 30 seconds each, in a session or
   not. Shown on Home, in the Report's goal line, and detailed in Progress.
-- **Voicing builder** (settings): dedicated form UI to compose a custom `VoicingRule`
-  from bass/span/doubling primitives, save it to the shared library, and use it in any
-  preset.
-- **Preset editor** (settings): create/edit/delete presets (pool + voicing refs, §4)
-  with rule-compatibility validation; import/export as JSON. It lists **both kinds**,
-  under a *Chords* and a *Scales* heading, whichever side Home is on: Settings is
-  where everything is managed, and a filtered list would make a scale preset seem
-  to vanish while the app sits on the Chords side. A new preset picks its kind;
-  a scale preset is edited as roots × scale types × shapes (§4). Each preset row (built-in
-  and custom) also offers **Reset progress**, restarting its §5.1 unlocks at the
-  initial count.
 - **Settings** (a tab of the app's Settings, grouped into cards: Sound / Notation /
-  Matching & timing / Daily practice & unlocks / Voicing rules / Presets / Preset
-  library; the daily goal and the backup sit above the tabs, DESIGN.md §2): preset editor, voicing builder,
-  doubling toggle, strict-extra-notes
+  Matching & timing / Daily practice & unlocks; the daily goal and the backup sit above the
+  tabs, DESIGN.md §2): doubling toggle, strict-extra-notes
   toggle, chord name size (small/medium/large/extra-large, default large), staff
   on/off, staff key signature on/off (chord root as key, §3.5; a scale's own key,
   §3.6), random sharp or flat names on/off (§3.5, default off), correct-chime on/off, piano sound on key press on/off (§9; Ear's chords play
@@ -2347,6 +2340,53 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   §6.2 machine, and without the stall a full block over the wrong bass would never
   miss — while runs have no stall at all (§6.6). Circle-of-fifths order is a chord
   setting (§5.1).
+
+### 7.7 Presets
+
+Where a preset is found, looked into and made, opened from Home's **Change**. It took the place of
+the sheet's dropdown, *Edit pool* on Home, and the voicing, preset and library lists in Settings:
+picking gave a player nothing but names, seeing how far they were in a preset took starting it, and
+making one was a screen away behind ⚙.
+
+- **The list** has the open side's presets (§7.1) under what they teach, easiest first, with
+  **Yours** on top (`practice/presetGuide.ts`). Each has a line on what is in it and how far the
+  player is: *9 of 24 passed* with a bar, or only how many chords it has before the first pass. The
+  session sheet picks from the same list (§7.2).
+- **A tap picks** the preset and goes Home, where the mode, the length and **Start** are. **→** beside
+  it opens the preset's own page without picking it. A tap that opened the page was turned down:
+  every pick would then go through a page that repeats Home.
+- **A preset's page** has every item in the order they open, each with its letter, *new*, 💤 or 🔒,
+  and the hand the letters are for as on Home (§7.1). A tap does the one thing that item has (§5.2): sets it aside, brings it back or opens it. A line
+  says what came of it, and has **Undo**. At the floor of three it says that instead. *Diatonic
+  triads in a key* has its key here. **Start** picks the preset and runs it in Home's mode, or
+  Free when that mode wouldn't play this preset's chords: too few are passed for it, or it has its
+  own, as Songs by ear and a real progression in Song do; *Show what I know* (§5.5) picks it too. Below are
+  **Edit** and **Delete** for the player's own, a copy of any, and **Reset progress**.
+- **Undo, not a question first**, for a tap, a reset and a delete. It gives back exactly the progress
+  there was. It doesn't when another window has practiced or edited the preset since.
+- **The maker** makes a preset of the side that is open, so no kind is asked. Chords come in one of
+  three ways:
+  - **By chord**: one line of text, typed or played in, as for a progression (§6.5). Each chord is
+    in once, and the order written is the order they open in. A tap on one moves it or takes it out,
+    for a thumb. The bass after a slash is left out, since inversions are a voicing.
+  - **By type**: chord types × roots.
+  - **By key**: the triads of one key.
+
+  Going to *By chord* writes the other two out as a list, so a copy of *Major triads* can lose its
+  F♯. Scales are roots × types × shapes. Wherever there are roots to pick, a key pressed on the
+  keyboard adds its root or drops it.
+- **Voicings** are ticked in the maker, and custom ones (§3.3) are built and edited right there:
+  only presets use them. One that a preset uses can't be deleted. Editing one reaches every preset
+  that uses it, so the passed chords it takes out of each are named before it is saved. A preset left
+  with nothing that can be played says so in the list and on its page, and can't be picked, only
+  edited or deleted.
+- **A name is optional**: without one a preset is called by what is in it, *Am F C G*, and goes on
+  following it.
+- **Saving a new one or a copy picks it** and goes Home, as it was made to be played. An edit goes
+  back to the preset's page. Progress follows the chords (§5.1), and the maker names the passed
+  ones an edit takes out before it is saved.
+- **Your presets as a file**: export and import (§4), both sides' at once. The import says what it
+  added and on which side.
 
 ---
 

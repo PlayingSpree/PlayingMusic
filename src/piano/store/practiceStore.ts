@@ -442,21 +442,16 @@ export interface PracticeStoreState {
   // Every pool chord in unlock order with its locked/unlocked/passed status
   // and display label — the unlock chip's per-chord drill-down (§7).
   chordPassStatus(): readonly PoolPassEntry[]
-  // The active preset's pool, and saving the progress *Show what I know* moved
-  // it to (§5.5, knownStore).
+  // The active preset's pool, and saving the progress *Show what I know* (§5.5,
+  // knownStore) or the Presets page (§7.7) moved a preset to: the active one's
+  // unless another is named.
   activePool(): Pool
-  saveProgress(record: PresetProgressRecord): void
-  // §5.2 by-hand pool control, from Home and the Report. Both no-op when the
+  saveProgress(record: PresetProgressRecord, presetId?: string): void
+  // §5.2 by-hand pool control on the active preset, from the Report. Both no-op when the
   // move isn't available (the MIN_ACTIVE_CHORDS floor, an already-open chord),
   // so the caller can offer them without re-deriving the rules.
   setChordAside(chordKey: string): void
   openChordForPlay(chordKey: string): void
-  // May this chord be set aside right now (§5.2)? False once doing so would
-  // leave too little in play.
-  canSetChordAside(chordKey: string): boolean
-  // How many chords ahead of a locked one openChordForPlay would open with it
-  // — the unlock frontier is a prefix (§5.1), so the control says so.
-  chordsOpenedWith(chordKey: string): number
   // How many chords daily practice (§5.3) would draw from right now — the
   // passed chords of every preset, deduplicated. Zero means the mode has
   // nothing to drill and Home / the sheet offer it disabled. Computed on
@@ -1866,7 +1861,12 @@ export function createPracticeStore({
         return pool
       },
 
-      saveProgress(record: PresetProgressRecord) {
+      saveProgress(record: PresetProgressRecord, presetId = pool.presetId) {
+        if (presetId !== pool.presetId) {
+          progressStore.set(presetId, record)
+          invalidateDaily()
+          return
+        }
         applyManualProgress(pool.withProgress(record))
       },
 
@@ -1883,14 +1883,6 @@ export function createPracticeStore({
       openChordForPlay(chordKey: string) {
         // Opened by hand, so nothing is held: the player asked for it now.
         applyManualProgress(pool.open(chordKey))
-      },
-
-      canSetChordAside(chordKey: string) {
-        return pool.canSetAside(chordKey)
-      },
-
-      chordsOpenedWith(chordKey: string) {
-        return pool.openedWith(chordKey)
       },
 
       passedChordCount() {

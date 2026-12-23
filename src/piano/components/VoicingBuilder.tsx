@@ -7,6 +7,7 @@ import {
   isPatternRule,
   realizeVoicing,
   spellVoicing,
+  voicingLibrary,
   type BassConstraint,
   type Chord,
   type ChordTypeId,
@@ -27,6 +28,8 @@ import {
 } from '../practice'
 import { MAX_SPAN_SEMITONES } from '../storage'
 import { useLibrary } from '../store/libraryStore'
+import { passedTakenOutBy } from '../store/presetProgress'
+import { RaisedButton } from '../../shared/ui/ui'
 import { OptionalNumberField, SelectField, TextField } from './fields'
 
 // The §7 voicing builder: two ways to define a VoicingRule.
@@ -118,9 +121,13 @@ function previewPattern(
 
 export function VoicingBuilder({
   rule,
+  onSaved,
+  onDeleted,
   onClose,
 }: {
   rule: VoicingRule | null // null = creating a new rule
+  onSaved: (id: string) => void
+  onDeleted: (id: string) => void
   onClose: () => void
 }) {
   const customRules = useLibrary((s) => s.customRules)
@@ -206,7 +213,7 @@ export function VoicingBuilder({
       max === null ||
       (min !== undefined && max !== undefined && min > max)
 
-    if (name.trim() === '') problems.push('Name the rule')
+    if (name.trim() === '') problems.push('Name the voicing')
     if (min === null || max === null) {
       problems.push(`Span limits must be 0–${MAX_SPAN_SEMITONES} semitones`)
     } else if (spanInvalid) {
@@ -239,13 +246,26 @@ export function VoicingBuilder({
           (p) => !isScalePreset(p) && p.voicingIds.includes(rule.id),
         )
 
+  // A chord that can't be played in it any more leaves the presets that use it.
+  const edited =
+    draft &&
+    voicingLibrary([...customRules.filter((r) => r.id !== rule?.id), draft])
+  const takenOut = edited
+    ? referencedBy
+        .map((preset) => ({
+          preset,
+          chords: passedTakenOutBy(preset, edited),
+        }))
+        .filter(({ chords }) => chords.length > 0)
+    : []
+
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-950 p-4">
-      <h4 className="text-sm font-semibold text-slate-100">
-        {rule ? `Edit “${rule.name}”` : 'New voicing rule'}
-      </h4>
+    <div className="flex flex-col gap-3 rounded-[16px] border-2 border-card-border bg-surface p-4">
+      <b className="text-base">
+        {rule ? `Edit “${rule.name}”` : 'New voicing'}
+      </b>
       <SelectField
-        label="Rule type"
+        label="Made of"
         value={mode}
         options={MODE_OPTIONS}
         onChange={setMode}
@@ -276,14 +296,14 @@ export function VoicingBuilder({
             placeholder="e.g. 1-2-5"
             onChange={setRightHandText}
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-[13px] text-ink-muted">
             Degrees from the bottom of each hand: 1 = root, 3 = third, 5 =
             fifth… separate with dashes, spaces, or commas.
           </p>
           {patternPreview && (
-            <p className="text-xs text-slate-400">
+            <p className="text-[13px] text-ink-muted">
               Example ({patternPreview.chordName}):{' '}
-              <span className="text-slate-200">{patternPreview.notesText}</span>
+              <span className="text-ink-soft">{patternPreview.notesText}</span>
             </p>
           )}
         </>
@@ -321,49 +341,49 @@ export function VoicingBuilder({
       )}
 
       {draft ? (
-        <p className="text-xs text-slate-400">{describeVoicingRule(draft)}</p>
+        <p className="text-[13px] text-ink-muted">
+          {describeVoicingRule(draft)}
+        </p>
       ) : (
-        <p className="text-xs text-warn">⚠ {problems.join(' · ')}</p>
+        <p className="text-[13px] text-warn">⚠ {problems.join(' · ')}</p>
       )}
 
+      {takenOut.map(({ preset: { id, name }, chords }) => (
+        <p key={id} className="text-[14px] font-semibold text-warn">
+          ⚠ Takes out {chords.join(', ')}, which you have passed in {name}.
+        </p>
+      ))}
+
       <div className="flex items-center gap-2 pt-1">
-        <button
-          type="button"
+        <RaisedButton
+          variant="primary"
+          size="sm"
           disabled={draft === null}
           onClick={() => {
-            if (draft && saveRule(draft)) onClose()
+            if (draft && saveRule(draft)) onSaved(draft.id)
           }}
-          className="rounded-md bg-emerald-700 px-3 py-1 text-sm font-medium text-emerald-50 transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
         >
-          Save rule
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md border border-slate-700 px-3 py-1 text-sm text-slate-300 transition-colors hover:border-slate-500"
-        >
+          Save voicing
+        </RaisedButton>
+        <RaisedButton variant="outline" size="sm" onClick={onClose}>
           Cancel
-        </button>
+        </RaisedButton>
         {rule && (
-          <button
-            type="button"
+          <RaisedButton
+            variant="outline"
+            size="sm"
+            className="ml-auto"
             disabled={referencedBy.length > 0}
-            title={
-              referencedBy.length > 0
-                ? `Used by ${referencedBy.map((p) => p.name).join(', ')}`
-                : undefined
-            }
             onClick={() => {
-              if (deleteRule(rule.id)) onClose()
+              if (deleteRule(rule.id)) onDeleted(rule.id)
             }}
-            className="ml-auto rounded-md border border-rose-900 px-3 py-1 text-sm text-rose-400 transition-colors hover:border-rose-600 disabled:cursor-not-allowed disabled:border-slate-800 disabled:text-slate-600"
           >
             Delete
-          </button>
+          </RaisedButton>
         )}
       </div>
       {rule && referencedBy.length > 0 && (
-        <p className="text-xs text-slate-500">
+        <p className="text-[13px] text-ink-muted">
           Can’t delete: used by {referencedBy.map((p) => p.name).join(', ')}.
         </p>
       )}

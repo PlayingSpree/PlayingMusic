@@ -13,6 +13,7 @@ import { PieceStage } from '../piano/components/PieceStage'
 import { ReadingProgress } from '../piano/components/ReadingProgress'
 import { ReadingReport } from '../piano/components/ReadingReport'
 import { ReadingStage } from '../piano/components/ReadingStage'
+import { PresetsView } from '../piano/components/PresetsView'
 import { ProgressView } from '../piano/components/ProgressView'
 import { ChordStatsView } from '../piano/components/ChordStatsView'
 import { SessionSheet as PianoSheet } from '../piano/components/SessionSheet'
@@ -45,6 +46,7 @@ type View =
   | 'stage'
   | 'report'
   | 'known'
+  | 'presets'
   | 'progress'
   | 'chordStats'
   | 'reading'
@@ -59,6 +61,8 @@ function melodiesRunning(): boolean {
 export default function App() {
   const [view, setView] = useState<View>('home')
   const [pianoSheet, setPianoSheet] = useState(false)
+  // The preset whose own page the Presets page opens on; null is the list.
+  const [presetOpen, setPresetOpen] = useState<string | null>(null)
   const [melodiesSheet, setMelodiesSheet] = useState<PresetId | null>(null)
   // Bumping this remounts the Stage, so Start / Go again always begin a fresh
   // session (start() resets on mount) even from an already-running Stage.
@@ -190,6 +194,11 @@ export default function App() {
     setPianoSheet(true)
   }
 
+  const openPresets = (id: string | null) => {
+    setPresetOpen(id)
+    setView('presets')
+  }
+
   const closePianoSheet = () => {
     setPianoSheet(false)
     if (view === 'stage') pianoStore.getState().start()
@@ -242,6 +251,17 @@ export default function App() {
             />
           </MidiGate>
         )
+      case 'presets':
+        return (
+          <Screen>
+            <PresetsView
+              open={presetOpen}
+              onHome={() => setView('home')}
+              onStart={startPiano}
+              onShowKnown={showKnown}
+            />
+          </Screen>
+        )
       case 'progress':
         return part === 'reading' ? (
           <ReadingProgress onBack={() => setView('home')} />
@@ -289,6 +309,7 @@ export default function App() {
               onSettings={() => setView('settings')}
               onStartPiano={startPiano}
               onPianoSheet={openPianoSheet}
+              onPresets={openPresets}
               onShowKnown={showKnown}
               onProgress={() => setView('progress')}
               onStartReading={startReading}

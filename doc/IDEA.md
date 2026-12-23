@@ -9,10 +9,6 @@ Nothing is waiting in line: what was here is built.
 - **Pieces**, part 4 — options for playing in time. Adding a piece, playing it at your own
   pace or in time, and looping its hard bars are in (PIANO.md §6.9).
 
-## Small, any time
-
-- Preset revamp: a preset page and maker
-
 ## Later
 
 - Sync between devices, so the streak adds up across phone and computer

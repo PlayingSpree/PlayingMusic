@@ -35,6 +35,7 @@ import { EarLine } from './EarLine'
 import { SmoothLine } from './SmoothLine'
 import { MODE_LABELS } from './modes'
 import { ChordHandChips, FingeringToggle, ScaleHandChips } from './HandControls'
+import { PresetList } from './PresetList'
 import { ProgressionEditor } from './ProgressionEditor'
 import { SongsByEarLine } from './SongsByEarLine'
 import { counted, noun, Noun, presetModeOf, presetModes } from './sides'
@@ -107,6 +108,8 @@ export function SessionSheet({
   // A progression being written takes the sheet's place (§6.5); null is a new
   // one. The draft waits behind it.
   const [writing, setWriting] = useState<OwnProgression | null | undefined>()
+  // So does the list of presets while one is picked (§7.7).
+  const [picking, setPicking] = useState(false)
   const patch = (fields: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...fields }))
   // Changing the drafted preset invalidates the learn set with it (§5.4): the
@@ -127,12 +130,13 @@ export function SessionSheet({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (writing === undefined) onClose()
+      if (picking) setPicking(false)
+      else if (writing === undefined) onClose()
       else setWriting(undefined)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, writing])
+  }, [onClose, picking, writing])
 
   // Commit the draft, then hand off to the caller's start (which remounts the
   // Stage). The in-flight session is discarded first so the setters below are
@@ -201,6 +205,30 @@ export function SessionSheet({
             own={writing}
             onClose={() => setWriting(undefined)}
           />
+        ) : picking ? (
+          <>
+            <div className="flex items-center">
+              <b className="text-[22px] font-extrabold">Pick a preset</b>
+              <RaisedButton
+                variant="outline"
+                size="sm"
+                className="ml-auto"
+                aria-label="Back to the session"
+                onClick={() => setPicking(false)}
+              >
+                ✕
+              </RaisedButton>
+            </div>
+            <PresetList
+              selected={draft.presetId}
+              shown={draft.presetId}
+              diatonicKey={draft.diatonicKey}
+              onPick={(presetId) => {
+                if (presetId !== draft.presetId) patchPreset({ presetId })
+                setPicking(false)
+              }}
+            />
+          </>
         ) : (
           <>
             <div className="flex items-center">
@@ -218,19 +246,21 @@ export function SessionSheet({
             <div className="flex flex-col gap-1.5">
               <SectionLabel>Preset</SectionLabel>
               <div className="flex gap-2">
-                <select
-                  value={draft.presetId}
-                  onChange={(e) => patchPreset({ presetId: e.target.value })}
-                  aria-label="Preset"
-                  className={SELECT_CLASS}
+                <button
+                  type="button"
+                  aria-label={`Preset: ${activePreset?.name}`}
+                  onClick={() => setPicking(true)}
+                  className={cx(
+                    SELECT_CLASS,
+                    'flex items-center gap-2 text-left',
+                  )}
                 >
-                  {presets.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </select>
-                {activePreset?.pool.kind === 'diatonic' && (
+                  <span className="min-w-0 flex-1">{activePreset?.name}</span>
+                  <span aria-hidden>▾</span>
+                </button>
+                {/* The built-in one follows it; one of the player's own has a
+                    key of its own. */}
+                {draft.presetId === 'diatonic' && (
                   <select
                     value={draft.diatonicKey}
                     onChange={(e) =>
