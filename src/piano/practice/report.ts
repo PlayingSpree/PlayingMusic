@@ -74,6 +74,35 @@ export interface ReportEar {
   mixedUp: readonly MixedUpPair[]
 }
 
+// How a real progression went (§6.5): the changes landed in each key, in the
+// order played.
+export interface ReportProgression {
+  progression: string
+  keys: { key: string; landed: number; total: number }[]
+}
+
+function progressionsPlayed(
+  events: readonly SessionEvent[],
+): ReportProgression[] {
+  const played: ReportProgression[] = []
+  for (const { inKey, outcome } of events) {
+    if (inKey === undefined) continue
+    let entry = played.find((p) => p.progression === inKey.progression)
+    if (entry === undefined) {
+      entry = { progression: inKey.progression, keys: [] }
+      played.push(entry)
+    }
+    let tally = entry.keys.find((k) => k.key === inKey.key)
+    if (tally === undefined) {
+      tally = { key: inKey.key, landed: 0, total: 0 }
+      entry.keys.push(tally)
+    }
+    tally.total += 1
+    if (outcome === 'first-try') tally.landed += 1
+  }
+  return played
+}
+
 export interface ShakyChord {
   label: string
   misses: number
@@ -167,6 +196,8 @@ export interface SessionReport {
   unlocked: ReportUnlock | null
   learn: ReportLearn | null
   ear: ReportEar | null
+  // Empty unless a real progression was played.
+  progressions: readonly ReportProgression[]
   suggestion: ReportSuggestion | null
   goal: ReportGoal
 }
@@ -264,6 +295,7 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
     unlocked: input.unlocked,
     learn: MODE_POLICY[input.mode].hasLearnLoop ? (input.learn ?? null) : null,
     ear: MODE_POLICY[input.mode].byEar ? (input.ear ?? null) : null,
+    progressions: progressionsPlayed(input.events),
     suggestion: pickSuggestion(input.mode, grade, input.chords, input.setAside),
     goal: input.goal,
   }

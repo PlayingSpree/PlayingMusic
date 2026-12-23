@@ -252,6 +252,9 @@ export interface SessionEvent {
   label: string
   outcome: PromptOutcome
   timeToCorrectMs: number | null
+  // A bar of a real progression (§6.5): the progression and the key it was in,
+  // as the Report names them.
+  inKey?: { progression: string; key: string }
 }
 
 // The §7 end-of-session summary: prompts played, first-try successes and the

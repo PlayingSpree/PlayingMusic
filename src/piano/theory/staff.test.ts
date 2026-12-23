@@ -6,7 +6,7 @@ import {
   type ChordTypeId,
 } from './chordTypes'
 import { getScaleType, type ScaleTypeId } from './scaleTypes'
-import { spellMajorScaleDegree, spellRoot } from './spelling'
+import { spellingOf, spellMajorScaleDegree, spellRoot } from './spelling'
 import { grandStaffLayout, scaleStaffLine } from './staff'
 
 const chord = (root: number, typeId: ChordTypeId): Chord => ({
@@ -164,6 +164,19 @@ describe('grandStaffLayout', () => {
 
   it('has no signature unless asked', () => {
     expect(grandStaffLayout(chord(7, 'maj'), [67]).keySignature).toBeNull()
+  })
+
+  it('takes the signature of the key a chord is played in', () => {
+    // G maj as the V of C minor: three flats, and its B is a natural.
+    const layout = grandStaffLayout(
+      chord(7, 'maj'),
+      [67, 71, 74],
+      spellingOf('G'),
+      true,
+      spellingOf('E♭'),
+    )
+    expect(layout.keySignature).toBe('Eb')
+    expect(layout.treble.map((n) => n.accidental)).toEqual([null, 'n', null])
   })
 
   it('respells beyond-double accidentals from the default root policy', () => {

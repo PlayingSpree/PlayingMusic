@@ -2,11 +2,10 @@
 
 What's next, in order. Open tasks live in TickTick; this is the shape of the road.
 
-1. **Real progressions** in Song mode — I–V–vi–IV, ii–V–I, the minor equivalents, a
-   12-bar blues, in any key. Song draws random chords today.
-2. **Songs by ear** — a hidden progression, bass not named. Needs 1, and Ear (PIANO.md §6.7).
-3. **Left and right hand for chords** — declared and tracked, as scales do.
-4. **Smooth chord changes** — from one chord to the nearest inversion of the next.
+1. **Songs by ear** — a hidden progression, bass not named. Builds on Song's real
+   progressions (PIANO.md §6.5) and Ear (§6.7).
+2. **Left and right hand for chords** — declared and tracked, as scales do.
+3. **Smooth chord changes** — from one chord to the nearest inversion of the next.
 
 ## Under way
 

@@ -78,6 +78,9 @@ describe('sanitizeSettings', () => {
       learningAtOnce: 5,
       holdNewUnlocks: false,
       songTempoBpm: 90,
+      songProgression: 'twelve-bar-blues',
+      songKey: 10,
+      songKeyMoves: false,
       songChordCount: 3,
       songShowExample: false,
       scaleHand: 'both',
@@ -122,6 +125,28 @@ describe('sanitizeSettings', () => {
     )
     expect(sanitizeSettings({ songTempoBpm: 72.6 }).songTempoBpm).toBe(73)
     expect(sanitizeSettings({ songTempoBpm: '80' }).songTempoBpm).toBe(60)
+  })
+
+  it('fills in what Song plays, and keeps random chords as null', () => {
+    // Saves from before real progressions have none of the three.
+    expect(sanitizeSettings({ songChordCount: 3 })).toMatchObject({
+      songProgression: 'one-five-six-four',
+      songKey: 0,
+      songKeyMoves: true,
+      songChordCount: 3,
+    })
+    expect(
+      sanitizeSettings({ songProgression: null }).songProgression,
+    ).toBeNull()
+    // Two chords in a bar over a slash bass: not one Song can play.
+    for (const junk of ['nope', 'bass-run-down', 4]) {
+      expect(sanitizeSettings({ songProgression: junk }).songProgression).toBe(
+        'one-five-six-four',
+      )
+    }
+    for (const junk of [-1, 12, 2.5, '3', null]) {
+      expect(sanitizeSettings({ songKey: junk }).songKey).toBe(0)
+    }
   })
 
   it('restricts the song chord count to 2-4 and defaults the example toggle on', () => {

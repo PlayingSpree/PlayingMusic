@@ -17,6 +17,7 @@ import {
 } from '../practice'
 import { EarLine } from './EarLine'
 import { MODE_LABELS, START_LABEL } from './modes'
+import { SongLine } from './SongLine'
 import {
   counted,
   noun,
@@ -404,6 +405,12 @@ export function PianoHome({
         {MODE_POLICY[presetMode].byEar && (
           <p className="text-[15px] text-ink-muted">
             <EarLine presetId={presetId} diatonicKey={diatonicKey} />
+          </p>
+        )}
+
+        {presetMode === 'song' && (
+          <p className="text-[15px] text-ink-muted">
+            <SongLine />
           </p>
         )}
 

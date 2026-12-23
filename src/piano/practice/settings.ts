@@ -1,4 +1,5 @@
-import type { Hand, MatchSettings } from '../theory'
+import type { Hand, MatchSettings, PitchClass } from '../theory'
+import { SONG_PROGRESSIONS } from './songProgressions'
 
 // Chord-name display size (§7 prompt area): discrete steps rather than a
 // free px value, so every size stays legible and the settings UI is a
@@ -64,7 +65,10 @@ export interface PracticeSettings extends MatchSettings {
   // Song mode (§6.5) — set beside the mode picker, not the settings panel,
   // but persisted here so tempo/length survive reloads.
   songTempoBpm: number
-  songChordCount: number // 2–4 chords per progression
+  songProgression: string | null // an id; null = random chords from the preset
+  songKey: PitchClass // the progression's tonic, major or minor
+  songKeyMoves: boolean // a new key after each phrase, saved as songKey
+  songChordCount: number // 2–4 random chords per progression
   songShowExample: boolean // overlay each bar's example voicing, Learn-style
   // Scale hand (§6.6) — set in the session sheet as well as Settings.
   scaleHand: ScaleHandPick
@@ -90,6 +94,9 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
   learningAtOnce: 3,
   holdNewUnlocks: true,
   songTempoBpm: 60,
+  songProgression: 'one-five-six-four',
+  songKey: 0,
+  songKeyMoves: true,
   songChordCount: 4,
   songShowExample: true,
   scaleHand: 'rh',
@@ -177,6 +184,24 @@ export function sanitizeSongTempoBpm(value: unknown): number {
   )
 }
 
+// An id Song no longer has (or doesn't know yet) falls back to the default.
+function asSongProgression(
+  value: unknown,
+  fallback: string | null,
+): string | null {
+  return value === null || SONG_PROGRESSIONS.some((p) => p.id === value)
+    ? (value as string | null)
+    : fallback
+}
+
+function asPitchClass(value: unknown, fallback: PitchClass): PitchClass {
+  return Number.isInteger(value) &&
+    (value as number) >= 0 &&
+    (value as number) < 12
+    ? (value as PitchClass)
+    : fallback
+}
+
 function asSongChordCount(value: unknown, fallback: number): number {
   return SONG_CHORD_COUNTS.includes(value as number)
     ? (value as number)
@@ -220,6 +245,12 @@ export function sanitizeSettings(value: unknown): PracticeSettings {
     ),
     holdNewUnlocks: asBoolean(raw.holdNewUnlocks, defaults.holdNewUnlocks),
     songTempoBpm: sanitizeSongTempoBpm(raw.songTempoBpm),
+    songProgression: asSongProgression(
+      raw.songProgression,
+      defaults.songProgression,
+    ),
+    songKey: asPitchClass(raw.songKey, defaults.songKey),
+    songKeyMoves: asBoolean(raw.songKeyMoves, defaults.songKeyMoves),
     songChordCount: asSongChordCount(
       raw.songChordCount,
       defaults.songChordCount,

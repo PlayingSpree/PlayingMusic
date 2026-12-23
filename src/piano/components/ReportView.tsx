@@ -7,6 +7,7 @@ import {
   soundLabel,
   type ComboGrade,
   type ReportEar,
+  type ReportProgression,
   type SessionReport,
   type Side,
 } from '../practice'
@@ -165,14 +166,18 @@ export function ReportView({
 
         {!learn && report.ear === null && (
           <div className="grid grid-cols-2 gap-3 text-[15px]">
-            <div>
-              <SectionLabel>{Noun(side)} passed</SectionLabel>
-              <div className="mt-1 font-semibold text-ink-soft">
-                {report.passedLabels.length > 0
-                  ? report.passedLabels.join(' · ')
-                  : '— none'}
+            {report.progressions.length > 0 ? (
+              <LandedByKey progressions={report.progressions} />
+            ) : (
+              <div>
+                <SectionLabel>{Noun(side)} passed</SectionLabel>
+                <div className="mt-1 font-semibold text-ink-soft">
+                  {report.passedLabels.length > 0
+                    ? report.passedLabels.join(' · ')
+                    : '— none'}
+                </div>
               </div>
-            </div>
+            )}
             <div>
               <SectionLabel>Still shaky</SectionLabel>
               <div className="mt-1 font-semibold text-ink-soft">
@@ -222,6 +227,35 @@ export function ReportView({
         </div>
       </div>
     </main>
+  )
+}
+
+// The chord changes landed in each key (§7.4), where Chords passed would stand:
+// Song passes nothing.
+function LandedByKey({
+  progressions,
+}: {
+  progressions: readonly ReportProgression[]
+}) {
+  return (
+    <div>
+      <SectionLabel>Landed by key</SectionLabel>
+      {progressions.map(({ progression, keys }) => (
+        <div key={progression} className="mt-1 font-semibold text-ink-soft">
+          <div className="text-[13px] text-ink-muted">{progression}</div>
+          <ul className="flex flex-col gap-1">
+            {keys.map(({ key, landed, total }) => (
+              <li key={key}>
+                {key}{' '}
+                <span className="whitespace-nowrap text-ink-muted">
+                  {landed} of {total}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   )
 }
 

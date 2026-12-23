@@ -12,12 +12,19 @@ import {
   SESSION_MINUTE_LENGTHS,
   SESSION_PROMPT_LENGTHS,
   SONG_CHORD_COUNTS,
+  SONG_PROGRESSIONS,
+  songInKey,
   type SessionLength,
   type SessionLengthUnit,
   type SessionMode,
   type Side,
 } from '../practice'
-import { ALL_PITCH_CLASSES, keyDisplayName, type PitchClass } from '../theory'
+import {
+  ALL_PITCH_CLASSES,
+  keyDisplayName,
+  keyName,
+  type PitchClass,
+} from '../theory'
 import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
 import { EarLine } from './EarLine'
 import { MODE_LABELS } from './modes'
@@ -33,7 +40,7 @@ import { cx } from '../../shared/ui/cx'
 // which discards whatever session was running and begins a new one with the
 // chosen config. Closing without starting leaves the session it was opened
 // over exactly as it was (the caller paused it, and resumes it on close).
-// Song's tempo / chord count / show-example are the exception — they're
+// Song's settings (progression, key, tempo …) are the exception — they're
 // persisted preferences that apply from the next beat or progression (§7.3),
 // not session config, so they keep writing straight through to settings.
 // The sheet stays on the side Home is switched to (§7.1): its presets and
@@ -453,34 +460,91 @@ function WorstOnlyRow({
   )
 }
 
+const RANDOM_CHORDS = 'random'
+
 function SongSettings() {
-  const tempo = useSettings((s) => s.settings.songTempoBpm)
-  const chordCount = useSettings((s) => s.settings.songChordCount)
-  const showExample = useSettings((s) => s.settings.songShowExample)
+  const settings = useSettings((s) => s.settings)
+  const {
+    songTempoBpm: tempo,
+    songChordCount: chordCount,
+    songShowExample: showExample,
+  } = settings
+  const inKey = songInKey(settings)
   const update = settingsStore.getState().update
 
   return (
     <div className="mt-1 flex flex-col gap-2.5">
+      <SettingRow label="Play">
+        <select
+          value={inKey?.progression.id ?? RANDOM_CHORDS}
+          onChange={(e) =>
+            update({
+              songProgression:
+                e.target.value === RANDOM_CHORDS ? null : e.target.value,
+            })
+          }
+          aria-label="Progression"
+          className={SMALL_SELECT_CLASS}
+        >
+          <option value={RANDOM_CHORDS}>Random chords</option>
+          {(['major', 'minor'] as const).map((mode) => (
+            <optgroup key={mode} label={`In ${mode}`}>
+              {SONG_PROGRESSIONS.filter((p) => p.mode === mode).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </SettingRow>
+      {inKey !== null && (
+        <>
+          <SettingRow label="Key">
+            <select
+              value={inKey.key}
+              onChange={(e) => update({ songKey: Number(e.target.value) })}
+              aria-label="Song key"
+              className={SMALL_SELECT_CLASS}
+            >
+              {ALL_PITCH_CLASSES.map((pc) => (
+                <option key={pc} value={pc}>
+                  {keyName(pc, inKey.progression.mode)}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+          <SettingRow label="Move through the keys">
+            <Toggle
+              checked={settings.songKeyMoves}
+              onChange={(v) => update({ songKeyMoves: v })}
+              aria-label="Move through the keys"
+            />
+          </SettingRow>
+        </>
+      )}
       <SettingRow label="Tempo">
         <TempoField
           tempo={tempo}
           onChange={(bpm) => update({ songTempoBpm: bpm })}
         />
       </SettingRow>
-      <SettingRow label="Chords per progression">
-        <div className="flex gap-1.5">
-          {SONG_CHORD_COUNTS.map((count) => (
-            <Chip
-              key={count}
-              selected={chordCount === count}
-              onClick={() => update({ songChordCount: count })}
-              className="px-3 py-1 text-sm"
-            >
-              {count}
-            </Chip>
-          ))}
-        </div>
-      </SettingRow>
+      {inKey === null && (
+        <SettingRow label="Chords per progression">
+          <div className="flex gap-1.5">
+            {SONG_CHORD_COUNTS.map((count) => (
+              <Chip
+                key={count}
+                selected={chordCount === count}
+                onClick={() => update({ songChordCount: count })}
+                className="px-3 py-1 text-sm"
+              >
+                {count}
+              </Chip>
+            ))}
+          </div>
+        </SettingRow>
+      )}
       <SettingRow label="Show example">
         <Toggle
           checked={showExample}
@@ -488,6 +552,11 @@ function SongSettings() {
           aria-label="Show example"
         />
       </SettingRow>
+      {inKey !== null && (
+        <p className="text-[13px] text-ink-muted">
+          The key gives the chords, whatever the preset.
+        </p>
+      )}
     </div>
   )
 }
@@ -586,6 +655,9 @@ function StepBtn({
     </button>
   )
 }
+
+const SMALL_SELECT_CLASS =
+  'min-w-0 rounded-[10px] border-2 border-muted-border bg-surface px-2.5 py-1.5 text-[15px] font-semibold text-ink'
 
 const SELECT_CLASS =
   'flex-1 rounded-[14px] border-2 border-card-border bg-surface px-3.5 py-2.5 text-[15px] font-semibold text-ink'

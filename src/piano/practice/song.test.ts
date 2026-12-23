@@ -12,6 +12,12 @@ import {
   type SongChord,
   type SongState,
 } from './song'
+import {
+  nextSongKey,
+  SONG_PROGRESSIONS,
+  songChordsInKey,
+  type SongInKey,
+} from './songProgressions'
 
 // 60 BPM default → one beat per second.
 const BEAT = 60_000 / DEFAULT_PRACTICE_SETTINGS.songTempoBpm
@@ -83,6 +89,35 @@ describe('buildProgression (§6.5)', () => {
   })
 })
 
+describe('the real progressions (§6.5)', () => {
+  it('has the ones asked for, one chord to a bar', () => {
+    const ids = SONG_PROGRESSIONS.map((p) => p.id)
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'one-five-six-four',
+        'two-five-one',
+        'minor-one-six-four-five',
+        'minor-two-five-one',
+        'twelve-bar-blues',
+        'twelve-bar-blues-sevenths',
+        'minor-blues',
+      ]),
+    )
+    expect(ids).not.toContain('bass-run-down')
+    for (const progression of SONG_PROGRESSIONS) {
+      expect(songChordsInKey({ progression, key: 0 })).toHaveLength(
+        progression.bars.length,
+      )
+    }
+  })
+
+  it('comes round to every key', () => {
+    const keys = new Set<number>()
+    for (let key = 0; !keys.has(key); key = nextSongKey(key)) keys.add(key)
+    expect(keys.size).toBe(12)
+  })
+})
+
 describe('romanNumeral / songChordLabel', () => {
   it('names all seven degrees', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map(romanNumeral)).toEqual([
@@ -105,6 +140,7 @@ describe('romanNumeral / songChordLabel', () => {
   })
 })
 
+// The engine on random chords, which is what most of its rules are about.
 describe('SongEngine (§6.5 clock-paced lifecycle)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -116,21 +152,29 @@ describe('SongEngine (§6.5 clock-paced lifecycle)', () => {
   function harness(overrides: Partial<PracticeSettings> = {}) {
     let settings: PracticeSettings = {
       ...DEFAULT_PRACTICE_SETTINGS,
+      songProgression: null,
       ...overrides,
     }
     const states: SongState[] = []
     const barResults: { chord: SongChord; hit: boolean }[] = []
+    const phraseEnds: (SongInKey | null)[] = []
     const engine = new SongEngine({
       settings: () => settings,
       now: () => Date.now(),
       rng: () => 0, // deterministic: lowest remaining degree each pick
       onState: (state) => states.push(state),
       onBarResult: (chord, hit) => barResults.push({ chord, hit }),
+      onPhraseEnd: (inKey) => {
+        phraseEnds.push(inKey)
+        if (inKey === null || !settings.songKeyMoves) return
+        settings = { ...settings, songKey: nextSongKey(inKey.key) }
+      },
     })
     return {
       engine,
       states,
       barResults,
+      phraseEnds,
       last: () => states[states.length - 1]!,
       updateSettings(patch: Partial<PracticeSettings>) {
         settings = { ...settings, ...patch }
@@ -332,6 +376,86 @@ describe('SongEngine (§6.5 clock-paced lifecycle)', () => {
     expect(h.barResults).toHaveLength(0)
     h.engine.heldChange(C_MAJOR) // ignored while stopped
     expect(h.states).toHaveLength(emitted)
+  })
+
+  describe('on a real progression', () => {
+    const labels = (state: SongState) =>
+      state.progression.map((chord) =>
+        songChordLabel(chord.named!.root, chord.typeId),
+      )
+
+    it('plays it in its key, named and numbered by the key', () => {
+      const h = harness({ songProgression: 'one-five-six-four', songKey: 3 })
+      h.engine.start(diatonic(0)) // the preset's pool has no say
+      expect(labels(h.last())).toEqual(['E♭', 'B♭', 'Cm', 'A♭'])
+      expect(h.last().progression.map((c) => c.named?.numeral)).toEqual([
+        'I',
+        'V',
+        'vi',
+        'IV',
+      ])
+      expect(h.last().inKey?.key).toBe(3)
+    })
+
+    it('moves up a fifth after the phrase, or stays', () => {
+      const h = harness({ songProgression: 'one-five-six-four' })
+      h.engine.start(diatonic(0))
+      vi.advanceTimersByTime(BAR + 4 * SONG_LOOPS_PER_PHRASE * BAR)
+      expect(labels(h.last())).toEqual(['G', 'D', 'Em', 'C'])
+      // The summary under the count-in is still the last key's.
+      const [first] = h.last().phraseSummary!
+      expect(songChordLabel(first!.chord.named!.root, 'maj')).toBe('C')
+
+      const still = harness({
+        songProgression: 'one-five-six-four',
+        songKeyMoves: false,
+      })
+      still.engine.start(diatonic(0))
+      vi.advanceTimersByTime(BAR + 4 * SONG_LOOPS_PER_PHRASE * BAR)
+      expect(labels(still.last())).toEqual(['C', 'G', 'Am', 'F'])
+      expect(still.phraseEnds).toHaveLength(1)
+    })
+
+    it('goes round a long one twice, and records its changes only', () => {
+      const h = harness({ songProgression: 'twelve-bar-blues' })
+      h.engine.start(diatonic(0))
+      expect(h.last().loops).toBe(2)
+      h.engine.heldChange(C_MAJOR) // held for good: every bar of I lands
+      vi.advanceTimersByTime(BAR + 12 * BAR)
+      // I I I I  IV IV I I  V IV I I
+      const once = [true, false, true, false, false, true]
+      expect(h.barResults.map((r) => r.hit)).toEqual(once)
+      // The bars that keep the chord are stamped all the same.
+      vi.advanceTimersByTime(4 * BAR)
+      expect(h.last().results.slice(0, 5)).toEqual([
+        true,
+        true,
+        true,
+        true,
+        null,
+      ])
+      // Round again, I follows I: no change to record or chime for.
+      expect(h.barResults).toHaveLength(once.length)
+      expect(h.last().hitCount).toBe(3)
+
+      vi.advanceTimersByTime(8 * BAR)
+      expect(h.last().countingIn).toBe(true)
+      expect(h.barResults).toHaveLength(2 * once.length - 1)
+      // One tally to a chord, over all its bars.
+      expect(
+        h
+          .last()
+          .phraseSummary!.map(({ chord, hits, loops }) => [
+            chord.named!.numeral,
+            hits,
+            loops,
+          ]),
+      ).toEqual([
+        ['I', 16, 16],
+        ['IV', 0, 6],
+        ['V', 0, 2],
+      ])
+    })
   })
 
   it('chord count is read at each new progression', () => {

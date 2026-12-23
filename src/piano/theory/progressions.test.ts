@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { ALL_PITCH_CLASSES } from './notes'
 import { chordPitchClasses } from './chordTypes'
 import {
+  chordNumeral,
   getProgression,
+  keyName,
+  keySignatureTonic,
   parseBars,
   PROGRESSIONS,
   progressionInKey,
@@ -49,6 +52,22 @@ describe('progressions', () => {
     ])
     expect(() => parseBars('I | | V')).toThrow()
     expect(() => parseBars('I | iiii')).toThrow()
+  })
+
+  it('writes each chord back as the numeral it came from', () => {
+    const text = 'I ii iii° ♭VI7 | Imaj7 iv6 V6/7 ♭III/♭7 | ii7 vii°'
+    const numerals = parseBars(text).map((bar) => bar.map(chordNumeral))
+    expect(numerals.map((bar) => bar.join(' ')).join(' | ')).toBe(text)
+  })
+
+  it('names a key and its signature', () => {
+    expect(keyName(3, 'major')).toBe('E♭ major')
+    expect(keyName(8, 'minor')).toBe('G♯ minor')
+    const signature = (key: number, mode: 'major' | 'minor') =>
+      formatSpelling(keySignatureTonic(key, mode))
+    expect(signature(1, 'major')).toBe('D♭')
+    expect(signature(0, 'minor')).toBe('E♭')
+    expect(signature(3, 'minor')).toBe('G♭')
   })
 
   it.each([...PROGRESSIONS, ...SONGS].map((p) => [p.id, p] as const))(

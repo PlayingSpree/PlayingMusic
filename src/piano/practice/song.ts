@@ -13,16 +13,27 @@ import {
 import type { Rng } from './generator'
 import { DIATONIC_QUALITIES, poolChords, type ChordPool } from './presets'
 import { sanitizeSongTempoBpm, type PracticeSettings } from './settings'
+import { songChordsInKey, songInKey, type SongInKey } from './songProgressions'
 
-// Song mode (PIANO.md §6.5): a short progression drawn from the active
-// preset's chord pool, looped against a metronome. Where the §6.2 lifecycle
-// is self-paced (the machine waits for the player), this engine is
+// Song mode (PIANO.md §6.5): a real progression in a key, or a short one drawn
+// from the active preset's chord pool, looped against a metronome. Where the
+// §6.2 lifecycle is self-paced (the machine waits for the player), this engine is
 // clock-paced — the bar boundary judges and the music moves on whether the
 // chord landed or not. No arming, no stall timer, no retry, no hint
 // escalation.
 
 export const SONG_BEATS_PER_BAR = 4
 export const SONG_LOOPS_PER_PHRASE = 4
+// A progression longer than SONG_SHORT_BARS goes round fewer times, so a 12-bar
+// blues doesn't hold one key for over three minutes.
+export const SONG_LOOPS_PER_LONG_PHRASE = 2
+const SONG_SHORT_BARS = 4
+
+export function loopsPerPhrase(bars: number): number {
+  return bars > SONG_SHORT_BARS
+    ? SONG_LOOPS_PER_LONG_PHRASE
+    : SONG_LOOPS_PER_PHRASE
+}
 
 // One chord of a progression: its root and quality, plus the diatonic
 // degree (0 = I … 6 = vii°, though vii° is never generated) when it came
@@ -31,21 +42,30 @@ export interface SongChord {
   degree: number | null
   root: PitchClass
   typeId: ChordTypeId
+  // A real progression's chord: named and numbered by its key (§3.5).
+  named?: { root: NoteSpelling; numeral: string }
 }
 
+const sameChord = (a: SongChord, b: SongChord): boolean =>
+  a.root === b.root && a.typeId === b.typeId
+
 // Per-chord hit tally across one phrase's loops, shown during the next
-// count-in (§6.5 phrase summary).
+// count-in (§6.5 phrase summary). A chord that comes back has one tally, over
+// all its bars.
 export interface PhraseChordSummary {
   chord: SongChord
   hits: number
-  loops: number
+  loops: number // bars it was asked for
 }
 
 export interface SongState {
   progression: readonly SongChord[]
+  // The real progression and its key; null for random chords.
+  inKey: SongInKey | null
   // True during the one-bar count-in that precedes every progression.
   countingIn: boolean
-  loopIndex: number // 0..SONG_LOOPS_PER_PHRASE-1
+  loops: number // times round in this phrase
+  loopIndex: number // 0..loops-1
   barIndex: number // 0..progression.length-1 (0 during count-in)
   // Monotonic beat counter since start() — lets the app edge dedupe
   // metronome ticks and retrigger the chip pulse.
@@ -54,8 +74,9 @@ export interface SongState {
   // Current loop's per-bar results, stamped at each bar's END (§6.5: the
   // chip is stamped "as its bar completes"); null = not yet finished.
   results: readonly (boolean | null)[]
-  // Increments the moment a bar first matches — the ✔-chime trigger; the
-  // visual stamp still waits for the bar boundary.
+  // Increments the moment a change first matches — the ✔-chime trigger; the
+  // visual stamp still waits for the bar boundary. A bar that keeps the chord
+  // before it doesn't count.
   hitCount: number
   // Previous phrase's tallies; non-null only during a count-in that follows
   // a completed phrase.
@@ -69,8 +90,11 @@ export interface SongEngineHost {
   now(): number
   rng: Rng
   onState(state: SongState): void
-  // A judged bar ended — the store records the per-combo stat here.
+  // A judged bar that changed the chord ended — the store records the
+  // per-combo stat here. Keeping a chord isn't recorded (§6.5).
   onBarResult(chord: SongChord, hit: boolean): void
+  // A phrase was played through; the next one reads the settings after this.
+  onPhraseEnd?(inKey: SongInKey | null): void
 }
 
 const ROMAN_NUMERALS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'] as const
@@ -174,6 +198,7 @@ export class SongEngine {
   private readonly anyRule = getBuiltInVoicingRule('any')
 
   private pool: ChordPool = { kind: 'diatonic', key: 0 }
+  private inKey: SongInKey | null = null
   private progression: SongChord[] = []
   private countingIn = true
   private loopIndex = 0
@@ -200,7 +225,9 @@ export class SongEngine {
       // progression, never mutated, so consumers can use identity to detect
       // a new progression.
       progression: this.progression,
+      inKey: this.inKey,
       countingIn: this.countingIn,
+      loops: this.loops,
       loopIndex: this.loopIndex,
       barIndex: this.barIndex,
       beat: this.beat,
@@ -210,6 +237,10 @@ export class SongEngine {
       phraseSummary:
         this.phraseSummary === null ? null : [...this.phraseSummary],
     }
+  }
+
+  private get loops(): number {
+    return loopsPerPhrase(this.progression.length)
   }
 
   // Begin (or restart) on this pool: fresh progression, count-in, beat 0 now.
@@ -258,11 +289,12 @@ export class SongEngine {
       clearTimeout(this.timer)
       this.timer = null
     }
-    this.progression = buildProgression(
-      this.pool,
-      this.host.settings().songChordCount,
-      this.host.rng,
-    )
+    const settings = this.host.settings()
+    this.inKey = songInKey(settings)
+    this.progression =
+      this.inKey === null
+        ? buildProgression(this.pool, settings.songChordCount, this.host.rng)
+        : songChordsInKey(this.inKey)
     this.countingIn = true
     this.loopIndex = 0
     this.barIndex = 0
@@ -302,23 +334,44 @@ export class SongEngine {
     this.finalizeBar()
     if (this.barIndex + 1 < this.progression.length) {
       this.barIndex += 1
-    } else if (this.loopIndex + 1 < SONG_LOOPS_PER_PHRASE) {
+    } else if (this.loopIndex + 1 < this.loops) {
       this.loopIndex += 1
       this.barIndex = 0
       this.results = this.progression.map(() => null)
     } else {
       // Phrase complete: tally, regenerate, count in again (§6.5). The beat
       // counter carries across phrases (only start() resets it).
-      this.restartPhrase(
-        this.progression.map((chord, i) => ({
-          chord,
-          hits: this.hitsPerChord[i] ?? 0,
-          loops: SONG_LOOPS_PER_PHRASE,
-        })),
-      )
+      const summary = this.summarizePhrase()
+      this.host.onPhraseEnd?.(this.inKey)
+      this.restartPhrase(summary)
       return
     }
     this.beginBar()
+  }
+
+  private summarizePhrase(): PhraseChordSummary[] {
+    const summary: PhraseChordSummary[] = []
+    this.progression.forEach((chord, i) => {
+      const hits = this.hitsPerChord[i] ?? 0
+      const entry = summary.find((e) => sameChord(e.chord, chord))
+      if (entry === undefined) {
+        summary.push({ chord, hits, loops: this.loops })
+      } else {
+        entry.hits += hits
+        entry.loops += this.loops
+      }
+    })
+    return summary
+  }
+
+  // Does this bar ask for another chord than the bar before it? Coming round
+  // again, the bar before the first is the last.
+  private isChange(chord: SongChord): boolean {
+    const before =
+      this.barIndex === 0 && this.loopIndex > 0
+        ? this.progression.at(-1)
+        : this.progression[this.barIndex - 1]
+    return before === undefined || !sameChord(before, chord)
   }
 
   private beginBar(): void {
@@ -335,7 +388,7 @@ export class SongEngine {
       this.hitsPerChord[this.barIndex] =
         (this.hitsPerChord[this.barIndex] ?? 0) + 1
     }
-    this.host.onBarResult(chord, this.currentBarHit)
+    if (this.isChange(chord)) this.host.onBarResult(chord, this.currentBarHit)
   }
 
   private judgeHeld(): boolean {
@@ -350,7 +403,7 @@ export class SongEngine {
       return false
     }
     this.currentBarHit = true
-    this.hitCount += 1
+    if (this.isChange(songChord)) this.hitCount += 1
     return true
   }
 

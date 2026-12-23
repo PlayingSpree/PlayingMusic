@@ -9,6 +9,20 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.6.0 — 2026-12-23 — Real progressions in Song
+
+- **Song** plays real progressions: I V vi IV, ii V I, their minor counterparts, the
+  12-bar blues and more, in any key. It starts on I V vi IV in C; *Random chords* from the
+  preset is the first choice in the same list (PIANO.md §6.5).
+- The key moves up a fifth after each phrase and the next session goes on from there, or
+  stays where it is put. The key names every chord, and the key-signature setting shows
+  that key (§3.5).
+- Only a change of chord is recorded and chimes; a bar that keeps the chord is just
+  stamped. A progression longer than four bars goes round twice instead of four times.
+- After one, the Report shows **Landed by key** in place of Chords passed (§7.4).
+- In Song the staff stands beside the chords, so the whole keyboard fits on a laptop
+  screen (§7.3).
+
 ## 1.5.0 — 2026-12-23 — Learning the sounds
 
 - **Ear** names the sounds it asks for: the *Ready?* panel plays each chord type of the

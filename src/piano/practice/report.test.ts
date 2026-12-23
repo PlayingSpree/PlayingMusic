@@ -167,6 +167,31 @@ describe('buildSessionReport (§7.4)', () => {
     expect(report.grade).toBe(comboGrade(sessionScore(accuracy, null)))
   })
 
+  it('tallies a real progression by key, in the order played', () => {
+    const inKey = (key: string) => ({ progression: 'ii V I', key })
+    const report = buildSessionReport(
+      input({
+        mode: 'song',
+        events: [
+          { ...bar('a', 'first-try'), inKey: inKey('C major') },
+          { ...bar('b', 'missed'), inKey: inKey('C major') },
+          { ...bar('a', 'first-try'), inKey: inKey('G major') },
+        ],
+      }),
+    )
+    expect(report.progressions).toEqual([
+      {
+        progression: 'ii V I',
+        keys: [
+          { key: 'C major', landed: 1, total: 2 },
+          { key: 'G major', landed: 1, total: 1 },
+        ],
+      },
+    ])
+    const random = input({ mode: 'song', events: [bar('a', 'missed')] })
+    expect(buildSessionReport(random).progressions).toEqual([])
+  })
+
   it('never grades a Learn session (stats-neutral)', () => {
     const report = buildSessionReport(
       input({ mode: 'learn', promptsPlayed: 8 }),

@@ -85,15 +85,17 @@ function toStaffNote(
 // treble — the natural reading for examples realized near middle C (§3.4).
 // `root` is the root as the prompt names it, and the notes follow it, so the
 // staff never disagrees with the name above it (§3.5). The signature is that
-// root's major key too — unless no such key is written (D♯ major would take
+// root's major key too, or that of the key the chord is played in when it has
+// one (`signatureTonic`) — unless no such key is written (D♯ major would take
 // nine sharps), when the accidentals are written out instead.
 export function grandStaffLayout(
   chord: Chord,
   notes: readonly number[],
   root: NoteSpelling = spellRoot(chord.root),
   withKeySignature = false,
+  signatureTonic: NoteSpelling = root,
 ): GrandStaffLayout {
-  const alterations = keySignatureAlterations(root)
+  const alterations = keySignatureAlterations(signatureTonic)
   const signature =
     withKeySignature &&
     [...alterations.values()].every((alteration) => Math.abs(alteration) <= 1)
@@ -102,7 +104,8 @@ export function grandStaffLayout(
   const layout: GrandStaffLayout = {
     treble: [],
     bass: [],
-    keySignature: signature === undefined ? null : vexflowKeySpec(root),
+    keySignature:
+      signature === undefined ? null : vexflowKeySpec(signatureTonic),
   }
   for (const spelled of spellVoicing(chord, notes, root)) {
     const clef = spelled.midi < MIDDLE_C ? layout.bass : layout.treble

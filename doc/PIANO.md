@@ -34,15 +34,15 @@ this side. Version numbers below are PlayingChord's own, in
   stats-neutral, so it unlocks nothing), two practice modes — **Daily** (every chord already passed,
   then every scale, across every preset, to a split time cap; §5.3) and **Free** (default: a preset, its
   unlock gate and its narrows, to a chosen length) — and **Song**
-  (a 2–4-chord progression from the active preset's pool looped to a metronome — the
-  bar boundary judges, not the player's success; §6.5) — and **Ear** (a passed chord is
+  (a real progression in a key, or 2–4 random chords from the active preset's pool, looped
+  to a metronome — the bar boundary judges, not the player's success; §6.5) — and **Ear** (a passed chord is
   played, not named, and the player plays it back; §6.7). Free practice keeps a
   **worst chords only** toggle (replacing the old review mode) — plus subtle
   miss-weighting always.
 - **Chord unlocking**: flashcard-style progression per preset — start with 3 chords,
   and each pass (grade D or better, §5.1) unlocks the next, so a set number of
-  chords is always being learned until the pool is open (§5). Gates Learn and free-practice generation only; Song uses the full
-  pool and daily practice draws its own (§5.3).
+  chords is always being learned until the pool is open (§5). Gates Learn and free-practice generation only; Song isn't gated
+  and daily practice draws its own (§5.3).
 - **Goals & streaks**: a daily practice-*time* goal with streak tracking, persisted
   locally alongside the existing stats history.
 - Sound: a **correct chime**, plus an optional **key-press piano tone**
@@ -81,8 +81,8 @@ this side. Version numbers below are PlayingChord's own, in
   minutes, started from Home — each ending in a report with a session grade and
   trend deltas (§7.4). One of them, **daily practice**, needs no choosing at all:
   everything already passed, to a standing time cap (§5.3).
-- Simulate playing a real song: loop a short random progression from the selected
-  preset against a fixed tempo, training chord *transitions* under time pressure
+- Simulate playing a real song: loop a progression real songs use, in any key, or random
+  chords from the selected preset, against a fixed tempo, training chord *transitions* under time pressure
   (Song mode, §6.5).
 - Track a **daily practice-time goal and streak** to encourage regular practice.
 - Drill **scales** the same way chords are drilled — the name is the prompt, the notes
@@ -266,14 +266,17 @@ carry (the third of B major is D♯, not E♭). A small spelling module in `theo
 - **Root spelling:** default policy `C C♯ D E♭ E F F♯ G A♭ A B♭ B` (conventional mixed
   sharps/flats). The diatonic preset (§4) spells roots from its key instead — in its
   own sessions only: Daily mixes every preset's chords (§5.3), so it names them all by
-  the default policy, whichever preset is active.
+  the default policy, whichever preset is active. A real progression (§6.5) is spelled
+  by its key whatever any setting says: in E♭ the IV is A♭, never G♯.
 - **Chord-tone spelling:** derived from the root's letter plus the interval's degree
   (each `ChordType` interval carries a degree so a ♯5 spells as ♯5, not ♭6). The root
   is the one in the prompt's name, so the staff always agrees with the name above it.
 - **Key signature option** (a staff setting, off by default): renders the grand staff in
   the chord's root as a major key — a VexFlow key signature next to the clefs. The key
   is the root as named: C♯ maj sits under C♯ major's seven sharps, since D♭'s five
-  flats would contradict both the name and the notes. A root whose major key isn't
+  flats would contradict both the name and the notes. In a real progression (§6.5) it is
+  the progression's key for every chord, as in print: C minor's G maj sits under three
+  flats, its B with a natural. A root whose major key isn't
   written at all (D♯, G♯, A♯, E♯, from the diatonic preset) gets no signature, and its
   accidentals are written out. A tone whose letter+accidental already matches
   what the key signature implies gets no glyph; a plain (natural) tone whose letter the
@@ -617,8 +620,8 @@ items at a time, flashcard-style, instead of the whole pool at once:
 - **Scope:** the gate applies to Learn and free-practice generation
   (worst-chords-only, free-only, and the learn set, Learn-only — §5.4 — each
   narrowing *within* the unlocked set; see the §7.2 session sheet). **Song mode is
-  deliberately not gated** — it draws from the preset's full pool (§6.5); revisit if
-  that proves confusing. **Daily practice** isn't gated by it either: it is drawn
+  deliberately not gated** — random chords draw from the preset's full pool, and a real
+  progression from its key (§6.5); revisit if that proves confusing. **Daily practice** isn't gated by it either: it is drawn
   from what the gate has already let through, in every preset at once (§5.3).
 - **Persistence:** one record per preset id — the unlocked count plus the passed
   items as *indices into the unlock order*, not item identities, so the diatonic
@@ -958,22 +961,39 @@ All overlays use color **and** a shape/icon distinction, never color alone.
 
 ### 6.5 Song mode
 
-Song mode simulates playing a real song: a short chord progression drawn from the
-active preset, looped against a metronome. Where Learn/Practice are **self-paced** (the attempt lifecycle of
+Song mode simulates playing a real song: a chord progression looped against a metronome,
+either a real one in a key or random chords drawn from the active preset. Where Learn/Practice are **self-paced** (the attempt lifecycle of
 §6.2 waits for the player), Song mode is **clock-paced** — the bar boundary judges, and
 the music moves on whether the chord landed or not. The skill trained is *transitioning
 between chords in time*, not precision striking. §6.2 does not apply here: no arming on
 key release, no stall timer, no definitive-miss latching, no retry-until-correct, no
 progressive hint escalation.
 
-**Progression generation.** Chords come from the **active preset's chord pool** — the
-same selection the other modes practice (§4), one picker for every mode. A
+**Real progressions.** The default: the common ones of the shared list in `theory/`
+(§8), I V vi IV and ii V I, their minor counterparts, the 12-bar blues. The preset has no
+say in one, nor do its unlocks: the key brings the chords, and a progression with the
+unfamiliar ones left out would be another progression. *Show example* carries a chord
+that isn't known yet. One that needs two chords in a bar or a slash bass isn't offered,
+since a Song bar is one chord and the bass isn't judged.
+
+The progression, its key and *Move through the keys* are saved Song settings; out of the
+box it is I V vi IV in C, moving. **Moving**, the key goes up a fifth after each phrase,
+the order chords unlock in along the circle (§5.1), and the key reached is saved, so the
+next session goes on from there and short sittings still get to the far keys. Random keys
+were turned down: a key that went badly wouldn't come round again for a long time, and a
+leap leaves one count-in to find it. Not moving, the key stays where it was put.
+
+Everything is named by the key (§3.5), and each chord carries its Roman numeral, the part
+that is the same in every key. Numerals count from the major scale in minor too (♭VI).
+
+**Random chords.** These come from the **active preset's chord pool** — the
+same selection the other modes practice (§4). A
 progression is **2–4 chords** (a Song-mode setting, default 4), contains no repeated
 chord, and is clamped to the pool's distinct chords when the pool is smaller. A
 **diatonic** pool keeps its musical shape: the progression always **starts on I** and
 **excludes vii°**, with the rest uniform-random; any other pool is drawn
-uniform-random throughout. Voicing is always the `any` rule regardless of the preset's
-voicing rules — voicing constraints under tempo are out of scope for now. The weighted
+uniform-random throughout. Voicing, here and in a real progression, is always the `any`
+rule regardless of the preset's voicing rules — voicing constraints under tempo are out of scope for now. The weighted
 queue of §5 is not used.
 
 **Timing.** One chord per bar, fixed at **4 beats**; tempo is a BPM setting (default
@@ -991,9 +1011,11 @@ whole bar, releasing early, or changing chords legato (notes still down from the
 previous bar) are all fine. A stricter "down by beat 1" variant is deliberately
 deferred.
 
-**Phrase structure.** The progression repeats **4 times** (fixed) as one *phrase* —
-about 60–90 s at default tempo. At the end of a phrase a brief per-chord hit/miss
-summary is shown, then a new progression is generated and counts in. Endless until the
+**Phrase structure.** The progression repeats **4 times** as one *phrase*, or **twice**
+when it is longer than four bars — about 60–100 s at default tempo either way. At the end
+of a phrase a brief hit/miss summary is shown, one figure per chord however many bars it
+has, then the next progression counts in: the same one, moved to its next key or not, or
+newly drawn random chords. Endless until the
 user ends the session — the §7.2 length picker doesn't apply to Song — and ending
 shows the Report like any other mode.
 
@@ -1003,16 +1025,17 @@ follows its own global setting, §3.4). Off, the keyboard shows only live held n
 There is no miss-3 reveal — the next loop of the progression is the retry. In either
 state, wrong held keys are marked with the miss-1 styling (§6.4), without escalation.
 
-**Stats.** Each bar records into the existing per-combo stats keyed
-`(root, typeId, "any")` (§5/§8): a hit is an attempt with a first-try success, a miss
+**Stats.** Each **change of chord** records into the existing per-combo stats keyed
+`(root, typeId, "any")` (§5/§8), and plays the chime when it lands. A bar that keeps the
+chord of the bar before it, coming round to the start included, is judged and stamped but
+records nothing: four bars of C7 are one thing done, and counting each would fill C7's
+recent window (§5) in one time round a blues. A hit is an attempt with a first-try success, a miss
 is an attempt without one. No time-to-correct samples are recorded — there is no
 "prompt shown → correct" span in a clock-paced bar. Active minutes count toward the
 daily goal as in the other modes.
 
-**Deferred (revisit after the random version proves itself):** curated famous
-progressions (I–V–vi–IV etc. as named presets), rhythm variety (chords shorter or
-longer than one bar), honoring the preset's voicing rules instead of `any`, minor
-keys, and the stricter down-by-beat-1 judging variant.
+**Deferred:** rhythm variety (chords shorter than one bar), honoring the preset's voicing
+rules instead of `any`, and the stricter down-by-beat-1 judging variant.
 
 ### 6.6 Scale runs
 
@@ -1316,7 +1339,9 @@ The entry screen — the app boots here, not into practice. The no-device gate
   Free / Song / Ear — the Scales side has neither Song, which drills chord
   transitions, §6.5, nor Ear, §6.7)
   — configuration only, like everything else outside a session
-  (§7.2). Then the **Start** button,
+  (§7.2). With Song selected, a line under it says what will play, since a real
+  progression has nothing to do with the preset above: *I V vi IV in C major · on to G
+  major after 4 times round*. Then the **Start** button,
   labeled per mode. Daily is not among the modes: it ignores the preset
   (§5.3), and a chip beside the preset read as though the preset governed it.
   After a daily session the selector shows Free.
@@ -1354,7 +1379,7 @@ A modal sheet — opened from Home and from the Stage's session label — holdin
 everything that defines a session. Opened over a running session it **pauses**
 it, and its picks are a draft: **Start** applies them to a new session, while
 closing (✕ / Escape / backdrop) resumes the paused session unchanged, at its own
-count. Song's tempo / chords-per-progression / show-example are the exception —
+count. Song's settings (the progression, its key, tempo and the rest) are the exception —
 persisted preferences that apply from the next beat or progression (§7.3), not
 session config, so they take effect as they're set.
 
@@ -1366,8 +1391,9 @@ session config, so they take effect as they're set.
   Opened over a daily session, the sheet drafts Free.
   Each mode's sub-settings
   (§7.3) appear under the row while that mode is selected: Learn's *Chords to
-  learn*, Free's *Worst chords only*, Song's *Tempo* / *Chords per
-  progression* / *Show example*. Ear has none, only its line of what it will play
+  learn*, Free's *Worst chords only*, Song's *Play* / *Key* / *Move through the
+  keys* / *Tempo* / *Show example*, with *Chords per progression* in the key rows' place
+  for random chords. Ear has none, only its line of what it will play
   (§6.7); **Start** is unavailable while it can't run.
   On the Scales side a *Hand* row (RH / LH / Both) and a *Show fingering* toggle
   (§6.6) sit under the mode in every mode — like Song's settings persisted
@@ -1444,8 +1470,8 @@ counts a new progression in).
   length ticks on each rep's ✔ (§6.2). **Learn** fills
   the same bar with its set instead (`✓ 1 / 3 rehearsed`, §5.4) — the thing that
   actually ends it — beside a chip per selected chord, ticked as it comes up, and
-  a compact `🔓 N/total` unlock count; Song: tempo
-  and loop chips (the length doesn't apply). The old
+  a compact `🔓 N/total` unlock count; Song: key (of a real progression), tempo
+  and `loop 2 / 4` chips, with the progression's name in the preset's place (the length doesn't apply). The old
   always-visible unlock chip is gone — Home's In play row carries the per-chord
   breakdown — but the transient unlock **toast** ("🔓 New chords unlocked:
   A, E") still fires at the mid-session unlock moment — the ✔ that earned it —
@@ -1497,23 +1523,27 @@ counts a new progression in).
       toggle would only fall back to the whole pool. Availability is read from
       the persisted records for the preset *currently drafted in the sheet*, so
       it holds on a fresh load, before a session has generated anything.
-  - **Song**: a looped progression from the active preset against a metronome —
-    clock-paced judging per §6.5. The preset picker (and, for the diatonic preset,
-    its key picker) works exactly as in the other modes; switching mid-song rebuilds
-    the progression with a fresh count-in.
+  - **Song**: a looped progression against a metronome —
+    clock-paced judging per §6.5. For random chords the preset picker (and, for the
+    diatonic preset, its key picker) works exactly as in the other modes; switching
+    mid-song rebuilds the progression with a fresh count-in.
     Song-mode settings (in the session sheet):
+    - **Play**: *Random chords*, or a real progression from the list, major and minor
+      apart (default I V vi IV).
+    - **Key** and **Move through the keys** (default on), for a real progression.
     - **Tempo**: BPM, default 60, range 40–140 — ± in 5 bpm steps or typed in
       directly (committed on blur).
-    - **Chords per progression**: 2 / 3 / 4 (default 4).
+    - **Chords per progression**: 2 / 3 / 4 (default 4), for random chords.
     - **Show example**: default on — each bar's example voicing overlaid on the
       keyboard, Learn-style (§6.5).
 
     Display: the upcoming-preview chip row becomes the **progression display** — the
     whole progression as chips (`C — G — Am — F`) with Roman numerals underneath
-    (`I — V — vi — IV`) when the pool is diatonic (the key is known; other pools show
-    no numerals), the current chord's chip highlighted and pulsing on the beat, and a
+    (`I — V — vi — IV`) when the key is known (a real progression, or a diatonic pool;
+    other pools show no numerals), four bars to a row when it is longer than four, the current chord's chip highlighted and pulsing on the beat, and a
     hit/miss icon stamped on each chip as its bar completes. The current chord's name
-    stays the large primary prompt as usual.
+    stays the large primary prompt as usual. The staff stands beside the chips where
+    there is room, so that the keyboard with its example stays on the screen.
   - **Ear**: the bass and a hidden type, no staff and nothing upcoming (§6.7). Runs
     to the session length, like Free.
 - **Prompt area**: chord name large and readable from a distance, size configurable in
@@ -1660,6 +1690,10 @@ count as prompts, a hit being a first-try success (§6.5).
   taken for each other (*min7 ↔ dom7 ×3*), as Melodies draws it, counting both ways round:
   min7 heard as dom7 and dom7 heard as min7 are one thing to learn. Neither is saved: a pair is
   news about this session, and the lasting figure is Progress's.
+- **Landed by key** takes the place of *Chords passed* after a Song session on a real
+  progression, since Song passes nothing: the progression, and for each key played how
+  many changes landed (*G major 13 of 16*). Not saved, like Ear's two above. *Still shaky*
+  stays, its chords named by the key.
 - **Set-aside offer** (§5.2): a card in the flow — not a modal over it — when
   the session graded **F** *and* some chord it played is **currently** graded F
   too, naming the one missed most and offering to set it aside. Both halves
@@ -1799,8 +1833,7 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   circle-of-fifths unlock order on/off (§5.1), new unlocks wait
   for the next session on/off (§5.1, default on), scale hand RH / LH / Both and
   show scale fingering on/off (§6.6; both also in the session sheet). (Mode sub-settings —
-  worst-chords-only, the learn set, Song's tempo / chords-per-progression /
-  show-example — live in the session sheet, §7.2, not the settings panel; the
+  worst-chords-only, the learn set, everything of Song's — live in the session sheet, §7.2, not the settings panel; the
   session length lives there too.) Doubling and strict extra notes are chord
   settings: scale matching is exact (§6.3), so neither touches a scale prompt. The
   judgment delay serves chords and `block` scales alike — a block is judged by the

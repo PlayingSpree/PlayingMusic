@@ -69,9 +69,16 @@ function draw(
   notes: readonly number[],
   root: NoteSpelling,
   withKeySignature: boolean,
+  signatureTonic: NoteSpelling | undefined,
 ) {
   host.replaceChildren()
-  const layout = grandStaffLayout(chord, notes, root, withKeySignature)
+  const layout = grandStaffLayout(
+    chord,
+    notes,
+    root,
+    withKeySignature,
+    signatureTonic,
+  )
 
   const renderer = new Renderer(host, Renderer.Backends.SVG)
   renderer.resize(WIDTH, HEIGHT)
@@ -109,11 +116,13 @@ export default function StaffView({
   notes,
   root,
   withKeySignature,
+  signatureTonic,
 }: {
   chord: Chord
   notes: readonly number[]
   root: NoteSpelling
   withKeySignature: boolean
+  signatureTonic?: NoteSpelling // the root's own unless given
 }) {
   const host = useRef<HTMLDivElement>(null)
 
@@ -122,13 +131,15 @@ export default function StaffView({
     if (!element) return
     let stale = false
     void fontsReady().then(() => {
-      if (!stale) draw(element, chord, notes, root, withKeySignature)
+      if (!stale) {
+        draw(element, chord, notes, root, withKeySignature, signatureTonic)
+      }
     })
     return () => {
       stale = true
       element.replaceChildren()
     }
-  }, [chord, notes, root, withKeySignature])
+  }, [chord, notes, root, withKeySignature, signatureTonic])
 
   return (
     <div

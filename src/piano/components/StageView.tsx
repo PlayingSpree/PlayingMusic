@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { useApp } from '../../shared/appStore'
 import { cx } from '../../shared/ui/cx'
 import { Chip, RaisedButton } from '../../shared/ui/ui'
-import { effectiveLength, MODE_POLICY, type Side } from '../practice'
+import { effectiveLength, MODE_POLICY, songInKey, type Side } from '../practice'
+import { keyName } from '../theory'
 import {
   practiceStore,
   usePractice,
@@ -49,17 +50,22 @@ export function StageView({
   const learnProgress = usePractice((s) => s.learnProgress)
   const song = usePractice((s) => s.song)
   const goal = usePractice((s) => s.goal)
-  const tempo = useSettings((s) => s.settings.songTempoBpm)
+  const settings = useSettings((s) => s.settings)
+  // Paused, there is no song: name the one that will count in.
+  const inKey = song === null ? songInKey(settings) : song.inKey
   const goalMinutes = useApp((s) => s.goalMinutes)
   const dailyLegLimit = usePractice((s) => s.dailyLegLimitMinutes)
 
   // Daily practice has no preset behind it — it draws the chords already
   // passed, in whichever preset (§5.3) — so the label names the pool
   // rather than a preset that isn't governing anything.
+  // Nor does a real progression draw from the preset (§6.5).
   const presetName =
     mode === 'daily'
       ? `Passed ${noun(side)}`
-      : (presets.find((p) => p.id === presetId)?.name ?? 'Practice')
+      : ((mode === 'song' ? inKey?.progression.name : undefined) ??
+        presets.find((p) => p.id === presetId)?.name ??
+        'Practice')
   const modeLabel = MODE_LABELS[mode]
   // The length applies to the practice modes (§7.2): prompts count reps,
   // minutes count active time (a daily leg is always minutes, §5.3). ∞ has no
@@ -99,7 +105,12 @@ export function StageView({
 
   return (
     <main className="flex min-h-screen flex-col bg-surface text-ink">
-      <header className="flex items-center gap-3.5 px-6 py-4">
+      <header
+        className={cx(
+          'flex items-center gap-3.5 px-6 py-4',
+          mode === 'song' && 'flex-wrap', // its chips are too many for a phone
+        )}
+      >
         <RaisedButton variant="raised" size="sm" onClick={onOpenSheet}>
           {presetName} · {modeLabel} ▾
         </RaisedButton>
@@ -162,9 +173,16 @@ export function StageView({
         )}
         {mode === 'song' && (
           <>
-            <Chip className="px-3 py-1.5 text-[13px]">♩ = {tempo}</Chip>
+            {inKey !== null && (
+              <Chip className="px-3 py-1.5 text-[13px]">
+                {keyName(inKey.key, inKey.progression.mode)}
+              </Chip>
+            )}
             <Chip className="px-3 py-1.5 text-[13px]">
-              loop {song ? song.loopIndex + 1 : 1}
+              ♩ = {settings.songTempoBpm}
+            </Chip>
+            <Chip className="px-3 py-1.5 text-[13px]">
+              loop {song ? `${song.loopIndex + 1} / ${song.loops}` : 1}
             </Chip>
             <span className="flex-1" />
           </>

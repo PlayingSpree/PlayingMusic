@@ -79,7 +79,8 @@ function setup(
   autoStart = true,
 ) {
   const store = createPracticeStore({
-    settings: () => DEFAULT_PRACTICE_SETTINGS, // independent of localStorage
+    // Independent of localStorage, and Song on the preset's random chords.
+    settings: () => ({ ...DEFAULT_PRACTICE_SETTINGS, songProgression: null }),
     memory: memoryStub(),
     stats: new InMemoryComboStats(), // never the shared appStorage singleton
     activity: new InMemoryDailyActivity(),
@@ -2686,6 +2687,49 @@ describe('practiceStore — Song mode (§6.5)', () => {
       'Dm',
       'E♭m',
     ])
+  })
+
+  it('plays a real progression by its key, whatever the preset, and moves on', () => {
+    const stats = new InMemoryComboStats()
+    let settings = {
+      ...DEFAULT_PRACTICE_SETTINGS,
+      songKey: 8,
+    }
+    const s = enterSong({
+      stats,
+      settings: () => settings,
+      saveSongKey: (songKey) => {
+        settings = { ...settings, songKey }
+      },
+    })
+    const labels = () => s.store.getState().songChords.map((c) => c.label)
+    expect(labels()).toEqual(['A♭', 'E♭', 'Fm', 'D♭'])
+    expect(s.store.getState().songChords.map((c) => c.roman)).toEqual([
+      'I',
+      'V',
+      'vi',
+      'IV',
+    ])
+    s.press(56, 60, 63) // A♭ held: I lands every time round
+    vi.advanceTimersByTime(4 * BAR)
+    expect(s.store.getState().prompt).toMatchObject({
+      displayName: 'D♭ maj', // C♯ by the root policy
+      signatureTonic: { letter: 'A', accidental: -1 },
+    })
+    vi.advanceTimersByTime(13 * BAR)
+    expect(settings.songKey).toBe(3)
+    expect(labels()).toEqual(['E♭', 'B♭', 'Cm', 'A♭'])
+    expect(stats.get('8:maj:any')?.attempts).toBe(4)
+
+    s.store.getState().endSession()
+    const report = s.store.getState().report
+    expect(report?.progressions).toEqual([
+      {
+        progression: 'I V vi IV',
+        keys: [{ key: 'A♭ major', landed: 4, total: 16 }],
+      },
+    ])
+    expect(report?.shaky.map((c) => c.label)).toEqual(['D♭', 'E♭', 'Fm'])
   })
 
   it('leaving Song stops the clock and resumes self-paced practice', () => {

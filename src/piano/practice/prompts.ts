@@ -36,6 +36,9 @@ export interface ChordPrompt {
   // How this prompt spells its root — diatonic presets spell from the key
   // (§3.5); the Phase 8 staff derives chord-tone spellings from this.
   rootSpelling: NoteSpelling
+  // The major tonic whose signature the staff can show, when the chord is
+  // played in a key (§6.5); otherwise it is the root's own (§3.5).
+  signatureTonic?: NoteSpelling
   example: number[]
   // Set when the chord is asked by ear (§6.7).
   ear?: EarPart

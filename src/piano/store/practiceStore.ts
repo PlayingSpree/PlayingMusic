@@ -11,6 +11,7 @@ import {
   completeRep,
   streakAfter,
   createPoolResolver,
+  createPrompt,
   Dealer,
   songChordLabel,
   comboKey,
@@ -23,6 +24,7 @@ import {
   InMemoryComboStats,
   isLearnSetComplete,
   MODE_POLICY,
+  nextSongKey,
   rehearsedChords,
   sessionLengthReached,
   romanNumeral,
@@ -65,11 +67,14 @@ import {
   type SessionRunContext,
   type SessionStats,
   type SongChord,
+  type SongInKey,
   type SongState,
   type StatBucket,
 } from '../practice'
 import {
   BUILT_IN_VOICING_LIBRARY,
+  keyName,
+  keySignatureTonic,
   voicingLibrary,
   type PitchClass,
   type VoicingLibrary,
@@ -150,7 +155,7 @@ export interface UpcomingChord {
 }
 
 // One chip of the §6.5 Song-mode progression display: compact chord label
-// ("Am") over its Roman numeral ("vi" — empty unless the pool is diatonic),
+// ("Am") over its Roman numeral ("vi" — empty for random chords with no key),
 // keyed like the per-combo stats.
 export interface SongChordChip {
   key: string
@@ -426,6 +431,8 @@ export interface PracticeStoreDeps {
   rng?: Rng
   now?: () => number
   settings?: () => PracticeSettings
+  // Saves the key a real progression has moved on to (§6.5).
+  saveSongKey?: (songKey: PitchClass) => void
   // The goal and the days it is measured on are the whole app's: minutes on
   // the melodies side count here too (DESIGN.md §3).
   goalMinutes?: () => number
@@ -443,6 +450,7 @@ export function createPracticeStore({
   rng = Math.random,
   now = Date.now,
   settings = () => settingsStore.getState().settings,
+  saveSongKey = (songKey) => settingsStore.getState().update({ songKey }),
   goalMinutes = goalMinutesNow,
   days = () => activity.records(),
 }: PracticeStoreDeps = {}) {
@@ -930,7 +938,7 @@ export function createPracticeStore({
     })
 
     // Song mode (§6.5): the clock-paced engine beside the self-paced
-    // machine — only one is live per mode. Its progressions draw from the
+    // machine — only one is live per mode. Random chords draw from the
     // active preset's pool, same as the other modes; prompts are derived per
     // progression (identity-compared: the engine replaces the array
     // wholesale) so the keyboard/staff reuse the ordinary Prompt plumbing.
@@ -950,10 +958,26 @@ export function createPracticeStore({
     const songComboKey = (chord: SongChord): string =>
       comboKey({ root: chord.root, typeId: chord.typeId, voicingId: 'any' })
 
-    // Chip/summary label: spelled through the pool like every other label —
-    // the diatonic pool's key spellings included.
+    // Chip/summary label: a real progression's chords are named by its key, a
+    // random one's through the pool like every other label — the diatonic
+    // pool's key spellings included.
     const songLabel = (chord: SongChord): string =>
-      songChordLabel(pool.rootSpelling(chord.root), chord.typeId)
+      songChordLabel(
+        chord.named?.root ?? pool.rootSpelling(chord.root),
+        chord.typeId,
+      )
+
+    const songPrompt = (
+      { root, typeId, named }: SongChord,
+      inKey: SongInKey | null,
+    ): ChordPrompt => {
+      const combo = { root, typeId, voicingId: 'any' }
+      if (named === undefined || inKey === null) return pool.promptFor(combo)
+      return {
+        ...createPrompt(combo, named.root),
+        signatureTonic: keySignatureTonic(inKey.key, inKey.progression.mode),
+      }
+    }
 
     // Song's §6.4-style wrong-key marking, without the hint machinery: a
     // foreign held key is marked while held, never escalating. Recomputed on
@@ -975,17 +999,15 @@ export function createPracticeStore({
         if (state.progression !== songProgression) {
           songProgression = state.progression
           songPrompts = state.progression.map((chord) =>
-            pool.promptFor({
-              root: chord.root,
-              typeId: chord.typeId,
-              voicingId: 'any',
-            }),
+            songPrompt(chord, state.inKey),
           )
           set({
             songChords: state.progression.map((chord) => ({
               key: songComboKey(chord),
               label: songLabel(chord),
-              roman: chord.degree === null ? '' : romanNumeral(chord.degree),
+              roman:
+                chord.named?.numeral ??
+                (chord.degree === null ? '' : romanNumeral(chord.degree)),
             })),
           })
         }
@@ -1010,14 +1032,26 @@ export function createPracticeStore({
       onBarResult: (chord, hit) => {
         const key = songComboKey(chord)
         const outcome: PromptOutcome = hit ? 'first-try' : 'missed'
+        const inKey = get().song?.inKey ?? null
         stats.record(key, outcome, null)
         run.logEvent({
           key,
           label: songLabel(chord),
           outcome,
           timeToCorrectMs: null,
+          ...(inKey !== null && {
+            inKey: {
+              progression: inKey.progression.name,
+              key: keyName(inKey.key, inKey.progression.mode),
+            },
+          }),
         })
         set((state) => ({ session: run.stats(), done: state.done + 1 }))
+      },
+      onPhraseEnd: (inKey) => {
+        if (inKey !== null && settings().songKeyMoves) {
+          saveSongKey(nextSongKey(inKey.key))
+        }
       },
     })
 

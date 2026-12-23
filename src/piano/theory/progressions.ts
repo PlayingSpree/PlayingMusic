@@ -7,7 +7,9 @@ import {
 import type { PitchClass } from './notes'
 import { getScaleType } from './scaleTypes'
 import {
+  formatSpelling,
   MAJOR_SCALE_SEMITONES,
+  scaleKeySignatureTonic,
   spellChordTone,
   spellMajorKeyTonic,
   spellScaleTonic,
@@ -82,6 +84,25 @@ function parseChord(text: string): ProgressionChord {
 
 export function parseBars(text: string): ProgressionBar[] {
   return text.split('|').map((bar) => bar.trim().split(/\s+/).map(parseChord))
+}
+
+// The numeral a chord is written as, parseChord's other way round.
+export function chordNumeral({ root, typeId, bass }: ProgressionChord): string {
+  const degreeText = ({ semitones, degree }: ChordInterval, text: string) => {
+    const shift = semitones - (MAJOR_SCALE_SEMITONES[degree - 1] ?? 0)
+    return `${shift < 0 ? '♭' : shift > 0 ? '♯' : ''}${text}`
+  }
+  const lower = NUMERALS[root.degree - 1] ?? ''
+  const suffixOf = (types: Record<string, ChordTypeId>) =>
+    Object.keys(types).find((suffix) => types[suffix] === typeId)
+  const upperSuffix = suffixOf(UPPER_TYPES)
+  const name =
+    upperSuffix === undefined
+      ? `${lower}${suffixOf(LOWER_TYPES) ?? ''}`
+      : `${lower.toUpperCase()}${upperSuffix}`
+  const slash =
+    bass === undefined ? '' : `/${degreeText(bass, String(bass.degree))}`
+  return `${degreeText(root, name)}${slash}`
 }
 
 const progression = (
@@ -168,10 +189,29 @@ export function namedChord(
   return { chord: { root: root.pc, type: getChordType(typeId) }, root, bass }
 }
 
-function keyTonic(key: PitchClass, mode: Progression['mode']): NoteSpelling {
+type Mode = Progression['mode']
+
+const minorScale = (key: PitchClass) => ({
+  root: key,
+  type: getScaleType('natural-minor'),
+})
+
+function keyTonic(key: PitchClass, mode: Mode): NoteSpelling {
   return mode === 'major'
     ? spellMajorKeyTonic(key)
-    : spellScaleTonic({ root: key, type: getScaleType('natural-minor') })
+    : spellScaleTonic(minorScale(key))
+}
+
+// "E♭ major", "C♯ minor".
+export function keyName(key: PitchClass, mode: Mode): string {
+  return `${formatSpelling(keyTonic(key, mode))} ${mode}`
+}
+
+// The major tonic whose signature the key is written under.
+export function keySignatureTonic(key: PitchClass, mode: Mode): NoteSpelling {
+  return mode === 'major'
+    ? keyTonic(key, mode)
+    : scaleKeySignatureTonic(minorScale(key))
 }
 
 export function progressionInKey(

@@ -97,10 +97,45 @@ export function PromptCard() {
   const ear = chordPrompt?.ear ?? null
   const named = ear === null || earNameShown(phase, missCount)
 
+  // Grand staff (§3.4), under the prompt, or beside a song's bars where it would
+  // push the keyboard off the screen. The fallback mirrors the card so the
+  // chunk/font load never jumps the layout.
+  const staff = staffEnabled && chordPrompt !== null && ear === null && (
+    <Suspense
+      fallback={
+        <div
+          aria-hidden="true"
+          className="h-[240px] w-[320px] rounded-lg bg-slate-100 shadow-inner"
+        />
+      }
+    >
+      <StaffView
+        chord={chordPrompt.chord}
+        notes={chordPrompt.example}
+        root={chordPrompt.rootSpelling}
+        withKeySignature={staffKeyEnabled}
+        signatureTonic={chordPrompt.signatureTonic}
+      />
+    </Suspense>
+  )
+
   return (
     <section className="flex flex-col items-center gap-4 text-center">
       {song !== null ? (
-        <SongDisplay chordNameSize={chordNameSize} />
+        <div className="flex flex-col items-center gap-5">
+          <h2
+            className={cx(
+              'font-extrabold tracking-tight',
+              CHORD_NAME_SIZE_CLASSES[chordNameSize],
+            )}
+          >
+            {prompt.displayName}
+          </h2>
+          <div className="flex flex-col items-center gap-x-8 gap-y-4 lg:flex-row">
+            <SongDisplay chordNameSize={chordNameSize} />
+            {staff}
+          </div>
+        </div>
       ) : (
         <div className="flex flex-wrap items-baseline justify-center gap-x-10 gap-y-2">
           <h2
@@ -159,25 +194,7 @@ export function PromptCard() {
       )}
       {scalePrompt !== null && <FingeringLine prompt={scalePrompt} />}
 
-      {/* Grand staff (§3.4). The fallback mirrors the card so the chunk/font
-          load never jumps the layout. */}
-      {staffEnabled && chordPrompt !== null && ear === null && (
-        <Suspense
-          fallback={
-            <div
-              aria-hidden="true"
-              className="h-[240px] w-[320px] rounded-lg bg-slate-100 shadow-inner"
-            />
-          }
-        >
-          <StaffView
-            chord={chordPrompt.chord}
-            notes={chordPrompt.example}
-            root={chordPrompt.rootSpelling}
-            withKeySignature={staffKeyEnabled}
-          />
-        </Suspense>
-      )}
+      {song === null && staff}
       {staffEnabled && scaleLine !== null && (
         <Suspense
           fallback={
@@ -331,28 +348,25 @@ function FeedbackPill() {
   )
 }
 
-// The §6.5 progression display: the current chord name large, the whole
-// progression as chips (label over Roman numeral), the current chip pulsing
-// on the beat and stamped ✓/✕ as each bar completes, plus the beat dots.
+const BARS_PER_ROW = 4 // as a chart is written
+
+// The §6.5 progression display under the chord's name: the whole progression
+// as chips (label over Roman numeral), the current chip pulsing
+// on the beat and stamped ✓/✕ as each bar completes, plus the beat dots. The
+// widths leave room for the stamp, so the chart and the staff beside it stay put.
 function SongDisplay({ chordNameSize }: { chordNameSize: ChordNameSize }) {
-  const prompt = usePractice((s) => s.prompt)
   const song = usePractice((s) => s.song)
   const songChords = usePractice((s) => s.songChords)
   if (song === null) return null
+  const long = songChords.length > BARS_PER_ROW
 
   return (
     <div className="flex flex-col items-center gap-5">
-      <h2
-        className={cx(
-          'font-extrabold tracking-tight',
-          CHORD_NAME_SIZE_CLASSES[chordNameSize],
-        )}
-      >
-        {prompt?.displayName ?? '—'}
-      </h2>
       <div
         className={cx(
-          'flex flex-wrap justify-center gap-3.5',
+          long
+            ? 'grid w-[calc(100vw-3rem)] grid-cols-4 gap-1.5 sm:w-auto sm:gap-2'
+            : 'flex flex-wrap justify-center gap-3.5',
           CHIP_SIZE_CLASSES[chordNameSize],
         )}
       >
@@ -365,7 +379,10 @@ function SongDisplay({ chordNameSize }: { chordNameSize: ChordNameSize }) {
             <div
               key={`${i}-${chip.key}`}
               className={cx(
-                'flex min-w-[104px] flex-col items-center gap-0.5 rounded-2xl border-2 px-3 py-3 leading-tight',
+                'flex flex-col items-center gap-0.5 rounded-2xl border-2 leading-tight',
+                long
+                  ? 'px-0.5 py-1.5 sm:min-w-[104px] sm:px-3'
+                  : 'min-w-[104px] px-3 py-3 lg:min-w-[max(104px,5.85em)]',
                 current
                   ? 'border-primary ring-4 ring-primary/20'
                   : passed
@@ -396,7 +413,7 @@ function SongDisplay({ chordNameSize }: { chordNameSize: ChordNameSize }) {
                 <span
                   className={cx(
                     'text-[0.6em] font-semibold',
-                    current ? 'text-primary-light' : 'text-ink-faint',
+                    current ? 'text-primary-light' : 'text-ink-muted',
                   )}
                 >
                   {chip.roman}
