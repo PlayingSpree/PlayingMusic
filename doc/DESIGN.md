@@ -4,7 +4,7 @@ One web app for learning music. **Chords**, **Scales**, **Reading** and **Pieces
 practiced on a MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.14.0** (2026-12-23). Revision history lives in
+Spec version: **1.15.0** (2026-12-23). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -39,7 +39,7 @@ Where a side's spec and this one disagree, this one wins.
 ```
 Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ Report ──▶ Home
       ├─ Reading ──▶ reading session (PIANO.md §6.8) ──▶ Report ──▶ Home
-      ├─ Pieces ──▶ a piece (PIANO.md §6.9) ──▶ Home
+      ├─ Pieces ──▶ a piece (PIANO.md §6.9) ──▶ Bar map ──▶ Home
       ├─ Melodies ──▶ Melodies session (MELODIES.md §7) ──▶ Report ──▶ Home
       └─ Settings
 ```
@@ -75,8 +75,8 @@ missing and that Melodies works.
 backup (§4), then a tab for each side's own. It opens on the side Home was on.
 
 **One note volume** covers the notes the app plays itself: Melodies' test notes, the
-chords and songs by ear (PIANO.md §6.7), Reading's *Listen* (PIANO.md §6.8) and Pieces'
-(PIANO.md §6.9). They are one voice,
+chords and songs by ear (PIANO.md §6.7), Reading's *Listen* (PIANO.md §6.8), and Pieces' with
+the hand left out (PIANO.md §6.9). They are one voice,
 and set differently on each side it would only have to be set twice. The player's own piano keys aren't part of it.
 
 **Visual language** (reference mock: `doc/Prototype.dc.html`): dark navy surface,

@@ -166,10 +166,16 @@ Reading (§6.8) has three of its own, and none of the above:
   plays next.
 - **Level** — how hard its pages are, 1 to 10.
 
-Pieces (§6.9) shares *spot*, and has one:
+Pieces (§6.9) shares *spot*, and has four:
 
 - **Piece** — music somebody wrote, added as a file and there to be played again. Never a
   *song*, which is a mode (§6.5).
+- **Pass** — once through the bars being practiced, from the first to the last. In Pieces
+  only: a chord or scale that *passes* is something else (§5.1).
+- **Mark** — on a bar that went wrong, until it goes right three passes in a row. One to a
+  bar, whichever hand played it.
+- **Bar map** — every written bar of a piece, by whether it is clean, marked or not played
+  yet.
 
 Where a rule is about chords alone — voicings, inversions, Song mode — the spec says
 *chord*; where it holds for both kinds it says *item*.
@@ -1439,7 +1445,7 @@ that shows written music can use it. Pieces does.
 Music somebody wrote, from a file, practiced on its own score. Where Reading never shows a
 page twice, a piece is meant to come back. It has its own tab on Home (§7.1), and like
 Reading no preset, unlocking, combo or Daily leg. It gives **no grade**: its minutes count
-toward the goal (§7.6), and nothing else is recorded.
+toward the goal (§7.6), and beside them only which bars go wrong is kept.
 
 **A piece is a MusicXML file** (`.mxl`, `.musicxml`, `.xml`), which MuseScore and most other
 programs export. A MuseScore file or a PDF is answered with how to export one; anything else
@@ -1447,8 +1453,9 @@ is refused and adds nothing.
 
 - It is **named after its file**. The title inside is *Untitled score* more often than not.
 - A second file of the same name asks whether to replace the first. What was picked for the
-  piece stays when the number of bars does.
+  piece, and its marks, stay when the number of bars does.
 - With several instruments the piano's is asked for, once, and the others aren't drawn.
+- Bars go by the numbers printed on the score, where a pickup is often bar 0.
 
 **A file is somebody else's data.** The score library takes text that is no XML for a web
 address and fetches it, which would send a file's contents out of the browser, and it draws
@@ -1478,10 +1485,42 @@ no clock, and the first key played is already the first note.
 
 **Notes past the keyboard.** Reading keeps to 49 keys; a piece somebody wrote may not, and
 the band would wait for a key that isn't there. The first piece to go past C2–C6 asks how many
-keys the player has. Notes beyond those are drawn, not required, and the app plays them as
-the band goes by. The answer is the keyboard's, not the piece's, and can be changed on Home.
+keys the player has. Notes beyond those are drawn, not required, and the app plays them like
+a hand left out. The answer is the keyboard's, not the piece's, and can be changed on Home.
 
-***Listen*** plays the piece as written, at its own tempo (80 where the file has none) and the
+**Hands and bars** are the two things to pick, on the Stage and at any time. Each piece
+remembers them; a new one opens on both hands and all bars.
+
+- **Left, Both or Right.** The right hand has the top staff and the left what is under it,
+  which is all a score says. The hand left out turns grey and the app plays it: what is
+  written together sounds with the player's note, and what comes in between follows **at the
+  player's pace**, read out of their last few notes. At the written tempo it would run off
+  and then wait at every note. Its keys are no slip when played all the same. Changing hands
+  goes on from the bar the band is in.
+- **All bars, or a loop**, picked by tapping its first and last bar on the score. It goes
+  around until stopped, with a second's pause before each repeat. Playing its first note ends
+  the pause early, as there is no beat to wait for. Where the hand in play comes in late, the
+  app plays up to it.
+
+**Marks.** A slip marks its bar with a small ✕ over it, there for the next time too. **Three
+clean passes in a row** clear it, in a loop or in the whole piece; a slip starts the count
+again. A bar has one mark, whichever hand or pace it was played with, since a wrong key can't
+be tied to a hand. Its count is of spots that went wrong, however many wrong keys each took,
+as in Reading. Bars not played yet are told apart from clean ones: half a piece played isn't
+half a piece wrong. A bar left half way is no clean pass.
+
+**The bar map** comes where other sessions have their Report: after the last bar, and on
+**End** if anything was played. It says how many bars are clean and gives no letter. And it
+suggests what to do next, which is the point of it: **a loop of the marked bars that sit
+together and have the most slips**, four at most, of those the hands in play have notes in.
+
+- **Any piano key starts it**, once all keys have been up, and neither that key nor the rest
+  of its chord is the loop's first note. The hands never have to leave the piano.
+- When the loop's marks are gone the map comes back by itself, with the next worst bars or
+  the whole piece. A loop the player picked goes on until they stop it.
+- What is suggested is never saved as the player's choice: *Play it again* goes back to that.
+
+***Listen*** plays the bars being practiced as written, both hands, at the piece's own tempo (80 where the file has none) and the
 Note volume, until it is over, stopped, or a key goes down. A trill sounds as its plain note.
 
 **The library** is OpenSheetMusicDisplay, for this alone: Reading draws its own pages with
@@ -1575,7 +1614,7 @@ judges a prompt follows from the prompt, not from the mode. So does what answers
 change (§6.10), which the attempt machine judges like any chord.
 
 **Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
-no sheet, mode or preset. **Pieces** has a Stage and no Report (§6.9). The rest of this
+no sheet, mode or preset. **Pieces** has a Stage, and the bar map for a Report (§6.9). The rest of this
 section is about Chords and Scales.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
@@ -1649,7 +1688,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
   Reading's own **Progress**. Daily isn't shown, since Reading is no part of it.
 - **Pieces** lists the player's pieces (§6.9): the one played last on top with **Continue**,
-  the others below with **Open**, and behind ⋯ on each **Remove**, which asks first. **Add a
+  the others below with **Open**, and behind ⋯ on each **Remove**, which asks first. Once
+  played, each shows its bar map in small and how many bars are clean. **Add a
   piece** picks a file, as does dropping one anywhere on the page, and its score opens
   straight away. No sheet and no length: a piece is as long as it is.
 - **Daily card**: a slim full-width card at the top, the same on Chords and on
@@ -1946,17 +1986,19 @@ counts a new progression in).
   the Report.
 
 - **Pieces' Stage** (§6.9) is the score, the bar it has got to, *Start over*, *Listen* and
-  **End**, with the on-screen keyboard at the foot, as wide as the piece needs and never
+  **End**, one line with the hands and the bars to practice, and the on-screen keyboard at the foot, as wide as the piece needs and never
   folded. The score scrolls itself, a line at a time, since a page that moves with every note
-  can't be read. Nothing of the file's title or composer is drawn, for the height they take.
+  can't be read. In a loop the bars outside it are faded; with one hand the band is on its
+  staff alone. Nothing of the file's title or composer is drawn, for the height they take.
   No device blocks it (§6.1): the score opens and *Listen* plays, and what playing needs
   stands where the keyboard would.
 
 ### 7.4 Report (end of session)
 
 Every session ends here, full-screen (replacing the Draft-v5 summary modal), but for a
-piece's (§6.9): with nothing graded there is nothing to report, so its end offers to play it
-again or go Home, and **End** goes straight there.
+piece's (§6.9): with nothing graded there is nothing to report, so its end is the **bar map**,
+with the bars to go on with, *Play it again* and **Home**. **End** goes there too, or straight
+Home when nothing was played.
 Stat definitions carry over unchanged: *accuracy* = prompts answered correctly
 on the first attempt ÷ prompts (Learn-mode prompts excluded);
 *time-to-correct* = prompt shown → correct match, retries included; Song bars
@@ -2283,8 +2325,9 @@ rhythm, beats, time, and tries and right answers for each reading skill). By lev
 reads as never having read a page.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
-version: each one's name, number of bars and instrument, when it was last opened, and the
-keyboard's size. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+version: each one's name, number of bars and instrument, when it was last opened, the hands
+and bars picked, its marks, and the keyboard's size. Choices and marks came after the first
+pieces, without a migration: absent reads as a new piece's. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

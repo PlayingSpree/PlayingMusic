@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as sound from '../shared/audio/playNotes'
 import { connectPiano } from './midiInput'
 import { midiStore } from './store/midiStore'
-import { piecesStore } from './store/piecesStore'
+import { piecesStore, type OpenPiece } from './store/piecesStore'
 import { practiceStore } from './store/practiceStore'
 import { readingStore } from './store/readingStore'
 
 afterEach(() => {
   vi.restoreAllMocks()
-  midiStore.setState({ heldNotes: new Set() })
+  midiStore.setState({ heldNotes: new Set(), activeDeviceId: null })
+  piecesStore.setState({ open: null, listening: false })
 })
 
 describe('connectPiano', () => {
@@ -39,6 +41,23 @@ describe('connectPiano', () => {
     expect(pieces.mock.calls).toEqual(reading.mock.calls)
     hold(60)
     expect(heard).toHaveLength(4)
+    stop()
+  })
+
+  it('stops the hand a piece leaves out with the keyboard, but not Listen', () => {
+    const silence = vi.spyOn(sound, 'silenceNotes').mockImplementation(() => {})
+    const stop = connectPiano(() => false)
+    const unplug = () => {
+      midiStore.setState({ activeDeviceId: 'piano' })
+      silence.mockClear()
+      midiStore.setState({ activeDeviceId: null })
+      return silence.mock.calls.length
+    }
+    expect(unplug()).toBe(0)
+    piecesStore.setState({ open: {} as OpenPiece })
+    expect(unplug()).toBe(1)
+    piecesStore.setState({ listening: true })
+    expect(unplug()).toBe(0)
     stop()
   })
 })

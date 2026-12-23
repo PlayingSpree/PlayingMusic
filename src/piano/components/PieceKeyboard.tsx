@@ -14,9 +14,9 @@ const SIZE = 0.75
 // folded, since it is the octave that counts.
 export function PieceKeyboard({ session }: { session: PieceSession }) {
   const held = useMidi((s) => s.heldNotes)
-  const { spots, follow } = session
+  const { spots, follow, keys } = session
   const spot = spots[follow.position]
-  const range = rangeFor(spots.flatMap(spotKeys))
+  const range = rangeFor(keys)
   const width = whiteKeys(range).length * KEY_WIDTH + FRAME
   return (
     <div style={{ zoom: Math.min(SIZE, window.innerWidth / width) }}>

@@ -76,7 +76,12 @@ export class ScoreFollower {
 
   private press(note: number, now: number): void {
     const spot = this.spots[this.current.position]
-    if (spot === undefined) return
+    if (spot === undefined) {
+      // Over, but for a key brushed along with the last spot.
+      const over = now - this.lastDoneAt > SLIP_MS
+      if (!over && !this.spots.at(-1)?.includes(note)) this.slip(note, now)
+      return
+    }
     if (!spot.includes(note)) {
       this.slip(note, now)
       return

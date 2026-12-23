@@ -51,6 +51,69 @@ describe('sanitizePieces', () => {
   })
 })
 
+describe('choices and marks', () => {
+  const read = (more: object) =>
+    sanitizePieces({ pieces: [{ ...piece('a', { bars: 4 }), ...more }] })
+      .pieces[0]
+
+  it('are read back as written', () => {
+    const more = {
+      choices: { hands: 'right' as const, bars: { from: 1, to: 2 } },
+      marks: [
+        { bar: 1, slips: 3, clean: 2 },
+        { bar: 3, slips: 0, clean: 0 },
+      ],
+    }
+    expect(read(more)).toEqual(piece('a', { bars: 4, ...more }))
+  })
+
+  it('may be missing, as before there were any', () => {
+    expect(Object.keys(read({}) ?? {})).toEqual(Object.keys(piece('a')))
+  })
+
+  it('are mended or dropped where they make no sense', () => {
+    expect(
+      read({
+        choices: { hands: 'feet', bars: { from: 2, to: 4 } },
+        marks: [
+          null,
+          { bar: 4, slips: 1, clean: 0 },
+          { bar: 0, slips: -1, clean: 0 },
+          { bar: 2, slips: 1, clean: 3 },
+          { bar: 1, slips: 1 },
+        ],
+      }),
+    ).toEqual(
+      piece('a', {
+        bars: 4,
+        choices: { hands: 'both', bars: null },
+        marks: [
+          { bar: 1, slips: 1, clean: 0 },
+          { bar: 2, slips: 1, clean: 0 },
+        ],
+      }),
+    )
+    expect(read({ choices: 'x', marks: 'y' })).toEqual(piece('a', { bars: 4 }))
+  })
+
+  it('stay with a new file that has as many bars', () => {
+    const before = piece('a', {
+      choices: { hands: 'left', bars: { from: 0, to: 1 } },
+      marks: [{ bar: 0, slips: 1, clean: 0 }],
+    })
+    const { choices, marks } = before
+    expect(replacedPiece(before, { bars: 32, parts: 1 })).toEqual(before)
+    // Another instrument may be the piano's now, but the bars are the same.
+    expect(replacedPiece(before, { bars: 32, parts: 2 })).toMatchObject({
+      choices,
+      marks,
+    })
+    expect(replacedPiece(before, { bars: 31, parts: 1 })).toEqual(
+      piece('a', { bars: 31 }),
+    )
+  })
+})
+
 describe('PiecesStorage', () => {
   it('has a key of its own, shared between windows', () => {
     const browser = fakeBrowser()

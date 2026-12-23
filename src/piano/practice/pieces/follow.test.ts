@@ -116,4 +116,25 @@ describe('PieceFollower', () => {
     slow.wait(ROLL_MS)
     expect(slow.hold(59).done).toBe(false)
   })
+
+  it('counts a key brushed along with the last note, but none of the free ones', () => {
+    // A key 30 ms after the last note.
+    const brushed = (key: number) => {
+      const follower = new PieceFollower(
+        pieceSpots(
+          [
+            written({ at: 0, midi: 67 }),
+            written({ at: 0, midi: 43, staff: 1 }),
+          ],
+          keyRange(49),
+          'right',
+        ),
+      )
+      follower.onHeld(new Set([67]), 1000)
+      follower.onHeld(new Set([67, key]), 1030)
+      return follower.state
+    }
+    expect(brushed(68)).toMatchObject({ done: true, played: [{ slips: 1 }] })
+    expect(brushed(43)).toMatchObject({ done: true, played: [{ slips: 0 }] })
+  })
 })

@@ -98,6 +98,9 @@ export function connectPiano(elsewhere: () => boolean): () => void {
     // never arrive — silence anything still ringing from it.
     if (state.activeDeviceId !== prev.activeDeviceId) {
       piano.allNotesOff()
+      // Nor is there anyone for the hand Pieces leaves out to go along with.
+      const { open, listening } = piecesStore.getState()
+      if (open !== null && !listening) silenceNotes()
     }
   })
 

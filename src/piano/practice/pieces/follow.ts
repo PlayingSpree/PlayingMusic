@@ -35,7 +35,7 @@ export class PieceFollower {
   }
 
   onHeld(held: ReadonlySet<number>, now: number): FollowState {
-    const spot = this.spots[this.state.position]
+    const spot = this.spots[this.state.position] ?? this.spots.at(-1)
     for (const key of this.ignored) {
       if (!held.has(key)) this.ignored.delete(key)
     }

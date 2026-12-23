@@ -1,5 +1,6 @@
 // The app-wide note player at the shared Note volume (DESIGN.md §2): Ear's
-// hidden chords, Reading's and Pieces' Listen, and the volume's own test.
+// hidden chords, Reading's and Pieces' Listen, the hand Pieces leaves out, and
+// the volume's own test.
 // Melodies plays through its Sound interface, at the same volume.
 
 import { appStore } from '../appStore'
@@ -11,9 +12,15 @@ appStore.subscribe((next, prev) => {
   if (next.noteVolume !== prev.noteVolume) player.setVolume(next.noteVolume)
 })
 
-// Plays these in place of whatever was still sounding.
-export function playNotes(notes: readonly PlayedNote[]): void {
-  player.silence()
+// Plays these in place of whatever was still sounding. With `along` that rings
+// on and only what was still to come goes: an accompaniment, handed over a few
+// notes at a time.
+export function playNotes(
+  notes: readonly PlayedNote[],
+  { along = false } = {},
+): void {
+  if (along) player.dropWaiting()
+  else player.silence()
   player.play(notes)
 }
 

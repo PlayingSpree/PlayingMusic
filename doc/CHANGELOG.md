@@ -9,6 +9,19 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.15.0 — 2026-12-23 — Pieces: the hard bars
+
+- **Hands and loops** in Pieces: practice Left, Both or Right, and all bars or a loop
+  picked by tapping its first and last bar. The app plays the hand left out, at the
+  player's own pace. Each piece remembers both (PIANO.md §6.9).
+- A slip **marks its bar** with an ✕ over it, saved with the piece. Three clean passes in a
+  row clear it, in a loop or in the whole piece.
+- **The bar map** ends a piece where other sessions have their Report: every bar, how many
+  are clean, and the worst bars next to each other as a loop that any piano key starts.
+  When their marks are gone it comes back with what is next (§7.4).
+- The Pieces tab shows each piece's bar map in small.
+- *Listen* plays the bars being practiced.
+
 ## 1.14.0 — 2026-12-23 — Smooth chord changes
 
 - **Smooth**, a new mode on the Chords side: a chain of a preset's passed chords, each

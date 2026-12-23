@@ -1,15 +1,24 @@
-import { lazy, Suspense, useRef, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
 import { cx } from '../../shared/ui/cx'
 import { Card, RaisedButton } from '../../shared/ui/ui'
 import {
+  barNumber,
   KEYBOARD_SIZES,
   likelyPiano,
+  type BarMark,
   type WrittenPiece,
 } from '../practice/pieces'
-import { piecesStore, usePieces, type OpenPiece } from '../store/piecesStore'
+import {
+  barsOf,
+  piecesStore,
+  usePieces,
+  type OpenPiece,
+} from '../store/piecesStore'
 import { loadPieceSheet } from './loadPiece'
 import { useMissingMidi } from './missingMidi'
+import { PieceChoices } from './PieceChoices'
 import { PieceKeyboard } from './PieceKeyboard'
+import { PieceMap } from './PieceMap'
 
 const PieceSheet = lazy(() =>
   // An update taken in another window has replaced the file (DESIGN.md §5).
@@ -17,16 +26,25 @@ const PieceSheet = lazy(() =>
 )
 
 const drawn = (written: WrittenPiece) => piecesStore.getState().drawn(written)
+const NO_MARKS: readonly BarMark[] = []
 const undrawable = () => piecesStore.getState().undrawable()
 
 // A piece on the Stage (PIANO.md §6.9): its score, and the keyboard at the foot.
 // It fills the screen and only the score scrolls. Without MIDI there is still
 // the score and Listen, and the foot says what playing needs.
+// Over it, once the playing is, the bar map.
 export function PieceStage({ onEnd }: { onEnd: () => void }) {
   const open = usePieces((s) => s.open)
   const listening = usePieces((s) => s.listening)
   const listen = usePieces((s) => s.listen)
   const restart = usePieces((s) => s.restart)
+  const marks = usePieces(
+    (s) => s.pieces.find(({ id }) => id === s.open?.id)?.marks ?? NO_MARKS,
+  )
+  const pickBars = usePieces((s) => s.pickBars)
+  const end = usePieces((s) => s.end)
+  // Picking a loop on the score: null when not, else its first bar once tapped.
+  const [picking, setPicking] = useState<{ first: number | null } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const missing = useMissingMidi({
     title: 'Playing a piece needs MIDI',
@@ -34,93 +52,150 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   })
 
   if (open === null) return null
-  const { session, written, content, problem, part } = open
+  const { session, written, content, problem, part, map } = open
+  // The map came up first, and what it starts is a choice of bars itself.
+  if (map !== null && picking !== null) setPicking(null)
   const spot = session?.spots[session.follow.position]
-  const bars = written?.bars.length ?? 0
-  const bar = spot?.bar ?? (session === null ? 0 : bars)
+  const bars = barsOf(open)
+  const all = written?.bars ?? []
+  const bar = spot?.bar ?? (session?.follow.done ? bars.to : bars.from)
+  const past = session?.follow.done ? bars.to + 1 : bar
   const started = (session?.follow.position ?? 0) > 0
 
+  const pickBar = (tapped: number) => {
+    const first = picking?.first ?? null
+    if (first === null) {
+      setPicking({ first: tapped })
+      return
+    }
+    setPicking(null)
+    pickBars({ from: Math.min(first, tapped), to: Math.max(first, tapped) })
+  }
+
   return (
-    <main className="fixed inset-0 flex flex-col bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-ink">
-      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
-        <span className="max-w-full truncate font-semibold text-ink-soft sm:max-w-[40%]">
-          🎼 {open.name}
-        </span>
-        <div className="order-last h-3 min-w-24 flex-1 basis-1/2 overflow-hidden rounded-full bg-track sm:order-none sm:basis-0">
-          <div
-            className="h-full rounded-full bg-primary"
-            style={{ width: `${bars > 0 ? (100 * bar) / bars : 0}%` }}
-          />
-        </div>
-        {session !== null && (
-          <span className="order-last text-sm font-semibold whitespace-nowrap tabular-nums text-ink-muted sm:order-none">
-            bar {Math.min(bars, bar + 1)} / {bars}
+    <>
+      <main
+        inert={map !== null}
+        className="fixed inset-0 flex flex-col bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-ink"
+      >
+        <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
+          <span className="max-w-full truncate font-semibold text-ink-soft sm:max-w-[40%]">
+            🎼 {open.name}
           </span>
-        )}
-        <span className="flex-1 sm:hidden" />
-        {started && (
-          <RaisedButton variant="outline" size="sm" onClick={restart}>
-            ↺ Start over
-          </RaisedButton>
-        )}
-        <RaisedButton size="sm" disabled={written === null} onClick={listen}>
-          {listening ? '■ Stop' : '🔊 Listen'}
-        </RaisedButton>
-        <RaisedButton variant="outline" size="sm" onClick={onEnd}>
-          End
-        </RaisedButton>
-      </header>
-
-      <div className="relative min-h-0 flex-1 px-2 pb-3 sm:px-6">
-        <div
-          ref={scroller}
-          className="relative h-full overflow-y-auto rounded-[14px] bg-slate-100 px-1 text-black shadow-hard sm:px-4"
-        >
-          {problem !== null ? (
-            <Problem problem={problem} />
-          ) : (
-            content !== null && (
-              <Suspense fallback={null}>
-                <PieceSheet
-                  content={content}
-                  part={part}
-                  session={session}
-                  playable={missing === null}
-                  scroller={scroller}
-                  onDrawn={drawn}
-                  onFail={undrawable}
-                />
-              </Suspense>
-            )
-          )}
-        </div>
-        <Question open={open} playable={missing === null} />
-        {missing === null && session?.follow.done && (
-          <Over>
-            <span className="text-xl font-extrabold">
-              That’s the whole piece.
-            </span>
-            <div className="flex gap-2.5">
-              <RaisedButton variant="primary" onClick={restart}>
-                Play it again ▶
-              </RaisedButton>
-              <RaisedButton onClick={onEnd}>Home</RaisedButton>
-            </div>
-          </Over>
-        )}
-      </div>
-
-      <footer className="px-4 pb-3">
-        {missing !== null ? (
-          <div role="status" className="py-2 text-center">
-            <b>{missing.title}</b>
-            <p className="text-[15px] text-ink-muted">{missing.body}</p>
+          <div className="order-last h-3 min-w-24 flex-1 basis-1/2 overflow-hidden rounded-full bg-track sm:order-none sm:basis-0">
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{
+                width: `${(100 * (past - bars.from)) / (bars.to - bars.from + 1)}%`,
+              }}
+            />
           </div>
-        ) : (
-          session !== null && <PieceKeyboard session={session} />
+          {session !== null && (
+            <span className="order-last text-sm font-semibold whitespace-nowrap tabular-nums text-ink-muted sm:order-none">
+              bar {barNumber(all, bar)} / {barNumber(all, all.length - 1)}
+            </span>
+          )}
+          <span className="flex-1 sm:hidden" />
+          {started && (
+            <RaisedButton variant="outline" size="sm" onClick={restart}>
+              ↺ <span className="max-sm:sr-only">Start over</span>
+            </RaisedButton>
+          )}
+          <RaisedButton size="sm" disabled={written === null} onClick={listen}>
+            {listening ? '■ Stop' : '🔊 Listen'}
+          </RaisedButton>
+          <RaisedButton
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setPicking(null)
+              if (!end()) onEnd()
+            }}
+          >
+            End
+          </RaisedButton>
+        </header>
+
+        {session !== null && (
+          <PieceChoices
+            open={open}
+            playable={missing === null}
+            picking={picking !== null}
+            onPicking={(on) => setPicking(on ? { first: null } : null)}
+          />
         )}
-      </footer>
-    </main>
+
+        <div className="relative min-h-0 flex-1 px-2 pb-3 sm:px-6">
+          <div
+            ref={scroller}
+            className="relative h-full overflow-y-auto rounded-[14px] bg-slate-100 px-1 text-black shadow-hard sm:px-4"
+          >
+            {problem !== null ? (
+              <Problem problem={problem} />
+            ) : (
+              content !== null && (
+                <Suspense fallback={null}>
+                  <PieceSheet
+                    content={content}
+                    part={part}
+                    session={session}
+                    bars={bars}
+                    marks={marks}
+                    picked={picking?.first ?? null}
+                    onPickBar={picking === null ? null : pickBar}
+                    playable={missing === null}
+                    scroller={scroller}
+                    onDrawn={drawn}
+                    onFail={undrawable}
+                  />
+                </Suspense>
+              )
+            )}
+          </div>
+          <Question open={open} playable={missing === null} />
+          {picking !== null && (
+            <Over>
+              <b className="text-lg">
+                {picking.first === null
+                  ? 'Tap the first bar to loop.'
+                  : 'Now the last one, or the same again.'}
+              </b>
+            </Over>
+          )}
+          {missing === null &&
+            picking === null &&
+            session?.spots.length === 0 && (
+              <Over>
+                <b className="text-lg">
+                  {session.hands === 'both'
+                    ? 'There is nothing to play in these bars.'
+                    : `The ${session.hands} hand has nothing to play in these bars.`}
+                </b>
+              </Over>
+            )}
+        </div>
+
+        <footer className="px-4 pb-3">
+          {missing !== null ? (
+            <div role="status" className="py-2 text-center">
+              <b>{missing.title}</b>
+              <p className="text-[15px] text-ink-muted">{missing.body}</p>
+            </div>
+          ) : (
+            session !== null && <PieceKeyboard session={session} />
+          )}
+        </footer>
+      </main>
+      {map !== null && (
+        <PieceMap
+          open={open}
+          next={map.next}
+          marks={marks}
+          playable={missing === null}
+          onHome={onEnd}
+        />
+      )}
+    </>
   )
 }
 

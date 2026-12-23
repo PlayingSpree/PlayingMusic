@@ -6,8 +6,8 @@ Nothing is waiting in line: what was here is built.
 
 ## Under way
 
-- **Pieces**, parts 2 to 4 — the hard bars, playing in time, and options. Adding a piece and
-  playing it at your own pace is in (PIANO.md §6.9).
+- **Pieces**, parts 3 and 4 — playing in time, and options. Adding a piece, playing it at
+  your own pace and looping its hard bars are in (PIANO.md §6.9).
 
 ## Small, any time
 

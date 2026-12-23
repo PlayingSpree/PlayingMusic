@@ -1,6 +1,7 @@
 // What the player has to play of a piece, one spot after another (PIANO.md
 // §6.9), in the order of the page. Pure.
 
+import { playsStaff, type Hands } from './choices'
 import { onKeyboard, type KeyRange } from './keyboards'
 import type { WrittenNote } from './written'
 
@@ -8,10 +9,11 @@ export interface PieceSpot {
   bar: number
   at: number // in whole notes, as a note's
   notes: readonly WrittenNote[] // the player's
-  // The app's: beyond the keyboard, from this spot up to the next.
+  // The app's, from this spot up to the next: beyond the keyboard, or the hand
+  // left out.
   app: readonly WrittenNote[]
   // Keys that are no mistake here though nobody has to play them: grace notes,
-  // and what a trill touches.
+  // what a trill touches, and what the hand left out has here.
   free: ReadonlySet<number>
   // Wider than a hand, or marked to be rolled: its keys can't all be down at
   // once.
@@ -25,13 +27,38 @@ const SAME = 1e-6
 // A trill's keys: a whole tone to either side.
 const TRILL_KEYS = [-2, -1, 0, 1, 2]
 
+type Theirs = (note: WrittenNote) => boolean
+
+// Whether a note is the player's to play.
+const theirs =
+  (range: KeyRange, hands: Hands): Theirs =>
+  ({ kind, midi, staff }) =>
+    kind === 'note' && playsStaff(hands, staff) && onKeyboard(midi, range)
+
+// Everything that sounds and isn't. The grace notes of the player's own hand are
+// theirs to play or leave.
+function theApps(
+  notes: readonly WrittenNote[],
+  mine: Theirs,
+  hands: Hands,
+): WrittenNote[] {
+  return notes.filter(
+    (note) =>
+      !mine(note) &&
+      (note.kind === 'note' ||
+        (note.kind === 'grace' && !playsStaff(hands, note.staff))),
+  )
+}
+
 export function pieceSpots(
   notes: readonly WrittenNote[],
   range: KeyRange,
+  hands: Hands = 'both',
 ): PieceSpot[] {
-  const main = notes
-    .filter(({ kind }) => kind === 'note')
-    .toSorted((a, b) => a.at - b.at)
+  const mine = theirs(range, hands)
+  const main = [...notes.filter(mine), ...theApps(notes, mine, hands)].toSorted(
+    (a, b) => a.at - b.at,
+  )
   const moments: WrittenNote[][] = []
   for (const note of main) {
     const last = moments.at(-1)
@@ -41,16 +68,16 @@ export function pieceSpots(
 
   const spots: { notes: WrittenNote[]; app: WrittenNote[] }[] = []
   for (const moment of moments) {
-    const mine = moment.filter(({ midi }) => onKeyboard(midi, range))
-    const beyond = moment.filter(({ midi }) => !onKeyboard(midi, range))
-    if (mine.length > 0) spots.push({ notes: mine, app: beyond })
+    const played = moment.filter(mine)
+    const rest = moment.filter((note) => !mine(note))
+    if (played.length > 0) spots.push({ notes: played, app: rest })
     // Nothing here to wait for, so it comes along with the spot before. Ahead
-    // of the first there is none, and the piece starts with the player.
-    else spots.at(-1)?.app.push(...beyond)
+    // of the first there is none: see leadIn.
+    else spots.at(-1)?.app.push(...rest)
   }
 
   const starts = spots.map((spot) => spot.notes[0]?.at ?? 0)
-  const free = freeKeys(notes, starts)
+  const free = freeKeys(notes, starts, hands)
   return spots.map((spot, i) => ({
     bar: spot.notes[0]?.bar ?? 0,
     at: starts[i] ?? 0,
@@ -58,6 +85,19 @@ export function pieceSpots(
     free: free[i] ?? new Set(),
     rolled: isRolled(spot.notes),
   }))
+}
+
+// What the app plays before the player's first note.
+export function leadIn(
+  notes: readonly WrittenNote[],
+  range: KeyRange,
+  hands: Hands,
+): WrittenNote[] {
+  const mine = theirs(range, hands)
+  const first = Math.min(...notes.filter(mine).map(({ at }) => at))
+  // Nothing to play at all is no reason for a concert.
+  if (first === Infinity) return []
+  return theApps(notes, mine, hands).filter(({ at }) => at < first - SAME)
 }
 
 function isRolled(notes: readonly WrittenNote[]): boolean {
@@ -71,6 +111,7 @@ function isRolled(notes: readonly WrittenNote[]): boolean {
 function freeKeys(
   notes: readonly WrittenNote[],
   starts: readonly number[],
+  hands: Hands,
 ): Set<number>[] {
   const free = starts.map(() => new Set<number>())
   // The first spot at or after a time; past the last one, their number.
@@ -83,8 +124,13 @@ function freeKeys(
       for (const key of keys) set.add(key)
     }
   }
-  for (const { kind, ornament, midi, at, length } of notes) {
-    if (kind === 'grace') {
+  for (const { kind, ornament, midi, at, length, staff } of notes) {
+    if (!playsStaff(hands, staff)) {
+      // Right notes, only not asked for: while they sound, and a moment late.
+      const next = starts.findIndex((start) => start > at + SAME)
+      const spot = Math.max(0, (next < 0 ? starts.length : next) - 1)
+      allow(spot, spot + 1, [midi])
+    } else if (kind === 'grace') {
       // With its note, or just behind it, when the band has already moved on.
       const spot = spotFrom(at)
       allow(spot, spot + 1, [midi])

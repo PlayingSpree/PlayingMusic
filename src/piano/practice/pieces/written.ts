@@ -25,7 +25,13 @@ export interface WrittenBar {
   at: number // in whole notes, as a note's
   tempo: number // quarters a minute; 0 where the file has none
   fifths: number // the key signature: sharps, or flats below 0
+  // As printed, where the file counts its bars in a way of its own: a pickup is
+  // often bar 0.
+  number?: number
 }
+
+export const barNumber = (bars: readonly WrittenBar[], bar: number): number =>
+  bars[bar]?.number ?? bar + 1
 
 export interface WrittenPart {
   name: string

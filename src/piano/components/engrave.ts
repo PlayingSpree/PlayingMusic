@@ -29,6 +29,12 @@ export interface Box {
   bottom: number
 }
 
+// A bar across all its staves. `clear` is the lowest line above it that nothing
+// is drawn over.
+export interface BarBox extends Box {
+  clear: number
+}
+
 export class Engraving {
   readonly written: WrittenPiece
   private readonly display: OpenSheetMusicDisplay
@@ -117,12 +123,16 @@ export class Engraving {
   }
 
   // The staves the note is on, from the top line of the first to the bottom line
-  // of the last.
-  staves(note: WrittenNote): { top: number; bottom: number } | null {
-    const system =
+  // of the last; or only its own.
+  staves(
+    note: WrittenNote,
+    own = false,
+  ): { top: number; bottom: number } | null {
+    const measure =
       this.drawn(note)?.parentVoiceEntry.parentStaffEntry.parentMeasure
-        .ParentMusicSystem
-    const lines = system?.StaffLines
+    const lines = own
+      ? measure && [measure.ParentStaffLine]
+      : measure?.ParentMusicSystem.StaffLines
     const first = lines?.[0]
     const last = lines?.at(-1)
     if (first === undefined || last === undefined) return null
@@ -131,6 +141,35 @@ export class Engraving {
       top: first.PositionAndShape.AbsolutePosition.y * scale,
       bottom:
         (last.PositionAndShape.AbsolutePosition.y + last.StaffHeight) * scale,
+    }
+  }
+
+  // Null for one that isn't drawn, as inside a rest of many bars.
+  bar(index: number): BarBox | null {
+    const measures = (
+      this.display.GraphicSheet.MeasureList[index] ?? []
+    ).filter((measure) => measure?.ParentStaffLine)
+    const first = measures[0]
+    const last = measures.at(-1)
+    if (first === undefined || last === undefined) return null
+    const scale = UNIT * this.zoom
+    const { x } = first.PositionAndShape.AbsolutePosition
+    const { width } = first.PositionAndShape.Size
+    const line = first.ParentStaffLine
+    const { x: lineX, y: top } = line.PositionAndShape.AbsolutePosition
+    const middle = x - lineX + width / 2
+    const highest = line.SkyBottomLineCalculator.getSkyLineMinInRange(
+      middle - 1,
+      middle + 1,
+    )
+    const under = last.ParentStaffLine
+    return {
+      left: x * scale,
+      right: (x + width) * scale,
+      top: top * scale,
+      bottom:
+        (under.PositionAndShape.AbsolutePosition.y + under.StaffHeight) * scale,
+      clear: (top + Math.min(0, highest)) * scale,
     }
   }
 
@@ -181,13 +220,21 @@ function read(display: OpenSheetMusicDisplay): {
   // one of their own.
   const keyStaff = Instruments[likelyPiano(parts)]?.Staves[0]?.idInMusicSheet
   let fifths = 0
-  const bars = SourceMeasures.map((measure): WrittenBar => {
+  // Only where they count up: a file may number a second part from 1 again, or
+  // one bar in two halves.
+  const numbers = SourceMeasures.map((m) => m.getPrintedMeasureNumber())
+  const numbered = numbers.every(
+    (number, i) =>
+      Number.isInteger(number) && (i === 0 || number > (numbers[i - 1] ?? 0)),
+  )
+  const bars = SourceMeasures.map((measure, i): WrittenBar => {
     fifths = measure.getKeyInstruction(keyStaff ?? 0)?.Key ?? fifths
     return {
       at: measure.AbsoluteTimestamp.RealValue,
       // The library makes one up for a file without any.
       tempo: display.Sheet.HasBPMInfo ? measure.TempoInBPM : 0,
       fifths,
+      ...(numbered && { number: numbers[i] }),
     }
   })
   SourceMeasures.forEach((measure, bar) => {

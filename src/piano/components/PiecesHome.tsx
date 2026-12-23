@@ -5,6 +5,7 @@ import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import { pieceName, type WrittenPiece } from '../practice/pieces'
 import { pieceNamed, piecesStorage, type Piece } from '../storage'
 import { piecesStore, usePieces } from '../store/piecesStore'
+import { SmallBarMap } from './BarMap'
 import { loadPieceSheet } from './loadPiece'
 import { KeyboardSizes } from './PieceStage'
 import { readPiece } from './readPiece'
@@ -202,6 +203,9 @@ function PieceRow({
           ⋯
         </RaisedButton>
       </div>
+      {piece.marks !== undefined && (
+        <SmallBarMap bars={piece.bars} marks={piece.marks} />
+      )}
       {menu === 'open' && (
         <div className="flex justify-end">
           <RaisedButton

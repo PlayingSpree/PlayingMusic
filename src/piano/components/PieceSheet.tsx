@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -7,22 +8,31 @@ import {
   type RefObject,
 } from 'react'
 import {
+  barNumber,
+  inBars,
   nearestWritten,
   onKeyboard,
+  playsStaff,
+  type BarMark,
+  type BarRange,
   type PieceSpot,
   type ScoreContent,
   type WrittenPiece,
 } from '../practice/pieces'
 import { spellInKey, spellSignatureTonic, staffStep } from '../theory'
+import { cx } from '../../shared/ui/cx'
 import type { PieceSession } from '../store/piecesStore'
 import { Engraving } from './engrave'
 
 // index.css
 const DONE = 'reading-done'
+const LEFT_OUT = 'piece-left-out'
 
 const BAND_PADDING = 9
 // How far the band reaches past the staves, or past a note beyond them.
 const BAND_REACH = 14
+// How far a bar can be tapped past its staves, which reaches ledger lines too.
+const BAR_REACH = 30
 const REDRAW_AFTER_MS = 150
 
 // Notes as large as the page has room for, from a phone to a wide screen.
@@ -30,13 +40,18 @@ const zoomFor = (width: number) => Math.min(1.5, Math.max(0.7, width / 850))
 
 // A piece's score with the player's progress laid over it (PIANO.md §6.9): the
 // blue band on what to play now, green on what has been, an ✕ where a wrong key
-// would be written. It scrolls `scroller` to keep the band in sight.
+// would be written. Over the bars, an ✕ on those slipped on, and a veil on those
+// outside a loop. While `onPickBar` is there they can be picked. It scrolls `scroller` to keep the band in sight.
 // Default-exported for React.lazy, since it brings the score library.
 export default function PieceSheet({
   content,
   part,
   session,
+  bars,
+  marks,
   playable,
+  picked,
+  onPickBar,
   scroller,
   onDrawn,
   onFail,
@@ -44,7 +59,11 @@ export default function PieceSheet({
   content: ScoreContent
   part: number | null
   session: PieceSession | null
+  bars: BarRange
+  marks: readonly BarMark[]
   playable: boolean // without a keyboard there is no band to follow
+  picked: number | null // the first of two bars
+  onPickBar: ((bar: number) => void) | null
   scroller: RefObject<HTMLElement | null>
   onDrawn: (written: WrittenPiece) => void
   onFail: () => void
@@ -113,29 +132,52 @@ export default function PieceSheet({
 
   const spot = session?.spots[session.follow.position]
   const range = session?.range
+  const own = session?.hands ?? 'both'
+  const hands = playable ? own : 'both'
   const reached = session === null ? 0 : spot === undefined ? Infinity : spot.at
   useEffect(() => {
     if (drawn === null) return
     // A chord is drawn as one, so it is green when any of its notes is.
     const played = new Map<Element, boolean>()
+    const leftOut = new Map<Element, boolean>()
     for (const note of drawn.written.notes) {
       const element = drawn.element(note)
       if (element === undefined) continue
-      const mine = range === undefined || onKeyboard(note.midi, range)
+      const asked = playsStaff(hands, note.staff)
+      leftOut.set(element, !asked)
+      const mine =
+        playsStaff(own, note.staff) &&
+        note.bar >= bars.from &&
+        note.bar <= bars.to &&
+        (range === undefined || onKeyboard(note.midi, range))
       const done = mine && note.at < reached - 1e-6
       played.set(element, done || (played.get(element) ?? false))
     }
     for (const [element, done] of played) element.classList.toggle(DONE, done)
-  }, [drawn, drawing, reached, range])
+    for (const [element, out] of leftOut) {
+      element.classList.toggle(LEFT_OUT, out)
+    }
+  }, [drawn, drawing, reached, range, own, hands, bars.from, bars.to])
 
   return (
     <div className="relative">
       <div ref={host} role="img" aria-label="The score" />
+      {drawn !== null && (
+        <Bars
+          key={`bars ${drawing}`}
+          engraving={drawn}
+          bars={bars}
+          marks={marks}
+          picked={picked}
+          onPick={onPickBar}
+        />
+      )}
       {playable && drawn !== null && spot !== undefined && session !== null && (
         <Band
           key={drawing}
           engraving={drawn}
           spot={spot}
+          own={hands !== 'both'}
           wrong={session.follow.wrong}
           scroller={scroller}
         />
@@ -144,36 +186,116 @@ export default function PieceSheet({
   )
 }
 
+// What there is to see and tap over whole bars.
+function Bars({
+  engraving,
+  bars,
+  marks,
+  picked,
+  onPick,
+}: {
+  engraving: Engraving
+  bars: BarRange
+  marks: readonly BarMark[]
+  picked: number | null
+  onPick: ((bar: number) => void) | null
+}) {
+  const { bars: all } = engraving.written
+  const [boxes] = useState(() => all.map((_, bar) => engraving.bar(bar)))
+  const slipped = new Set(
+    marks.filter(({ slips }) => slips > 0).map(({ bar }) => bar),
+  )
+  const size = engraving.step * 3.2
+  return boxes.map((box, bar) => {
+    if (box === null) return null
+    const { left, right, top, bottom, clear } = box
+    const place = {
+      left,
+      top: top - BAR_REACH,
+      width: right - left,
+      height: bottom - top + 2 * BAR_REACH,
+    }
+    return (
+      <Fragment key={bar}>
+        {onPick === null && !inBars(bar, bars) && (
+          <span
+            aria-hidden
+            data-veil={bar}
+            style={place}
+            className="absolute bg-slate-100/65"
+          />
+        )}
+        {slipped.has(bar) && (
+          <span
+            role="img"
+            aria-label={`Slipped in bar ${barNumber(all, bar)}`}
+            data-mark={bar}
+            style={{
+              left: (left + right) / 2,
+              top: Math.max(size / 2, clear - size * 0.7),
+              fontSize: size,
+            }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 font-extrabold leading-none text-red-600"
+          >
+            ✕
+          </span>
+        )}
+        {onPick !== null && (
+          <button
+            type="button"
+            aria-label={`Bar ${barNumber(all, bar)}`}
+            aria-pressed={bar === picked}
+            style={place}
+            className={cx(
+              'absolute rounded-lg border-2',
+              bar === picked
+                ? 'border-sky-700 bg-sky-400/30'
+                : 'border-transparent hover:border-sky-700/50 hover:bg-sky-400/15 focus-visible:border-sky-700',
+            )}
+            onClick={() => onPick(bar)}
+          />
+        )}
+      </Fragment>
+    )
+  })
+}
+
 function Band({
   engraving,
   spot,
+  own,
   wrong,
   scroller,
 }: {
   engraving: Engraving
   spot: PieceSpot
+  own: boolean // on its own staff only, with the other hand left out
   wrong: readonly number[]
   scroller: RefObject<HTMLElement | null>
 }) {
   const band = useRef<HTMLSpanElement>(null)
   const [place, setPlace] = useState<ReturnType<typeof placeOf>>(null)
-  const measure = useCallback(() => placeOf(engraving, spot), [engraving, spot])
+  const measure = useCallback(
+    () => placeOf(engraving, spot, own),
+    [engraving, spot, own],
+  )
   useLayoutEffect(() => setPlace(measure()), [measure])
 
   // Only when the band has gone to another line, or out of sight: a page that
   // moves with every note can't be read.
   const line = place?.staves.top
+  const above = place === null ? 0 : place.top - place.staves.top
   useEffect(() => {
     const box = scroller.current
     const element = band.current
     if (line === undefined || !box || !element) return
     const top = element.getBoundingClientRect().top
-    const inside = top - box.getBoundingClientRect().top
+    const inside = top - above - box.getBoundingClientRect().top
     box.scrollTo({
       top: box.scrollTop + inside - box.clientHeight * 0.18,
       behavior: 'smooth',
     })
-  }, [line, scroller])
+  }, [line, above, scroller])
 
   if (place === null) return null
   const { top, bottom, left, right } = place
@@ -210,10 +332,10 @@ function Band({
   )
 }
 
-function placeOf(engraving: Engraving, spot: PieceSpot) {
+function placeOf(engraving: Engraving, spot: PieceSpot, own: boolean) {
   const heads = spot.notes.flatMap((note) => engraving.head(note) ?? [])
   const [first] = spot.notes
-  const staves = first && engraving.staves(first)
+  const staves = first && engraving.staves(first, own)
   if (heads.length === 0 || !staves) return null
   return {
     staves,

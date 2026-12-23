@@ -95,6 +95,13 @@ body {
   stroke: #3f8f0a;
 }
 
+/* A hand the app plays (PIANO.md §6.9): there to read, not to play. */
+.piece-left-out,
+.piece-left-out * {
+  fill: #94a3b8;
+  stroke: #94a3b8;
+}
+
 /* A note a beat went past. */
 .reading-missed,
 .reading-missed * {

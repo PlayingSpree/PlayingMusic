@@ -107,6 +107,25 @@ describe('NotePlayer', () => {
     expect(late.stoppedAt.at(-1)!).toBeLessThan(late.startedAt[0]!)
   })
 
+  it('dropWaiting takes back only what hasn’t started', () => {
+    const ctx = new FakeAudioContext()
+    const player = playerOn(ctx)
+    player.play([
+      { midi: 60, atMs: 0, durationMs: 4000 },
+      { midi: 64, atMs: 1000, durationMs: 1000 },
+      { midi: 67, atMs: 60_000, durationMs: 1000 },
+    ])
+    ctx.currentTime += 0.5
+    player.dropWaiting()
+    const [ringing, waiting] = [ctx.oscillators[0]!, ctx.oscillators[3]!]
+    expect(ringing.stoppedAt).toHaveLength(1)
+    expect(waiting.stoppedAt.at(-1)!).toBeLessThan(waiting.startedAt[0]!)
+    expect(ctx.oscillators).toHaveLength(6)
+    // What rings on is still there to be cut.
+    player.silence()
+    expect(ringing.stoppedAt).toHaveLength(2)
+  })
+
   it('silence fades each note to 0 without rescheduling its envelope', () => {
     const ctx = new FakeAudioContext()
     const player = playerOn(ctx)

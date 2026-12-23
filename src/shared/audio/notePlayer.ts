@@ -60,6 +60,7 @@ export function frequencyOf(midi: number): number {
 interface Voice {
   oscillators: OscillatorNode[]
   cut: GainNode
+  startsAt: number
   endsAt: number // context time its release is over
 }
 
@@ -127,6 +128,21 @@ export class NotePlayer {
     this.waiting.add(timer)
   }
 
+  // Take back the notes that haven't started, and let the others ring.
+  dropWaiting(): void {
+    for (const timer of this.waiting) clearTimeout(timer)
+    this.waiting.clear()
+    const ctx = this.shared.running()
+    if (ctx === null) return
+    const now = ctx.currentTime
+    // Stopped ahead of its start, a note never sounds.
+    this.voices = this.voices.filter(({ startsAt, oscillators }) => {
+      if (startsAt <= now + CUT_LEAD_SECONDS) return true
+      for (const osc of oscillators) osc.stop(now)
+      return false
+    })
+  }
+
   // Cut every note, sounding or still scheduled.
   silence(): void {
     for (const timer of this.waiting) clearTimeout(timer)
@@ -181,6 +197,11 @@ export class NotePlayer {
       osc.stop(end + RELEASE_SECONDS)
       return osc
     })
-    this.voices.push({ oscillators, cut, endsAt: end + RELEASE_SECONDS })
+    this.voices.push({
+      oscillators,
+      cut,
+      startsAt: start,
+      endsAt: end + RELEASE_SECONDS,
+    })
   }
 }

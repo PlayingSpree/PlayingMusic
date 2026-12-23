@@ -8,14 +8,28 @@ import type { FileStore } from '../../shared/fileStore'
 import { sharedAudioContext } from '../../shared/audio/context'
 import { playNotes, silenceNotes } from '../../shared/audio/playNotes'
 import type { PlayedNote } from '../../shared/audio/notePlayer'
-import type { FollowState } from '../practice/follow'
+import { TOGETHER_MS, type FollowState } from '../practice/follow'
 import {
+  afterPass,
+  atSpeed,
+  barPasses,
+  hasSlips,
+  inBars,
   keyRange,
+  leadIn,
   needsKeyboardSize,
+  NEW_PIECE,
   PieceFollower,
   pieceSound,
   pieceSpots,
+  playerSpeed,
   readScoreFile,
+  spotKeys,
+  worstBars,
+  type BarMark,
+  type BarRange,
+  type Choices,
+  type Hands,
   type KeyboardSize,
   type KeyRange,
   type PieceSpot,
@@ -33,10 +47,19 @@ import {
   type Piece,
   type PiecesStorage,
 } from '../storage'
+import { midiStore } from './midiStore'
 
+// The breath before a loop starts over, and before the map comes up. A key of
+// the loop's first notes ends it early.
+export const LOOP_PAUSE_MS = 1000
+
+// One pass through the bars being practiced.
 export interface PieceSession {
   spots: readonly PieceSpot[]
   range: KeyRange
+  hands: Hands
+  bars: BarRange
+  keys: readonly number[] // every key the piece has, whatever is picked
   follow: FollowState
 }
 
@@ -51,8 +74,14 @@ export interface OpenPiece {
   // What the player still has to say before the first note.
   asks: 'part' | 'keyboard' | null
   part: number | null
+  choices: Choices
+  // What the map suggested and the player took, in place of the bars they picked
+  // themselves. Never saved, so their own choice comes back.
+  suggested: { bars: BarRange | null } | null
   // Null while something is asked.
   session: PieceSession | null
+  // The bar map is up, with the bars to go on with; null is the whole piece.
+  map: { next: BarRange | null } | null
 }
 
 export interface PiecesStoreState {
@@ -75,9 +104,20 @@ export interface PiecesStoreState {
   undrawable(): void
   pickPart(part: number): void
   pickKeyboard(size: KeyboardSize): void
-  // Back to the first note.
+  // From the bar being played.
+  pickHands(hands: Hands): void
+  // A loop, or null for the whole piece. Starts at its first bar.
+  pickBars(bars: BarRange | null): void
+  // Back to the first note of what the player picked, or of what they took from
+  // the map.
   restart(): void
-  // Plays the piece as written, or stops doing so.
+  // Stops playing for the bar map. False when nothing was played since the last
+  // one, so there is nothing to show.
+  end(): boolean
+  // From the map: what it suggests, or the player's own choice again.
+  playNext(): void
+  playAgain(): void
+  // Plays the bars being practiced as written, or stops doing so.
   listen(): void
   onHeldChange(held: ReadonlySet<number>): void
   // Another window saved something (DESIGN.md §4).
@@ -89,7 +129,9 @@ export interface PiecesStoreDeps {
   files?: FileStore
   now?: () => number
   today?: () => number
-  play?: (notes: readonly PlayedNote[]) => void
+  play?: typeof playNotes
+  // Without a keyboard nobody is playing, so there is nothing to lead into.
+  hasKeyboard?: () => boolean
   silence?: () => void
   // Calls back once there can be sound.
   whenAudible?: (start: () => void) => void
@@ -101,6 +143,7 @@ export function createPiecesStore({
   now = () => performance.now(),
   today = () => Date.now(),
   play = playNotes,
+  hasKeyboard = () => midiStore.getState().activeDeviceId !== null,
   silence = silenceNotes,
   whenAudible = (start) => sharedAudioContext.whenRunning(start),
 }: PiecesStoreDeps = {}) {
@@ -108,6 +151,16 @@ export function createPiecesStore({
   let follower: PieceFollower | null = null
   let listeningEnds: ReturnType<typeof setTimeout> | undefined
   let listens = 0
+  // Set between the last note of a pass and what follows it.
+  let resting: ReturnType<typeof setTimeout> | undefined
+  let appUntil = -Infinity // when the last note handed to the app starts
+  // The marks when this pass began, and the bars of it without any notes.
+  let marksBefore: readonly BarMark[] = []
+  let restBars: readonly number[] = []
+  let speed = 1
+  let played = false // anything since the piece was opened, or the last map
+  let handsUp = false // since the map came up
+  let deafUntil = -Infinity
 
   return createStore<PiecesStoreState>()((set, get) => {
     const list = () => ({
@@ -137,9 +190,28 @@ export function createPiecesStore({
       if (get().listening) set({ listening: false })
     }
 
-    // The band to the first note, once everything it depends on is known.
-    const begin = () => {
-      quiet()
+    // The app's part, under the player's.
+    const accompany = (notes: readonly PlayedNote[]) => {
+      play(notes, { along: true })
+      appUntil = now() + Math.max(0, ...notes.map(({ atMs }) => atMs))
+    }
+
+    const marks = (id: string): readonly BarMark[] =>
+      saved.state.pieces.find((piece) => piece.id === id)?.marks ?? []
+
+    const stopResting = () => {
+      clearTimeout(resting)
+      resting = undefined
+    }
+
+    // The band to the first note of a pass, once everything it depends on is
+    // known. `from` is a bar to start at other than the first, and `after` how
+    // long until the app leads in; null when the player is already playing.
+    const begin = ({
+      from = 0,
+      after = LOOP_PAUSE_MS,
+    }: { from?: number; after?: number | null } = {}) => {
+      stopResting()
       follower = null
       const { open, keyboard } = get()
       if (open === null || open.written === null) return
@@ -153,12 +225,114 @@ export function createPiecesStore({
         return
       }
       const range = keyRange(keyboard)
-      const spots = pieceSpots(notes, range)
+      const hands = handsOf(open)
+      const bars = barsOf(open)
+      const within = (first: number) => {
+        const part = notes.filter(
+          ({ bar }) => bar >= first && inBars(bar, bars),
+        )
+        return { first, part, spots: pieceSpots(part, range, hands) }
+      }
+      const rest = within(Math.max(from, bars.from))
+      const { first, part, spots } =
+        rest.spots.length > 0 ? rest : within(bars.from)
+
+      const both = pieceSpots(notes, range)
+      const withNotes = new Set(both.map(({ bar }) => bar))
+      restBars = open.written.bars.flatMap((_, bar) =>
+        bar >= first && inBars(bar, bars) && !withNotes.has(bar) ? [bar] : [],
+      )
+      marksBefore = marks(open.id)
       follower = new PieceFollower(spots, held)
       patchOpen({
         asks: null,
-        session: { spots, range, follow: follower.state },
+        map: null,
+        session: {
+          spots,
+          range,
+          hands,
+          bars,
+          keys: [...new Set(both.flatMap(spotKeys))],
+          follow: follower.state,
+        },
       })
+      const lead = leadIn(part, range, hands)
+      if (after !== null && lead.length > 0 && hasKeyboard()) {
+        const at = open.written.bars[first]?.at ?? 0
+        accompany(
+          atSpeed(pieceSound(lead, open.written.bars, at), speed, after),
+        )
+      }
+    }
+
+    const startOver = (from?: number) => {
+      quiet()
+      begin({ from })
+    }
+
+    const mark = (session: PieceSession, follow: FollowState) => {
+      const { open } = get()
+      if (open === null) return
+      const passes = barPasses(session.spots, follow, restBars)
+      const now = afterPass(marksBefore, passes)
+      const touched = new Set(passes.map(({ bar }) => bar))
+      // Another window may have marked others.
+      const others = marks(open.id).filter(({ bar }) => !touched.has(bar))
+      const next = [
+        ...others,
+        ...now.filter(({ bar }) => touched.has(bar)),
+      ].toSorted((a, b) => a.bar - b.bar)
+      if (JSON.stringify(next) !== JSON.stringify(marks(open.id))) {
+        change(open.id, { marks: next })
+      }
+    }
+
+    const showMap = () => {
+      quiet()
+      stopResting()
+      follower = null
+      played = false
+      handsUp = held.size === 0
+      const { open } = get()
+      if (open === null || open.session === null) return
+      const { range, hands } = open.session
+      const bars = new Set(
+        pieceSpots(partNotes(open), range, hands).map(({ bar }) => bar),
+      )
+      patchOpen({
+        map: { next: worstBars(marks(open.id), (bar) => bars.has(bar)) },
+      })
+    }
+
+    // Whether the map follows this pass, not another one. A loop the player
+    // picked is theirs to stop; a suggested one is over with its marks.
+    const mapNext = (open: OpenPiece) => {
+      const loop = (open.suggested ?? open.choices).bars
+      if (loop === null || open.session === null) return true
+      const bars = new Set(passSpots(open, open.session).map(({ bar }) => bar))
+      return (
+        open.suggested !== null &&
+        !hasSlips(marks(open.id), loop, (bar) => bars.has(bar))
+      )
+    }
+
+    // The last note is played: around again, or the map.
+    const passOver = (soundsFor: number) => {
+      stopResting()
+      resting = setTimeout(() => {
+        const { open } = get()
+        if (open === null) return
+        if (mapNext(open)) showMap()
+        else begin({ after: 0 })
+      }, soundsFor + LOOP_PAUSE_MS)
+    }
+
+    const pick = (choices: Partial<Choices>) => {
+      const { open } = get()
+      if (open === null) return
+      const next = { ...open.choices, ...choices }
+      patchOpen({ choices: next })
+      change(open.id, { choices: next })
     }
 
     return {
@@ -213,8 +387,14 @@ export function createPiecesStore({
           written: null,
           asks: null,
           part: piece.parts > 1 ? piece.part : 0,
+          choices: piece.choices ?? NEW_PIECE,
+          suggested: null,
           session: null,
+          map: null,
         }
+        speed = 1
+        played = false
+        deafUntil = -Infinity
         set({ open })
         change(id, { openedAt: today() })
         const bytes = await files.get(id).catch(() => null)
@@ -230,13 +410,14 @@ export function createPiecesStore({
 
       close() {
         quiet()
+        stopResting()
         follower = null
         set({ open: null })
       },
 
       drawn(written) {
         patchOpen({ written })
-        begin()
+        startOver()
       },
 
       undrawable() {
@@ -248,22 +429,63 @@ export function createPiecesStore({
         if (open === null) return
         change(open.id, { part })
         patchOpen({ part })
-        begin()
+        startOver()
       },
 
       pickKeyboard(keyboard) {
         saved.update((state) => ({ ...state, keyboard }))
         set(list())
-        if (get().open?.asks === 'keyboard') begin()
+        if (get().open?.asks === 'keyboard') startOver()
       },
 
-      restart: begin,
+      pickHands(hands) {
+        const session = get().open?.session
+        const at = session?.spots[session.follow.position]?.bar
+        pick({ hands })
+        startOver(at)
+      },
+
+      pickBars(bars) {
+        patchOpen({ suggested: null })
+        pick({ bars })
+        startOver()
+      },
+
+      restart: () => startOver(),
+
+      end() {
+        if (!played || !get().open?.session) return false
+        showMap()
+        return true
+      },
+
+      playNext() {
+        const { open } = get()
+        if (!open?.map) return
+        patchOpen({ suggested: { bars: open.map.next } })
+        startOver()
+      },
+
+      playAgain() {
+        patchOpen({ suggested: null })
+        startOver()
+      },
 
       listen() {
         const { open, listening } = get()
         quiet()
         if (listening || open === null || open.written === null) return
-        const sound = pieceSound(partNotes(open), open.written.bars)
+        // Between two passes: the next one waits under the music.
+        if (resting !== undefined) {
+          begin()
+          silence()
+        }
+        const bars = barsOf(open)
+        const sound = pieceSound(
+          partNotes(open).filter(({ bar }) => inBars(bar, bars)),
+          open.written.bars,
+          open.written.bars[bars.from]?.at,
+        )
         set({ listening: true })
         // On an iPhone this tap may be the first that lets sound out, and notes
         // played before that has happened are dropped.
@@ -279,23 +501,67 @@ export function createPiecesStore({
       },
 
       onHeldChange(next) {
-        const pressed = [...next].some((key) => !held.has(key))
+        const before = held
+        const pressed = [...next].filter((key) => !before.has(key))
         held = next
-        const { open, listening } = get()
-        if (listening && pressed) quiet()
-        const session = open?.session
+        if (get().listening && pressed.length > 0) quiet()
+        const { open } = get()
+        if (!open) return
+        const at = now()
+
+        if (open.map !== null) {
+          // Any key, but not one still down from the playing before.
+          if (next.size === 0) handsUp = true
+          else if (handsUp && pressed.length > 0) {
+            get().playNext()
+            deafUntil = at + TOGETHER_MS
+          }
+          return
+        }
+        if (at < deafUntil && pressed.length > 0 && open.session !== null) {
+          // The rest of the chord that started this. It is no first note either.
+          follower = new PieceFollower(open.session.spots, next)
+          patchOpen({ session: { ...open.session, follow: follower.state } })
+          return
+        }
+        if (resting !== undefined) {
+          // Straight on into the next pass, for who doesn't need the breath.
+          // Not this one's first spot: it may have begun at a later bar.
+          const first = open.session
+            ? passSpots(open, open.session)[0]
+            : undefined
+          const again =
+            first !== undefined &&
+            pressed.some((key) => spotKeys(first).includes(key)) &&
+            !mapNext(open)
+          if (again) {
+            held = before
+            accompany([])
+            begin({ after: null })
+            held = next
+          }
+        }
+
+        const session = get().open?.session
         if (!session || follower === null) return
-        const before = session.follow
-        const follow = follower.onHeld(next, now())
-        if (follow === before) return
+        const was = session.follow
+        const follow = follower.onHeld(next, at)
+        if (follow === was) return
+        played = true
         patchOpen({ session: { ...session, follow } })
-        const finished = session.spots[before.position]
-        if (
-          follow.position > before.position &&
-          finished !== undefined &&
-          finished.app.length > 0
-        ) {
-          play(pieceSound(finished.app, open?.written?.bars ?? [], finished.at))
+        mark(session, follow)
+        if (follow.position === was.position) return
+        const bars = open.written?.bars ?? []
+        speed = playerSpeed(session.spots, follow, bars, speed)
+        const finished = session.spots[was.position]
+        const sound = atSpeed(
+          pieceSound(finished?.app ?? [], bars, finished?.at),
+          speed,
+        )
+        // With none here, what is still to come is behind the player by now.
+        if (sound.length > 0 || at < appUntil) accompany(sound)
+        if (follow.done) {
+          passOver(Math.max(0, ...sound.map(({ atMs }) => atMs)))
         }
       },
 
@@ -311,6 +577,27 @@ function partNotes({ written, part }: OpenPiece): readonly WrittenNote[] {
   const notes = written?.notes ?? []
   return part === null ? notes : notes.filter((note) => note.part === part)
 }
+
+// What the player has to play in the bars being practiced.
+const passSpots = (open: OpenPiece, { range, hands, bars }: PieceSession) =>
+  pieceSpots(
+    partNotes(open).filter(({ bar }) => inBars(bar, bars)),
+    range,
+    hands,
+  )
+
+// The bars being practiced.
+export function barsOf({ written, choices, suggested }: OpenPiece): BarRange {
+  const last = Math.max(0, (written?.bars.length ?? 0) - 1)
+  return (suggested ?? choices).bars ?? { from: 0, to: last }
+}
+
+// On one staff there is no hand to leave out.
+export const hasHands = ({ written, part }: OpenPiece): boolean =>
+  (written?.parts[part ?? 0]?.staves ?? 0) > 1
+
+const handsOf = (open: OpenPiece): Hands =>
+  hasHands(open) ? open.choices.hands : NEW_PIECE.hands
 
 export const piecesStore = createPiecesStore()
 

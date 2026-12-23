@@ -88,6 +88,31 @@ describe('backup', () => {
     })
   })
 
+  it('brings back what was picked for a piece, and its marks', async () => {
+    const practiced: PiecesState = {
+      ...pieces,
+      pieces: [
+        {
+          ...NAMED,
+          id: 'a',
+          choices: { hands: 'left', bars: { from: 4, to: 5 } },
+          marks: [{ bar: 4, slips: 2, clean: 1 }],
+        },
+      ],
+    }
+    const files = fakeFiles()
+    files.data.set('a', SCORE)
+    const { json } = await exportAppBackup(
+      APP,
+      piano,
+      melodies,
+      practiced,
+      files,
+      NOW,
+    )
+    expect(parsed(json).pieces?.state).toEqual(practiced)
+  })
+
   it('keeps a piece whose file the browser has lost', async () => {
     const { json } = await exportAppBackup(
       APP,

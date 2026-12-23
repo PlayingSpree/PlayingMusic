@@ -1,6 +1,8 @@
 // How a piece sounds as written (PIANO.md §6.9). Pure.
 
 import type { PlayedNote } from '../../../shared/audio/notePlayer'
+import type { FollowState } from '../follow'
+import type { PieceSpot } from './spots'
 import type { WrittenBar, WrittenNote } from './written'
 
 // For a piece that doesn't say.
@@ -64,4 +66,45 @@ export function pieceSound(
       ]
     })
     .toSorted((a, b) => a.atMs - b.atMs)
+}
+
+// The app's part goes at the player's pace, not the written one: a left hand at
+// full tempo under a right hand at half of it would run off and wait at every
+// note. That is read out of the last few notes that went right.
+const PACE_NOTES = 4
+const SLOWEST = 0.25
+const FASTEST = 1.5
+
+// How fast the player goes, 1 being as written; `before` until enough is known.
+export function playerSpeed(
+  spots: readonly PieceSpot[],
+  { played }: Pick<FollowState, 'played'>,
+  bars: readonly WrittenBar[],
+  before = 1,
+): number {
+  const clock = pieceClock(bars)
+  const speeds: number[] = []
+  for (let i = played.length - 1; i > 0 && speeds.length < PACE_NOTES; i--) {
+    const [from, to] = [spots[i - 1], spots[i]]
+    const [start, end] = [played[i - 1], played[i]]
+    if (!from || !to || !start || !end || end.slips > 0) continue
+    const took = end.startedAt - start.startedAt
+    if (took > 0) speeds.push((clock(to.at) - clock(from.at)) / took)
+  }
+  // The middle one, so a single wait to think isn't a tempo.
+  const middle = speeds.toSorted((a, b) => a - b)[speeds.length >> 1]
+  if (middle === undefined) return before
+  return Math.min(FASTEST, Math.max(SLOWEST, middle))
+}
+
+export function atSpeed(
+  sound: readonly PlayedNote[],
+  speed: number,
+  afterMs = 0,
+): PlayedNote[] {
+  return sound.map(({ midi, atMs, durationMs }) => ({
+    midi,
+    atMs: afterMs + atMs / speed,
+    durationMs: durationMs / speed,
+  }))
 }

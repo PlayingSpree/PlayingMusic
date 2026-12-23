@@ -3,7 +3,14 @@
 // the piano side's; the files themselves are in a FileStore under each piece's
 // id. Pure.
 
+import {
+  HANDS,
+  NEW_PIECE,
+  type BarRange,
+  type Choices,
+} from '../practice/pieces/choices'
 import { KEYBOARD_SIZES, type KeyboardSize } from '../practice/pieces/keyboards'
+import { CLEAN_PASSES, type BarMark } from '../practice/pieces/marks'
 import { parseJson, type KeyValueStore } from '../../shared/kv'
 import { SavedState } from '../../shared/savedState'
 
@@ -17,6 +24,8 @@ export interface Piece {
   parts: number // how many instruments it is for
   part: number | null // the piano's, once picked; not asked of a lone one
   openedAt: number // ms since the epoch: the last one is on top
+  choices?: Choices // NEW_PIECE until something is picked
+  marks?: readonly BarMark[] // of the bars played so far
 }
 
 export interface PiecesState {
@@ -32,21 +41,60 @@ export function emptyPieces(): PiecesState {
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
 
+function sanitizeChoices(value: unknown, bars: number): Choices | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { hands, bars: loop } = value as Partial<Record<keyof Choices, unknown>>
+  return {
+    hands: HANDS.find((hand) => hand === hands) ?? NEW_PIECE.hands,
+    bars: sanitizeRange(loop, bars),
+  }
+}
+
+function sanitizeRange(value: unknown, bars: number): BarRange | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { from, to } = value as Partial<Record<keyof BarRange, unknown>>
+  return isCount(from) && isCount(to) && from <= to && to < bars
+    ? { from, to }
+    : null
+}
+
+function sanitizeMarks(value: unknown, bars: number): BarMark[] {
+  const marks = new Map<number, BarMark>()
+  for (const item of Array.isArray(value) ? (value as unknown[]) : []) {
+    if (typeof item !== 'object' || item === null) continue
+    const { bar, slips, clean } = item as Partial<
+      Record<keyof BarMark, unknown>
+    >
+    if (!isCount(bar) || bar >= bars || !isCount(slips)) continue
+    marks.set(bar, {
+      bar,
+      slips,
+      clean: isCount(clean) && clean < CLEAN_PASSES ? clean : 0,
+    })
+  }
+  return [...marks.values()].toSorted((a, b) => a.bar - b.bar)
+}
+
 function sanitizePiece(value: unknown): Piece | null {
   if (typeof value !== 'object' || value === null) return null
-  const { id, name, bars, parts, part, openedAt } = value as Partial<
+  const { id, name, bars, parts, part, openedAt, ...rest } = value as Partial<
     Record<keyof Piece, unknown>
   >
   if (typeof id !== 'string' || id === '') return null
   if (typeof name !== 'string' || name === '') return null
   const count = isCount(parts) && parts > 0 ? parts : 1
+  const length = isCount(bars) ? bars : 0
+  const choices = sanitizeChoices(rest.choices, length)
+  const marks = sanitizeMarks(rest.marks, length)
   return {
     id,
     name,
-    bars: isCount(bars) ? bars : 0,
+    bars: length,
     parts: count,
     part: isCount(part) && part < count ? part : null,
     openedAt: isCount(openedAt) ? openedAt : 0,
+    ...(choices && { choices }),
+    ...(marks.length > 0 && { marks }),
   }
 }
 
@@ -100,8 +148,13 @@ export function replacedPiece(
   piece: Piece,
   found: Pick<Piece, 'bars' | 'parts'>,
 ): Piece {
-  const same = piece.bars === found.bars && piece.parts === found.parts
-  return { ...piece, ...found, part: same ? piece.part : null }
+  const same = piece.bars === found.bars
+  return {
+    ...piece,
+    ...found,
+    part: same && piece.parts === found.parts ? piece.part : null,
+    ...(!same && { choices: undefined, marks: undefined }),
+  }
 }
 
 export function newPieceId(now = Date.now(), random = Math.random()): string {
