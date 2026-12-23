@@ -79,10 +79,13 @@ export function useApp<T>(selector: (state: AppStoreState) => T): T {
 export const goalMinutesNow = (): number => appStore.getState().goalMinutes
 export const noteVolumeNow = (): number => appStore.getState().noteVolume
 
-const daySources = new Map<Part, () => PracticeDays>()
+// Who records practice days: each side its own.
+type Side = 'piano' | 'melodies'
 
-export function registerDays(part: Part, source: () => PracticeDays): void {
-  daySources.set(part, source)
+const daySources = new Map<Side, () => PracticeDays>()
+
+export function registerDays(side: Side, source: () => PracticeDays): void {
+  daySources.set(side, source)
 }
 
 // Both sides' days added up. A snapshot: a session runs on one side at a

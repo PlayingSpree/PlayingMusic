@@ -20,9 +20,11 @@ export const DEFAULT_GOAL_MINUTES = 10
 export const MAX_GOAL_MINUTES = 1_440 // one full day
 export const DEFAULT_NOTE_VOLUME = 0.8
 
-// Home's switch is Chords | Scales | Melodies (§2). Which of the first two is
-// open is the piano side's own state, so only piano or melodies is kept here.
-export type Part = 'piano' | 'melodies'
+// Home's switch is Chords | Scales | Reading | Melodies (§2). Which of the first
+// two is open is the piano side's own state, so they are one part here.
+export type Part = 'piano' | 'reading' | 'melodies'
+
+const PARTS: readonly unknown[] = ['piano', 'reading', 'melodies']
 
 export interface AppState {
   version: typeof APP_STATE_VERSION
@@ -61,7 +63,7 @@ export function sanitizeAppState(value: unknown): AppState {
     version: APP_STATE_VERSION,
     goalMinutes: sanitizeGoalMinutes(raw.goalMinutes) ?? DEFAULT_GOAL_MINUTES,
     noteVolume: sanitizeNoteVolume(raw.noteVolume) ?? DEFAULT_NOTE_VOLUME,
-    part: raw.part === 'piano' || raw.part === 'melodies' ? raw.part : null,
+    part: PARTS.includes(raw.part) ? (raw.part as Part) : null,
   }
 }
 

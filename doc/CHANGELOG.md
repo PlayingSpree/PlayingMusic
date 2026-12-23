@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.4.0 — 2026-12-23 — Reading
+
+- **Reading**, a new tab: endless new pages of sheet music at one of ten levels, followed
+  as they are played at the player's own speed, then graded on notes and rhythm (PIANO.md
+  §6.8). Its minutes count toward the goal; it touches no chord or scale record.
+- *Find my level* reads five short pages to pick one; after a good run the Report offers the
+  next. It also names what is hard to read, and the next pages have more of it.
+- Three switches: bars vanish as they are entered, one more go at each page, and a beat that
+  doesn't wait.
+- Home's switch is Chords | Scales | Reading | Melodies (§2).
+- A session's last seconds of practice are saved as it ends, for Reading as for the others.
+
 ## 1.3.0 — 2026-12-23 — Chords by ear
 
 - **Ear**, a new mode on the Chords side: the app plays a bass note, then a chord on it,

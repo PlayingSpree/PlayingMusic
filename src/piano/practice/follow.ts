@@ -1,0 +1,133 @@
+// Following a player through written music at their own speed (PIANO.md §6.8):
+// a machine over a plain list of spots, each the keys that go down together. It
+// waits at a spot until all of them are, however long that takes. Which music it
+// is, how it is drawn and what the result is worth are the caller's.
+//
+// Its input is the held keys, like every judge's here (§6.2); only a key going
+// down counts, so holding on to earlier notes is always fine.
+
+// How far apart notes written together may land. A key let go within this still
+// counts, since nobody's hands are perfectly even.
+export const TOGETHER_MS = 250
+// Wrong keys this close to each other are one slip, and so is one brushed along
+// with the right key.
+export const SLIP_MS = 100
+
+export interface PlayedSpot {
+  // When its first right key went down, which is when the note sounded.
+  startedAt: number
+  slips: number
+  // The wrong keys pressed there, each once, in the order they came.
+  wrong: readonly number[]
+}
+
+export interface FollowState {
+  position: number // the spot being waited on; the count of them when done
+  played: readonly PlayedSpot[]
+  slips: number // at this spot
+  // The last slip's keys, shown until the spot is right.
+  wrong: readonly number[]
+  done: boolean
+}
+
+export class ScoreFollower {
+  private readonly spots: readonly (readonly number[])[]
+  private held: ReadonlySet<number>
+  private downAt = new Map<number, number>()
+  private wrongHere: number[] = []
+  private lastWrongAt = -Infinity
+  private lastDoneAt = -Infinity
+  private current: FollowState
+
+  // `held` is what is down already: it was played for something else, and
+  // counts again only once pressed again.
+  constructor(
+    spots: readonly (readonly number[])[],
+    held: ReadonlySet<number> = new Set(),
+  ) {
+    this.spots = spots
+    this.held = new Set(held)
+    this.current = {
+      position: 0,
+      played: [],
+      slips: 0,
+      wrong: [],
+      done: spots.length === 0,
+    }
+  }
+
+  get state(): FollowState {
+    return this.current
+  }
+
+  onHeld(held: ReadonlySet<number>, now: number): FollowState {
+    const pressed = [...held].filter((note) => !this.held.has(note))
+    this.held = new Set(held)
+    for (const note of pressed) this.press(note, now)
+    return this.current
+  }
+
+  private press(note: number, now: number): void {
+    const spot = this.spots[this.current.position]
+    if (spot === undefined) return
+    if (!spot.includes(note)) {
+      this.slip(note, now)
+      return
+    }
+    this.downAt.set(note, now)
+    const complete = spot.every((key) => {
+      const at = this.downAt.get(key)
+      return at !== undefined && (this.held.has(key) || now - at <= TOGETHER_MS)
+    })
+    if (complete) this.finish(spot, now)
+  }
+
+  private finish(spot: readonly number[], now: number): void {
+    const startedAt = Math.min(
+      ...spot.map((key) => this.downAt.get(key) ?? now),
+    )
+    const { position, played, slips } = this.current
+    this.current = {
+      position: position + 1,
+      played: [...played, { startedAt, slips, wrong: this.wrongHere }],
+      slips: 0,
+      wrong: [],
+      done: position + 1 === this.spots.length,
+    }
+    this.downAt = new Map()
+    this.wrongHere = []
+    this.lastWrongAt = -Infinity
+    this.lastDoneAt = now
+  }
+
+  private slip(note: number, now: number): void {
+    const { played, slips, wrong } = this.current
+    const before = played[played.length - 1]
+    if (
+      now - this.lastDoneAt <= SLIP_MS &&
+      this.downAt.size === 0 &&
+      before !== undefined
+    ) {
+      // Brushed along with the spot just finished, so it is that one's.
+      const late = {
+        ...before,
+        slips: Math.max(1, before.slips),
+        wrong: before.wrong.includes(note)
+          ? before.wrong
+          : [...before.wrong, note],
+      }
+      this.current = { ...this.current, played: [...played.slice(0, -1), late] }
+      return
+    }
+    const same = now - this.lastWrongAt <= SLIP_MS
+    this.lastWrongAt = now
+    if (!this.wrongHere.includes(note)) {
+      this.wrongHere = [...this.wrongHere, note]
+    }
+    this.current = {
+      ...this.current,
+      slips: same ? slips : slips + 1,
+      wrong: same ? [...wrong, note] : [note],
+    }
+  }
+}

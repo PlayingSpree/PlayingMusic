@@ -8,7 +8,7 @@ import { startMidi } from '../piano/midiInput'
 import { appStorage as pianoStorage } from '../piano/storage'
 import { MelodiesSettings } from '../melodies/components/MelodiesSettings'
 import { appStorage as melodiesStorage } from '../melodies/storage'
-import { MAX_GOAL_MINUTES, type Part } from '../shared/appState'
+import { MAX_GOAL_MINUTES } from '../shared/appState'
 import { appStore, useApp } from '../shared/appStore'
 import { playNotes, silenceNotes } from '../shared/audio/playNotes'
 import { localDateKey } from '../shared/days'
@@ -23,15 +23,23 @@ import {
 import { goalDown, goalUp } from './goalSteps'
 import { restoreBackup, restoredGoal } from './restore'
 
-const PARTS: readonly { id: Part; label: string }[] = [
+type Tab = 'piano' | 'melodies'
+
+const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'piano', label: 'Chords & scales' },
   { id: 'melodies', label: 'Melodies' },
 ]
 
-export function Settings({ part, onBack }: { part: Part; onBack: () => void }) {
+export function Settings({
+  tab: open,
+  onBack,
+}: {
+  tab: Tab
+  onBack: () => void
+}) {
   // Opens on the side Home was on; looking at the other here doesn't switch
   // Home.
-  const [tab, setTab] = useState<Part>(part)
+  const [tab, setTab] = useState<Tab>(open)
   // The piano tab shows the device picker, which needs the keyboard asked for.
   useEffect(() => {
     if (tab === 'piano') startMidi()
@@ -48,7 +56,7 @@ export function Settings({ part, onBack }: { part: Part; onBack: () => void }) {
       <GoalSection />
       <VolumeSection />
       <BackupSection />
-      <Tabs tabs={PARTS} value={tab} onChange={setTab} />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'piano' ? <PianoSettings /> : <MelodiesSettings />}
     </div>
   )
@@ -65,7 +73,7 @@ function GoalSection() {
       <div>
         <b className="text-base">Daily goal</b>
         <div className="text-xs text-ink-muted">
-          Chords, scales and melodies all count
+          Chords, scales, reading and melodies all count
         </div>
       </div>
       <Stepper
@@ -96,7 +104,7 @@ function VolumeSection() {
       <Slider label="Note volume" value={volume} onChange={setVolume} />
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-ink-muted">
-          The notes the app plays for you, in Ear and in Melodies
+          The notes the app plays for you, in Ear, Reading and Melodies
         </span>
         <RaisedButton size="sm" onClick={() => playNotes(TEST_CHORD)}>
           ▶ Test
@@ -209,7 +217,8 @@ function describeBackup({ exportedAt, piano, melodies }: AppBackup): string {
     exportedAt === null ? '' : ` from ${new Date(exportedAt).toLocaleString()}`
   const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`
   const parts = [
-    piano && `chords & scales: ${days(Object.keys(piano.dailyRecords).length)}`,
+    piano &&
+      `chords, scales & reading: ${days(Object.keys(piano.dailyRecords).length)}`,
     melodies && `melodies: ${days(Object.keys(melodies.dailyRecords).length)}`,
   ].filter(Boolean)
   return `Backup${when} — ${parts.join(' · ')}.`
@@ -231,7 +240,7 @@ function describeRestore(backup: AppBackup): string {
     )
   }
   const sides = piano
-    ? 'Restoring replaces the Chords and Scales progress, settings and custom presets in this browser. Melodies stays as it is.'
-    : 'Restoring replaces the Melodies progress and settings in this browser. Chords and Scales stay as they are.'
+    ? 'Restoring replaces the Chords, Scales and Reading progress, settings and custom presets in this browser. Melodies stays as it is.'
+    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales and Reading stay as they are.'
   return sides + goalLine
 }

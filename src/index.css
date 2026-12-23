@@ -86,3 +86,23 @@ body {
     transform: scale(1);
   }
 }
+
+/* Reading (PIANO.md §6.8): notes already played on the page. VexFlow colors its
+   glyphs with attributes, which this outranks. */
+.reading-done,
+.reading-done * {
+  fill: #3f8f0a;
+  stroke: #3f8f0a;
+}
+
+/* A note a beat went past. */
+.reading-missed,
+.reading-missed * {
+  fill: #dc2626;
+  stroke: #dc2626;
+}
+
+/* Bars vanish: gone from the eye, but the staff keeps its place. */
+.reading-gone {
+  visibility: hidden;
+}

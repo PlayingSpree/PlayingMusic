@@ -4,7 +4,7 @@
 import type { Part } from '../shared/appState'
 import type { PracticeDays } from '../shared/days'
 
-// Chords and Scales can only be played over MIDI, so a browser without it
+// Chords, Scales and Reading can only be played over MIDI, so a browser without it
 // (every iPhone) opens on Melodies; so does one where only Melodies was ever
 // practiced.
 export function defaultPart(

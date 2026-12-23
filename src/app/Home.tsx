@@ -1,10 +1,11 @@
 // Home (DESIGN.md §2): what belongs to the whole app on top — the build, a
-// waiting update, the goal and streak — then the Chords | Scales | Melodies
-// switch, and under it that side's own Home.
+// waiting update, the goal and streak — then the Chords | Scales | Reading |
+// Melodies switch, and under it that one's own Home.
 
 import { useState } from 'react'
 import { DevicePicker } from '../piano/components/DevicePicker'
 import { PianoHome } from '../piano/components/PianoHome'
+import { ReadingHome } from '../piano/components/ReadingHome'
 import { usePractice as usePiano } from '../piano/store/practiceStore'
 import type { Side } from '../piano/practice'
 import { MelodiesHome } from '../melodies/components/MelodiesHome'
@@ -29,6 +30,8 @@ export function Home({
   onStartPiano,
   onPianoSheet,
   onProgress,
+  onStartReading,
+  onFindLevel,
   onMelodiesPreset,
 }: {
   part: Part
@@ -36,6 +39,8 @@ export function Home({
   onStartPiano: () => void
   onPianoSheet: () => void
   onProgress: () => void
+  onStartReading: () => void
+  onFindLevel: () => void
   onMelodiesPreset: (id: PresetId) => void
 }) {
   const updateReady = useUpdateReady()
@@ -50,7 +55,7 @@ export function Home({
           <BuildTag />
         </div>
         <span className="flex-1" />
-        {part === 'piano' && <DevicePicker />}
+        {part !== 'melodies' && <DevicePicker />}
         <RaisedButton size="sm" aria-label="Settings" onClick={onSettings}>
           ⚙
         </RaisedButton>
@@ -68,15 +73,21 @@ export function Home({
       <GoalCard />
       <HomeSwitch part={part} />
 
-      {part === 'piano' ? (
+      {part === 'piano' && (
         <PianoHome
           onStart={onStartPiano}
           onOpenSheet={onPianoSheet}
           onProgress={onProgress}
         />
-      ) : (
-        <MelodiesHome onOpen={onMelodiesPreset} />
       )}
+      {part === 'reading' && (
+        <ReadingHome
+          onStart={onStartReading}
+          onFindLevel={onFindLevel}
+          onProgress={onProgress}
+        />
+      )}
+      {part === 'melodies' && <MelodiesHome onOpen={onMelodiesPreset} />}
     </div>
   )
 }
@@ -168,22 +179,25 @@ function GoalCard() {
   )
 }
 
-const TABS: readonly { id: Side | 'melodies'; label: string }[] = [
+type TabId = Side | 'reading' | 'melodies'
+
+const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'chords', label: 'Chords' },
   { id: 'scales', label: 'Scales' },
+  { id: 'reading', label: 'Reading' },
   { id: 'melodies', label: 'Melodies' },
 ]
 
-// One switch for all three (DESIGN.md §2). Chords and Scales are the piano
+// One switch for all of them (DESIGN.md §2). Chords and Scales are the piano
 // store's own two sides, each with its own preset, so picking one sets both.
 function HomeSwitch({ part }: { part: Part }) {
   const side = usePiano((s) => s.side)
   const setSide = usePiano((s) => s.setSide)
   const setPart = useApp((s) => s.setPart)
-  const open = part === 'piano' ? side : 'melodies'
-  const pick = (id: Side | 'melodies') => {
-    if (id === 'melodies') {
-      setPart('melodies')
+  const open: TabId = part === 'piano' ? side : part
+  const pick = (id: TabId) => {
+    if (id === 'melodies' || id === 'reading') {
+      setPart(id)
     } else {
       setSide(id)
       setPart('piano')
@@ -193,7 +207,7 @@ function HomeSwitch({ part }: { part: Part }) {
     <div
       role="radiogroup"
       aria-label="What to practice"
-      className="flex w-full max-w-[480px] flex-none overflow-hidden rounded-[14px] border-2 border-card-border"
+      className="flex w-full max-w-[600px] flex-none overflow-hidden rounded-[14px] border-2 border-card-border"
     >
       {TABS.map(({ id, label }) => (
         <button
@@ -203,7 +217,7 @@ function HomeSwitch({ part }: { part: Part }) {
           aria-checked={open === id}
           onClick={() => pick(id)}
           className={cx(
-            'flex-1 py-2.5 text-[15px] transition-colors',
+            'flex-1 py-2.5 text-[13px] transition-colors sm:text-[15px]',
             open === id
               ? 'bg-primary font-extrabold text-primary-ink'
               : 'font-semibold text-ink-muted hover:text-ink-soft',

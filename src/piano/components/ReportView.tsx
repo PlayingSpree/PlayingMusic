@@ -10,6 +10,7 @@ import {
 } from '../practice'
 import { Card, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import { cx } from '../../shared/ui/cx'
+import { goalLine } from './goalLine'
 import { gradeRing } from './grades'
 import { noun, Noun } from './sides'
 
@@ -182,7 +183,7 @@ export function ReportView({
         )}
 
         <p className="text-[15px] font-extrabold text-info-light">
-          {goalLine(report, goalMinutes)}
+          {goalLine(report.goal.todayMinutes, goalMinutes)}
         </p>
 
         {/* A finished loop has nothing left to repeat — the set is rehearsed,
@@ -407,15 +408,6 @@ function timeDelta(report: SessionReport): Delta | null {
     text: diff <= 0 ? `▼ ${rounded}s` : `▲ +${rounded}s`,
     good: diff <= 0,
   }
-}
-
-function goalLine(report: SessionReport, goalMinutes: number): string {
-  const today = report.goal.todayMinutes
-  if (today >= goalMinutes) {
-    return `🔥 Streak safe — ${Math.round(today)}/${goalMinutes} min done today`
-  }
-  const remaining = Math.ceil(goalMinutes - today)
-  return `${remaining} more min today to keep the streak`
 }
 
 const formatPct = (v: number) => `${Math.round(v * 100)}%`

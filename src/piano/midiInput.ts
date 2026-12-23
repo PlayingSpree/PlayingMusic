@@ -13,6 +13,7 @@ import { playNotes, silenceNotes } from '../shared/audio/playNotes'
 import { earNotes } from './practice'
 import { midiStore } from './store/midiStore'
 import { practiceStore } from './store/practiceStore'
+import { readingStore } from './store/readingStore'
 import { settingsStore } from './store/settingsStore'
 
 const simulated =
@@ -70,7 +71,8 @@ export function startMidi(): void {
   if (midiAvailable()) primeOnFirstGesture()
 }
 
-// Every held-set change is judged (§6.2) and feeds active-time tracking (§7).
+// Every held-set change is judged (§6.2, a page's by §6.8) and feeds
+// active-time tracking (§7).
 // `elsewhere` says a session is running on the other side, or another window is
 // in use: the same minutes must not count twice (DESIGN.md §3). Returns a
 // cleanup.
@@ -78,6 +80,7 @@ export function connectPiano(elsewhere: () => boolean): () => void {
   const unsubscribeMidi = midiStore.subscribe((state, prev) => {
     if (state.heldNotes !== prev.heldNotes && !elsewhere()) {
       practiceStore.getState().onHeldChange(state.heldNotes)
+      readingStore.getState().onHeldChange(state.heldNotes)
     }
     // A device switch (or unplug) means the old device's noteOffs will
     // never arrive — silence anything still ringing from it.

@@ -8,12 +8,16 @@ import { useEffect, useState } from 'react'
 import { MidiGate } from '../piano/components/MidiGate'
 import { StageView } from '../piano/components/StageView'
 import { ReportView } from '../piano/components/ReportView'
+import { ReadingProgress } from '../piano/components/ReadingProgress'
+import { ReadingReport } from '../piano/components/ReadingReport'
+import { ReadingStage } from '../piano/components/ReadingStage'
 import { ProgressView } from '../piano/components/ProgressView'
 import { ChordStatsView } from '../piano/components/ChordStatsView'
 import { SessionSheet as PianoSheet } from '../piano/components/SessionSheet'
 import { Toasts } from '../piano/components/Toasts'
 import { connectPiano, midiAvailable, startMidi } from '../piano/midiInput'
 import { practiceStore as pianoStore } from '../piano/store/practiceStore'
+import { readingStore } from '../piano/store/readingStore'
 import { appStorage as pianoStorage } from '../piano/storage'
 import { Report as MelodiesReport } from '../melodies/components/Report'
 import { SessionSheet as MelodiesSheet } from '../melodies/components/SessionSheet'
@@ -31,7 +35,15 @@ import { defaultPart } from './part'
 import { Screen } from './Screen'
 import { Settings } from './Settings'
 
-type View = 'home' | 'settings' | 'stage' | 'report' | 'progress' | 'chordStats'
+type View =
+  | 'home'
+  | 'settings'
+  | 'stage'
+  | 'report'
+  | 'progress'
+  | 'chordStats'
+  | 'reading'
+  | 'readingReport'
 
 function melodiesRunning(): boolean {
   const kind = melodiesStore.getState().session?.phase.kind
@@ -59,7 +71,7 @@ export default function App() {
 
   useEffect(() => connectPiano(() => melodiesRunning() || !windowInUse()), [])
   useEffect(() => {
-    if (part === 'piano') startMidi()
+    if (part !== 'melodies') startMidi()
   }, [part])
 
   // A piano session that reaches its length ends itself (PIANO.md §7.2) —
@@ -73,6 +85,39 @@ export default function App() {
       }
     })
   }, [])
+
+  // A reading session ends in its own Report, by its length or by End, and
+  // finding a level in what it found. The minutes still buffered are saved
+  // first, so the Report's goal line has them.
+  useEffect(() => {
+    return readingStore.subscribe((state, prev) => {
+      const ended =
+        (state.report !== null && prev.report === null) ||
+        (state.found !== null && prev.found === null)
+      if (ended) {
+        pianoStore.getState().refreshGoal()
+        setView('readingReport')
+      }
+    })
+  }, [])
+
+  const startReading = () => {
+    readingStore.getState().start()
+    setView('reading')
+  }
+
+  const findLevel = () => {
+    readingStore.getState().findLevel()
+    setView('reading')
+  }
+
+  const endReading = () => {
+    readingStore.getState().end()
+    if (readingStore.getState().report === null) {
+      pianoStore.getState().refreshGoal()
+      setView('home')
+    }
+  }
 
   // Start / restart a piano session with the current config: clear any
   // report, abandon anything still in flight so the Stage can't resume it
@@ -150,7 +195,9 @@ export default function App() {
       case 'report':
         return <ReportView onGoAgain={startPiano} onHome={goHomeFromReport} />
       case 'progress':
-        return (
+        return part === 'reading' ? (
+          <ReadingProgress onBack={() => setView('home')} />
+        ) : (
           <ProgressView
             onBack={() => setView('home')}
             onChordStats={() => setView('chordStats')}
@@ -158,10 +205,29 @@ export default function App() {
         )
       case 'chordStats':
         return <ChordStatsView onBack={() => setView('progress')} />
+      case 'reading':
+        return (
+          <MidiGate onBack={endReading}>
+            <ReadingStage onEnd={endReading} />
+          </MidiGate>
+        )
+      case 'readingReport':
+        return (
+          <ReadingReport
+            onGoAgain={startReading}
+            onHome={() => {
+              readingStore.getState().dismissReport()
+              setView('home')
+            }}
+          />
+        )
       case 'settings':
         return (
           <Screen>
-            <Settings part={part} onBack={() => setView('home')} />
+            <Settings
+              tab={part === 'melodies' ? 'melodies' : 'piano'}
+              onBack={() => setView('home')}
+            />
           </Screen>
         )
       case 'home':
@@ -173,6 +239,8 @@ export default function App() {
               onStartPiano={startPiano}
               onPianoSheet={openPianoSheet}
               onProgress={() => setView('progress')}
+              onStartReading={startReading}
+              onFindLevel={findLevel}
               onMelodiesPreset={setMelodiesSheet}
             />
           </Screen>

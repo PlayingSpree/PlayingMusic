@@ -1,0 +1,509 @@
+// A reading session (PIANO.md §6.8): one new page after another at the player's
+// level, followed and graded. A store of its own beside practiceStore: a page
+// has no preset, prompt or combo, so none of that machinery applies. Practice
+// minutes stay there, since they count any playing (§7.6).
+
+import { createStore } from 'zustand/vanilla'
+import { useStore } from 'zustand'
+import { playNotes, silenceNotes } from '../../shared/audio/playNotes'
+import type { PlayedNote } from '../../shared/audio/notePlayer'
+import { localDateKey } from '../../shared/days'
+import { metronome } from '../audio/metronome'
+import { BeatFollower, type BeatState } from '../practice/beat'
+import { ScoreFollower, type FollowState } from '../practice/follow'
+import {
+  addTallies,
+  beatResult,
+  EMPTY_TALLY,
+  generatePage,
+  levelOffer,
+  newSeed,
+  pageResult,
+  PLACEMENT_BARS,
+  PLACEMENT_PAGES,
+  PLACEMENT_START,
+  placementOutcome,
+  placeNext,
+  readingGrade,
+  readingLevel,
+  type HardSkill,
+  type LevelOffer,
+  type PageOptions,
+  type PageResult,
+  type PlacementOutcome,
+  type ReadingPage,
+  type ReadingTally,
+} from '../practice/reading'
+import type { ComboGrade } from '../practice'
+import {
+  appStorage,
+  hardLately,
+  pagesRead,
+  PersistedReading,
+  readingBaseline,
+  type ReadingChoices,
+  type ReadingRecord,
+} from '../storage'
+import { barTicks, beatTicks, spotsOf, type Score, type Spot } from '../theory'
+
+// What a page should sound like when the app plays it: a plain walking pace.
+const LISTEN_BPM = 72
+const LISTEN_COMPOUND_BPM = 54
+
+// A clock that jumped this far was asleep: the page counts in again.
+const CLOCK_GAP_MS = 1000
+
+export interface GradedPage {
+  result: PageResult
+  grade: ComboGrade
+}
+
+// Where a page to a beat is. The page waits for a key, so there is time to look
+// it over; then one bar is counted in.
+export interface BeatClock {
+  phase: 'ready' | 'counting' | 'playing'
+  count: number // the beat of the count-in, from 1
+}
+
+export interface ReadingSession {
+  // Finding a level reads short pages and grades none of them.
+  finding: boolean
+  page: ReadingPage
+  spots: readonly Spot[]
+  // How far the page is: at the player's own speed, or to a beat.
+  follow: FollowState | BeatState
+  clock: BeatClock | null // null at the player's own speed
+  // Null while the page is being played.
+  graded: GradedPage | null
+  // The page is graded and the hands are up, so the next key goes on. The key
+  // that finished the page can't also skip its grade.
+  armed: boolean
+  // One more go: which one this is, and what the first came to.
+  go: 1 | 2
+  first: GradedPage | null
+  done: number // pages finished
+  tally: ReadingTally
+}
+
+export interface ReadingReport {
+  level: number
+  tally: ReadingTally
+  grade: ComboGrade
+  // Earlier days at this level; null on the first.
+  baseline: ReadingTally | null
+  hard: readonly HardSkill[]
+  offer: LevelOffer
+  lifetimePages: number
+}
+
+export interface ReadingStoreState extends ReadingChoices {
+  session: ReadingSession | null
+  report: ReadingReport | null
+  // The level Find my level came to, until its screen is left.
+  found: number | null
+  choose(patch: Partial<ReadingChoices>): void
+  // A fresh session at the picked level; nothing without one.
+  start(): void
+  findLevel(): void
+  // Gives up on a page while finding a level, which says as much as playing it.
+  tooHard(): void
+  // On from a graded page: its second go, the next one, or the end.
+  next(): void
+  // Past the second go.
+  skipGo(): void
+  // To the Report, or back Home with no page finished.
+  end(): void
+  dismissReport(): void
+  // Takes up the Report's offer.
+  takeOffer(): void
+  onHeldChange(held: ReadonlySet<number>): void
+  // Moves the beat on. The Stage calls it every frame.
+  tick(): void
+  // Plays the graded page as written.
+  listen(): void
+  // Another window saved something (DESIGN.md §4).
+  adoptSaved(): void
+}
+
+export interface ReadingStoreDeps {
+  saved?: Pick<PersistedReading, 'choose' | 'addPage'> & {
+    readonly record: ReadingRecord
+  }
+  now?: () => number
+  today?: () => string
+  seed?: () => number
+  random?: () => number
+  play?: (notes: readonly PlayedNote[]) => void
+  silence?: () => void
+  click?: (accented: boolean) => void
+}
+
+export function scoreSound(score: Score): PlayedNote[] {
+  const compound = score.time.beatValue === 8
+  const beatMs = 60_000 / (compound ? LISTEN_COMPOUND_BPM : LISTEN_BPM)
+  const tickMs = beatMs / beatTicks(score.time)
+  return spotsOf(score).flatMap(({ bar, at, notes }) =>
+    notes.map(({ note, hand, event }) => {
+      const ticks = score.bars[bar]?.[hand][event]?.ticks ?? 0
+      return {
+        midi: note.midi,
+        atMs: at * tickMs,
+        // Let go just before the next, so a repeated note is heard as two.
+        durationMs: ticks * tickMs * 0.92,
+      }
+    }),
+  )
+}
+
+const choicesOf = ({
+  level,
+  length,
+  vanish,
+  again,
+  beat,
+  tempo,
+}: ReadingRecord): ReadingChoices => ({
+  level,
+  length,
+  vanish,
+  again,
+  beat,
+  tempo,
+})
+
+const isBeat = (state: FollowState | BeatState): state is BeatState =>
+  'entered' in state
+
+// How many of the page's bars have been entered, and so vanish.
+export function barsEntered({ follow, spots }: ReadingSession): number {
+  const last = isBeat(follow) ? follow.entered : follow.position - 1
+  return (spots[last]?.bar ?? -1) + 1
+}
+
+export function createReadingStore({
+  saved = new PersistedReading(appStorage),
+  now = () => performance.now(),
+  today = () => localDateKey(new Date()),
+  seed = newSeed,
+  random = Math.random,
+  play = playNotes,
+  silence = silenceNotes,
+  click = (accented) => metronome.tick(accented),
+}: ReadingStoreDeps = {}) {
+  let held: ReadonlySet<number> = new Set()
+  let follower: ScoreFollower | null = null
+  // To a beat: the follower, when its first downbeat is, and the beat last
+  // clicked.
+  let beat: BeatFollower | null = null
+  let downbeatAt = 0
+  let clicked = 0
+  let tickedAt = 0
+
+  return createStore<ReadingStoreState>()((set, get) => {
+    // Puts a page on the Stage, ready to be played from its start.
+    const place = (
+      page: ReadingPage,
+      rest: Pick<ReadingSession, 'finding' | 'go' | 'first' | 'done' | 'tally'>,
+    ) => {
+      silence()
+      const spots = spotsOf(page.score)
+      const toBeat = get().beat && !rest.finding
+      const notes = spots.map((spot) => spot.notes.map(({ note }) => note.midi))
+      follower = null
+      beat = null
+      let follow: FollowState | BeatState
+      if (toBeat) {
+        const beatMs = 60_000 / get().tempo
+        const tickMs = beatMs / beatTicks(page.score.time)
+        beat = new BeatFollower(
+          spots.map(({ at }, i) => ({
+            atMs: at * tickMs,
+            notes: notes[i] ?? [],
+          })),
+          beatMs,
+          held,
+        )
+        follow = beat.state
+      } else {
+        follower = new ScoreFollower(notes, held)
+        follow = follower.state
+      }
+      set({
+        session: {
+          ...rest,
+          page,
+          spots,
+          follow,
+          clock: toBeat ? { phase: 'ready', count: 0 } : null,
+          graded: null,
+          armed: false,
+        },
+      })
+    }
+
+    // The next page leans on one of the three things read worst lately.
+    const deal = (level: number, done: number, tally: ReadingTally) => {
+      const hard = hardLately(saved.record, level).slice(0, 3)
+      const lean = hard[Math.floor(random() * hard.length)]?.id ?? null
+      place(generatePage(level, seed(), { lean }), {
+        finding: false,
+        go: 1,
+        first: null,
+        done,
+        tally,
+      })
+    }
+
+    const dealFinding = (level: number, done: number) => {
+      const options: PageOptions = { bars: PLACEMENT_BARS }
+      place(generatePage(level, seed(), options), {
+        finding: true,
+        go: 1,
+        first: null,
+        done,
+        tally: EMPTY_TALLY,
+      })
+    }
+
+    const afterFinding = (
+      { page, done }: ReadingSession,
+      outcome: PlacementOutcome,
+    ) => {
+      const read = done + 1
+      const level = placeNext(page.level, outcome, read)
+      if (read < PLACEMENT_PAGES) {
+        dealFinding(level, read)
+        return
+      }
+      clear()
+      get().choose({ level })
+      set({ session: null, found: level })
+    }
+
+    const clear = () => {
+      follower = null
+      beat = null
+      silence()
+    }
+
+    const finishPage = (
+      session: ReadingSession,
+      follow: FollowState | BeatState,
+      result: PageResult,
+    ) => {
+      const { page, finding, go } = session
+      const grade =
+        readingGrade(result.tally, readingLevel(page.level).slowPace) ?? 'F'
+      const counts = go === 1 && !finding
+      if (counts) saved.addPage(page.level, result.tally, grade)
+      set({
+        session: {
+          ...session,
+          follow,
+          graded: { result, grade },
+          done: session.done + (counts ? 1 : 0),
+          tally: counts
+            ? addTallies(session.tally, result.tally)
+            : session.tally,
+        },
+      })
+    }
+
+    const goOn = ({ page, done, tally }: ReadingSession) => {
+      const { length } = get()
+      if (length !== null && done >= length) conclude()
+      else deal(page.level, done, tally)
+    }
+
+    const conclude = () => {
+      const { session } = get()
+      clear()
+      if (session === null) return
+      const { level } = session.page
+      const { tally } = session
+      const grade = readingGrade(tally, readingLevel(level).slowPace)
+      const { record } = saved
+      set({
+        session: null,
+        report:
+          grade === null
+            ? null
+            : {
+                level,
+                tally,
+                grade,
+                baseline: readingBaseline(record, level, today()),
+                hard: hardLately(record, level).slice(0, 3),
+                offer: levelOffer(level, record.recent),
+                lifetimePages: pagesRead(record),
+              },
+      })
+    }
+
+    const countIn = (session: ReadingSession) => {
+      const { time } = session.page.score
+      const beats = barTicks(time) / beatTicks(time)
+      const at = now()
+      downbeatAt = at + (beats * 60_000) / get().tempo
+      tickedAt = at
+      clicked = -beats
+      click(true)
+      set({ session: { ...session, clock: { phase: 'counting', count: 1 } } })
+    }
+
+    return {
+      ...choicesOf(saved.record),
+      session: null,
+      report: null,
+      found: null,
+
+      choose(patch) {
+        saved.choose(patch)
+        set(choicesOf(saved.record))
+      },
+
+      start() {
+        const { level } = get()
+        set({ report: null, found: null })
+        if (level !== null) deal(level, 0, EMPTY_TALLY)
+      },
+
+      findLevel() {
+        set({ report: null, found: null })
+        dealFinding(PLACEMENT_START, 0)
+      },
+
+      tooHard() {
+        const { session } = get()
+        if (session?.finding) afterFinding(session, 'hard')
+      },
+
+      next() {
+        const { session, again } = get()
+        if (session === null || session.graded === null) return
+        if (session.finding) {
+          afterFinding(session, placementOutcome(session.graded.grade))
+        } else if (again && session.go === 1) {
+          const { page, done, tally, graded } = session
+          place(page, { finding: false, go: 2, first: graded, done, tally })
+        } else {
+          goOn(session)
+        }
+      },
+
+      skipGo() {
+        const { session } = get()
+        if (session?.graded) goOn(session)
+      },
+
+      end() {
+        conclude()
+      },
+
+      dismissReport() {
+        set({ report: null, found: null })
+      },
+
+      takeOffer() {
+        const { report } = get()
+        if (report === null || report.offer === null) return
+        const level = report.level + (report.offer === 'up' ? 1 : -1)
+        get().choose({ level })
+        set({ report: { ...report, offer: null } })
+      },
+
+      onHeldChange(next) {
+        const pressed = [...next].some((note) => !held.has(note))
+        held = next
+        const { session } = get()
+        if (session === null) return
+        if (session.graded !== null) {
+          if (session.armed && pressed) get().next()
+          else if (!session.armed && next.size === 0) {
+            set({ session: { ...session, armed: true } })
+          }
+          return
+        }
+        if (beat !== null) {
+          const at = now() - downbeatAt
+          if (session.clock?.phase !== 'ready') {
+            set({ session: { ...session, follow: beat.onHeld(next, at) } })
+          } else if (pressed) {
+            // The key that starts the count is no note of the page.
+            beat.onHeld(next, -Infinity)
+            countIn(session)
+          }
+          return
+        }
+        if (follower === null) return
+        const follow = follower.onHeld(next, now())
+        if (follow === session.follow) return
+        if (follow.done) {
+          const result = pageResult(session.page.score, follow.played)
+          finishPage(session, follow, result)
+        } else {
+          set({ session: { ...session, follow } })
+        }
+      },
+
+      tick() {
+        const { session, tempo } = get()
+        if (session === null || beat === null || session.graded !== null) return
+        const { clock, page } = session
+        if (clock === null || clock.phase === 'ready') return
+        const at = now()
+        if (at - tickedAt > CLOCK_GAP_MS) {
+          place(page, session)
+          return
+        }
+        tickedAt = at
+        const beats = barTicks(page.score.time) / beatTicks(page.score.time)
+        const index = Math.floor(((at - downbeatAt) * tempo) / 60_000)
+        const onBeat = index > clicked
+        const lastBeat = page.score.bars.length * beats
+        if (onBeat) {
+          clicked = index
+          if (index < lastBeat) click(index % beats === 0)
+        }
+        const follow = beat.onTime(at - downbeatAt)
+        if (follow.done) {
+          finishPage(session, follow, beatResult(page.score, beat.results))
+          return
+        }
+        const was = session.follow
+        const moved =
+          !isBeat(was) ||
+          was.entered !== follow.entered ||
+          was.missed.size !== follow.missed.size
+        if (!onBeat && !moved) return
+        set({
+          session: {
+            ...session,
+            follow,
+            clock:
+              index < 0
+                ? { phase: 'counting', count: index + beats + 1 }
+                : { phase: 'playing', count: 0 },
+          },
+        })
+      },
+
+      listen() {
+        const { session } = get()
+        if (session?.graded) play(scoreSound(session.page.score))
+      },
+
+      adoptSaved() {
+        set(choicesOf(saved.record))
+      },
+    }
+  })
+}
+
+export const readingStore = createReadingStore()
+
+appStorage.onAdopt(() => readingStore.getState().adoptSaved())
+
+export function useReading<T>(selector: (state: ReadingStoreState) => T): T {
+  return useStore(readingStore, selector)
+}

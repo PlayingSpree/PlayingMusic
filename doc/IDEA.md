@@ -10,6 +10,10 @@ What's next, in order. Open tasks live in TickTick; this is the shape of the roa
 4. **Left and right hand for chords** — declared and tracked, as scales do.
 5. **Smooth chord changes** — from one chord to the nearest inversion of the next.
 
+## Under way
+
+- **Pieces** — practicing music somebody wrote, on the same follower.
+
 ## Small, any time
 
 - Random sharp/flat chord names, both counting to one record
@@ -26,4 +30,5 @@ What's next, in order. Open tasks live in TickTick; this is the shape of the roa
 
 ## Decided against
 
-- Grading rhythm or evenness (PIANO.md §3.6, MELODIES.md §1)
+- Grading rhythm or evenness (PIANO.md §3.6, MELODIES.md §1): timing is graded in Reading,
+  shown but not graded in Pieces, and left out everywhere else

@@ -8,7 +8,7 @@ PlayingMusic: a client-side-only web app for learning music. React + TypeScript 
 Vite + Zustand + Tailwind; no backend, everything persists to `localStorage`. It is
 two apps merged with their git histories, now two sides of one:
 
-- **piano** (`src/piano`, was PlayingChord) — Chords and Scales on a MIDI keyboard.
+- **piano** (`src/piano`, was PlayingChord) — Chords, Scales and Reading on a MIDI keyboard.
   Needs Web MIDI (Chrome/Edge/Opera; no Safari); deliberately no mouse/QWERTY
   fallback.
 - **melodies** (`src/melodies`, was PlayingMelodies) — relative-pitch ear training on
@@ -23,7 +23,7 @@ bump and a migration (each side's `storage/migrate.ts`).
 | File | Covers | Cited from |
 |---|---|---|
 | [doc/DESIGN.md](doc/DESIGN.md) | what the whole app shares; wins where they disagree | `src/app`, `src/shared` |
-| [doc/PIANO.md](doc/PIANO.md) | Chords and Scales | `src/piano` |
+| [doc/PIANO.md](doc/PIANO.md) | Chords, Scales and Reading | `src/piano` |
 | [doc/MELODIES.md](doc/MELODIES.md) | Melodies | `src/melodies` |
 
 **A bare `§6.2` in a comment means the spec of the folder it's in.** Name the file when

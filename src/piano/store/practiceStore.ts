@@ -345,7 +345,8 @@ export interface PracticeStoreState {
   // or the session sheet opened over it (§7.2). Judging halts and the prompt
   // drops, but the session stays live: start() resumes it on return.
   pause(): void
-  // Re-derive goal/streak state (e.g. after the goal setting changes).
+  // Re-derive goal/streak state (e.g. after the goal setting changes), with
+  // the minutes played so far saved first.
   refreshGoal(): void
   // Re-resolve presets/rules after the custom library changes (Phase 9):
   // a deleted active preset falls back, an edited one re-expands.
@@ -1357,7 +1358,7 @@ export function createPracticeStore({
       },
 
       refreshGoal() {
-        publishGoal()
+        flushActivity()
       },
 
       refreshLibrary() {

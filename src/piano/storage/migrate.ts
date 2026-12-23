@@ -9,6 +9,7 @@ import {
   type PersistedState,
   type PersistedStateV1,
 } from './schema'
+import { emptyReading } from './reading'
 
 // v1 → v2: unlock progress (§5) starts empty — every preset opens at the
 // initial unlock count on first use; the lifetime best combo streak (also
@@ -23,6 +24,7 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
     side: 'chords',
     scalePresetId: null,
     bestScaleComboStreak: 0,
+    reading: emptyReading(),
   }
 }
 

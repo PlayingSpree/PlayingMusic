@@ -37,6 +37,7 @@ import {
   type VoicingRule,
 } from '../theory'
 import { DATE_KEY_PATTERN } from '../../shared/days'
+import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
 
 export const SCHEMA_VERSION = 2
 
@@ -169,6 +170,8 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
   side: Side
   scalePresetId: string | null
   bestScaleComboStreak: number
+  // Added within v2 with Reading (1.4.0); absent reads as none.
+  reading: ReadingRecord
 }
 
 // The current schema — what AppStorage holds and every consumer reads.
@@ -189,6 +192,7 @@ export function defaultState(): PersistedState {
     side: 'chords',
     scalePresetId: null,
     bestScaleComboStreak: 0,
+    reading: emptyReading(),
   }
 }
 
@@ -743,5 +747,6 @@ export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
     side: sanitizeSide(raw.side),
     scalePresetId: sanitizeScalePresetId(raw.scalePresetId),
     bestScaleComboStreak: sanitizeBestComboStreak(raw.bestScaleComboStreak),
+    reading: sanitizeReading(raw.reading),
   }
 }

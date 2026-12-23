@@ -31,7 +31,7 @@ export function MidiGate({
   if (support === 'unsupported') {
     return (
       <BlockingScreen
-        title="Chords and scales need MIDI"
+        title="Chords, scales and reading need MIDI"
         body="This browser can’t connect a MIDI keyboard — try Chrome or Edge. Melodies works right here."
         onBack={onBack}
       />

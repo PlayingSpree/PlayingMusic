@@ -1,15 +1,15 @@
 # PlayingMusic — Design Document
 
-One web app for learning music. **Chords** and **Scales** are practiced on a MIDI
-keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
+One web app for learning music. **Chords**, **Scales** and **Reading** are practiced on a
+MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.3.0** (2026-12-23). Revision history lives in
+Spec version: **1.4.0** (2026-12-23). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
 
-- **[PIANO.md](PIANO.md)** — Chords and Scales, formerly PlayingChord.
+- **[PIANO.md](PIANO.md)** — Chords, Scales and Reading, formerly PlayingChord.
 - **[MELODIES.md](MELODIES.md)** — Melodies, formerly PlayingMelodies.
 
 Where a side's spec and this one disagree, this one wins.
@@ -37,6 +37,7 @@ Where a side's spec and this one disagree, this one wins.
 
 ```
 Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ Report ──▶ Home
+      ├─ Reading ──▶ reading session (PIANO.md §6.8) ──▶ Report ──▶ Home
       ├─ Melodies ──▶ Melodies session (MELODIES.md §7) ──▶ Report ──▶ Home
       └─ Settings
 ```
@@ -49,15 +50,18 @@ Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ 
 - **Update ready**, when a new version is waiting (§5). Only Home shows it, so it
   never interrupts a session;
 - the **goal card** (§3): streak, today against the goal, the last 14 days;
-- the **Chords | Scales | Melodies** switch, then that side's own Home.
+- the **Chords | Scales | Reading | Melodies** switch, then that one's own Home.
 
-**One switch of three, not two of two.** Piano | Ear with Chords | Scales under it
+**One switch of four, not a switch inside a switch.** Piano | Ear with Chords | Scales under it
 stacks two switches to answer one question. "Ear" would also mean two things once
 chords are practiced by ear, which happens on the piano side.
 
 **Which one opens.** The last one picked. Before any pick: Melodies in a browser
 without Web MIDI (every iPhone), or where only Melodies was ever practiced;
 otherwise Chords.
+
+**Reading belongs to the piano side** (its code, its saved data, its settings tab) but isn't
+Chords or Scales, so on Home it is a tab like them.
 
 **MIDI is asked for when the piano side opens**, not at startup, so a Melodies-only
 player never sees the browser's permission prompt. Without MIDI the piano side can
@@ -67,9 +71,9 @@ and that Melodies works.
 **Settings** opens with what is the whole app's, the daily goal, the note volume and the
 backup (§4), then a tab for each side's own. It opens on the side Home was on.
 
-**One note volume** covers the notes the app plays itself: Melodies' test notes and the
-chords of Ear (PIANO.md §6.7). They are one voice, and set differently on each side it
-would only have to be set twice. The player's own piano keys aren't part of it.
+**One note volume** covers the notes the app plays itself: Melodies' test notes, the
+chords of Ear (PIANO.md §6.7) and Reading's *Listen* (PIANO.md §6.8). They are one voice,
+and set differently on each side it would only have to be set twice. The player's own piano keys aren't part of it.
 
 **Visual language** (reference mock: `doc/Prototype.dc.html`): dark navy surface,
 green primary action, chunky 2px-bordered cards with a hard offset shadow, Bricolage
@@ -133,7 +137,7 @@ newer version are refused rather than reset.
 
 ## 5. Platform
 
-- **Chords and Scales** need Web MIDI: Chrome, Edge, Opera, or Firefox with
+- **Chords, Scales and Reading** need Web MIDI: Chrome, Edge, Opera, or Firefox with
   permission; not Safari. **Melodies** needs only Web Audio, iPhone Safari first-class.
 - **Installable and offline.** A service worker precaches the whole build. The app
   asks for persistent storage, since `localStorage` is the only copy of the stats.

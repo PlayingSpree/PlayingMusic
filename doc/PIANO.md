@@ -96,14 +96,15 @@ this side. Version numbers below are PlayingChord's own, in
   stats history, goals/streaks) runs client-side, persisted in `localStorage`. Moving
   it between browsers is a manual JSON file: a library export for presets (§4) and a
   full backup for everything (§8). There is no automatic sync.
-- No melody training here — that is the Melodies side ([MELODIES.md](MELODIES.md)). Chords
-  and scales only, and scales as *recall* (knowing
-  the notes of a key), not technique: fingering is shown but can't be seen over MIDI,
-  so it is never judged, and neither is evenness (§3.6).
+- No melody training here — that is the Melodies side ([MELODIES.md](MELODIES.md)).
+- Scales are *recall* (knowing the notes of a key), not technique: fingering is shown but
+  can't be seen over MIDI, so it is never judged, and neither is evenness (§3.6). Reading
+  does judge rhythm (§6.8), because there it is written on the page.
 - No hand-split drills (e.g. "left hand plays the root, right hand plays the chord") — a
   single chord played anywhere on the keyboard. Scales likewise never check which hand
   plays them: a run's hand is *declared* by the player and kept apart in the stats
-  (§3.6), never verified. Hands-together scales are out of scope.
+  (§3.6), never verified. Hands-together scales are out of scope. Reading (§6.8) is the
+  exception: its pages are for both hands, though it doesn't check which one plays.
 - No omitted-tone voicings (shell voicings, rootless voicings) — extended chords are
   drilled with all chord tones present (resolved, §9).
 - No non-MIDI input fallback — with no MIDI device connected the app shows a blocking
@@ -150,6 +151,14 @@ spec and the code mean exactly these by them. The UI never says *item*: it says
 - **Rep** — one prompt played, from shown to its ✔, misses and retries included
   (§6.2). It is what gets recorded — once, the moment its ✔ lands — and what the
   feedback pill reports on (§7.3). An *attempt* is one try within a rep.
+
+Reading (§6.8) has three of its own, and none of the above:
+
+- **Page** — one made-up piece of sheet music, 4 or 8 bars, played once. Never a *piece*,
+  which is music somebody wrote.
+- **Spot** — the notes on a page that start together, across both hands: what the player
+  plays next.
+- **Level** — how hard its pages are, 1 to 10.
 
 Where a rule is about chords alone — voicings, inversions, Song mode — the spec says
 *chord*; where it holds for both kinds it says *item*.
@@ -1124,6 +1133,96 @@ whatever *Piano sound on key press* says, which is about the player's own keys.
 
 ---
 
+### 6.8 Reading
+
+New pages of sheet music, one after another, at the player's level. It exists because a
+page that comes back stops being read: a player who memorizes quickly learns the piece and
+no longer looks at the notes. So **no page returns** once it is left, and the Stage
+shows no keyboard: the page is the only thing to look at.
+
+**Reading stands beside Chords and Scales, not inside them.** It has its own tab on Home
+(§7.1), and no preset, unlocking, combo or Daily leg. It changes no chord or scale grade,
+pass or streak of right answers. Its minutes count toward the goal like any playing (§7.6).
+
+**Pages** are made, not stored: from a level and a seed, the same page every time
+(`src/piano/practice/reading`). Each is a small tune over a chord progression, in phrases
+that rest and end on the key note, so it reads like music and not like dice. Whatever the
+level: every bar is full, both hands stay on a **49-key** keyboard, no hand stretches past
+an octave or crosses the other, and a page shows what its level adds.
+
+**Ten levels**, each adding one or two things to the one before: from one hand on five
+notes, through hands taking turns, hands together, key signatures, accidentals and 6/8, to
+sixteenth notes over broken chords in four or more sharps or flats. They are data
+(`levels.ts`). There are two ways to a level, on the first visit and under *Change*:
+
+- **Find my level**: five short pages, not graded and not recorded. Each is harder or
+  easier by how the last one went, in shrinking steps, which is enough to land on any of
+  the ten. A page can be skipped as *too hard*, since waiting at every note of one is no
+  way to find that out.
+- **By eye**, from a real sample of each: *pick the hardest one you can read*.
+
+**The app never moves the player.** When four of the last five pages at a level got a B or
+better, the Report offers the next one; when four got a D or an F, the one below. Changing
+level starts that count over. Being ready is something the player feels as well as the
+numbers do, and a level that changed by itself would make the next page a surprise.
+
+**Following the player** (`practice/follow.ts`). By default there is no beat to keep:
+the clock starts at the first note, and the page waits at every spot.
+
+- A spot is done once all its notes are down, in any order and by either hand, in the
+  **written octave**. Notes let go within a quarter second of the last still count, since
+  no hands are perfectly together. A note held over from before has to be played again.
+- A wrong key is marked ✕ on the staff **where it was read**, and the pill says how far off
+  it was (*One note too high*, *Look at the key signature*), never which note is right:
+  that is the question. After the **3rd slip** at a spot its notes are named.
+- However many wrong keys a spot takes, it is **one mistake**. Wrong keys pressed at once
+  are one slip.
+
+**Rhythm is judged at the player's own pulse** (`practice/rhythm.ts`), which is read out of
+the notes around each one. Slow and steady is in rhythm; a tempo that drifts is too. Only
+when notes *start* counts, never when they are let go. A note passes from about two thirds
+to one and a half times its written length, wide enough that hands which wobble are never
+marked and narrow enough to tell a dotted note from a plain one. The wait after a wrong key
+is left out, since that mistake is already counted, and a wait of two and a half times the
+length or more is called a stop.
+
+**A page's grade** is two thirds notes right first time and one third notes in rhythm: S
+for all of it, A from 95%, B from 90%, C from 80%, D from 70%. That is stricter than a
+chord's letters (§7.5), as one note in five wrong isn't good reading. **Pace** is shown and
+costs at most one letter, below 25 beats a minute, so nobody is rushed into guessing.
+
+**The graded page stays up** with its mistakes on it: the keys played, the notes held too
+long or short, the stops. *Listen* plays it as written, at the Note volume. Any piano key
+goes on, but only after the hands have been up, so the last chord can't skip the grade, and
+that key isn't the next page's first note.
+
+**Hard to read.** Every spot asks for some reading skills (`skills.ts`): a leap, a sharp of
+the key, a ledger line, the bass staff, a dotted note. A mistake counts against the ones on
+the hand it was made in. The Report names the three worst over the level's **last five
+days**, long enough to mean something and short enough that a thing learned drops out. The
+next pages **lean** on them: each picks one of the three and is the best of six pages for
+it. Choosing among whole pages keeps everything a page promises, and a skill needs a few
+tries and more than one slip before it counts as hard.
+
+**Three switches** on the level card, all off at first and remembered. They stack.
+
+- **Bars vanish** — each bar goes as its first notes are played, so the eyes have to be
+  ahead of the hands. The staff and the band stay, and the whole page is back for the grade.
+- **One more go** — the key after the grade starts the same page again, once, and the second
+  result shows beside the first. Only the **first** is saved and counts for the session: the
+  second is no longer sight-reading. Its minutes count. It can be passed over.
+- **Keep the beat** — a metronome that doesn't wait, at 40 to 100 beats a minute (60 at
+  first; a dotted quarter in 6/8). The page stands still until a key is pressed, so there is
+  time to look it over, and then one bar is counted in. A note is **right** when its key
+  comes near its moment and **on the beat** within 0.2 s of it. A note that goes by turns
+  red and the band moves on. There is no pace to grade, as the tempo was the app's. A
+  computer that slept starts the page's count over.
+
+**What follows the player knows only a list of notes**, never the drawing, so anything else
+that shows written music can use it.
+
+---
+
 ## 7. UI / Screens
 
 The app runs as explicit **sessions**: Home is the entry screen, a session sheet
@@ -1145,6 +1244,9 @@ drives a session — Song's clock (§6.5) beside the self-paced attempt machine
 (§6.2) — is not among them; that is a fork, not a trait, and it names Song
 outright. The same holds for scale runs (§6.6) and chords by ear (§6.7): which machine
 judges a prompt follows from the prompt, not from the mode.
+
+**Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
+no sheet, mode or preset. The rest of this section is about Chords and Scales.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
 on Home (§7.1). Every screen below that shows a pool, a preset, a mode or a record
@@ -1169,7 +1271,7 @@ The entry screen — the app boots here, not into practice. The no-device gate
 (§6.1) doesn't block Home/Progress/Settings; it appears when a session starts.
 
 - **The frame is the app's** (DESIGN.md §2): the top bar, the goal card with the streak
-  and the last 14 days, and the **Chords | Scales | Melodies** switch. The switch's
+  and the last 14 days, and the **Chords | Scales | Reading | Melodies** switch. The switch's
   Chords and Scales are this side's: persisted, so Home reopens on the one last used,
   and each remembers **its own active preset**, so switching is never a preset change
   in disguise. It lives on Home only: a session runs on one side, the sheet stays on
@@ -1204,6 +1306,10 @@ The entry screen — the app boots here, not into practice. The no-device gate
   labeled per mode. Daily is not among the modes: it ignores the preset
   (§5.3), and a chip beside the preset read as though the preset governed it.
   After a daily session the selector shows Free.
+- **Reading** has one card instead of the ones below: the level with a sample of it and
+  **Change**, how many new pages (3/5/10/∞, default 5), the three switches, and **Start**. Before
+  a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
+  Reading's own **Progress**. Daily isn't shown, since Reading is no part of it.
 - **Daily card**: a slim full-width card at the top, the same on Chords and on
   Scales, since Daily spans both (§5.3). It shows the cap and both legs as they stand today —
   `Chords 5 min · 12 passed`, `2 of 5 min left`, `✓ 5 min done`, or why a leg
@@ -1481,6 +1587,12 @@ on the first attempt ÷ prompts (Learn-mode prompts excluded);
 *time-to-correct* = prompt shown → correct match, retries included; Song bars
 count as prompts, a hit being a first-try success (§6.5).
 
+- **Reading's Report** keeps the layout: the grade by §6.8's rule over every note of the
+  session, then notes right, in rhythm, pace and pages read, the first three against the
+  30 days before that had pages at the **same level**; the offer of another level, if any;
+  *Hard to read lately* (§6.8); and the goal line. A page left unfinished isn't counted, and
+  ending without a finished one goes back Home. *Find my level* ends in the level it found
+  instead. What follows is about Chords and Scales.
 - **Session grade** (S–F): the session's first-try accuracy and average
   time-to-correct fed through the §5 chord-score formula — accuracy scaled by
   the speed ramp — mapped to the same letter thresholds as the chord-stats
@@ -1556,6 +1668,8 @@ count as prompts, a hit being a first-try success (§6.5).
 all sessions, for the side Home is switched to (§7.1), titled *Chord progress* or
 *Scale progress* so the side is never a guess:
 
+- **Reading has a page of its own**: the picked level alone, with notes right, in rhythm and
+  pace over 30 days, and the whole *Hard to read* list (§6.8). The rest is Chords and Scales.
 - **Header stat cards**: current & best streak, total practice time, days
   practiced — shared, since they come from the shared goal and active minutes —
   and total prompts, the side's own. Everything below the header is the side's
@@ -1735,6 +1849,13 @@ Ear (app version 1.3.0) extends them once more without a migration:
 - **Daily record**: an optional **`ear`** bucket with the same four counters as
   `scales`. Absent reads as none.
 
+Reading (app version 1.4.0) adds one field of its own, again without a migration: the level
+and length last picked, the three switches and the tempo, the last five grades at this level, and
+per day and level the sums its figures come from (pages, spots, right, judged for rhythm, in
+rhythm, beats, time, and tries and right answers for each reading skill). By level, because a page at 3 and one at
+8 have nothing to compare. Sums rather than grades, so any span can be graded again. Absent
+reads as never having read a page.
+
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this
 side's part of the file works as it does. *Back up everything* saves the whole persisted
 state as one JSON file. *Restore backup* shows
@@ -1795,3 +1916,9 @@ specified in this document — track it separately (e.g. an issue tracker).
    It is a mode rather than a side because it draws on what a preset has passed, and its
    results are a combo axis of their own, like the hand's, so neither skill can hide
    the other.
+7. **Sight-reading** — *resolved: a tab of its own, with made-up pages (§6.8).* Real pieces
+   get memorized, and then nothing is read, so the pages have to be new every time and
+   none is kept. It grades rhythm where scales don't grade evenness: a scale has no written
+   rhythm to miss, and a page does. The player's own pulse rather than a metronome, because
+   a first reading has to be allowed to be slow. Practicing music somebody wrote is a
+   different thing, where the piece is meant to come back.
