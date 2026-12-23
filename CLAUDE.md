@@ -20,7 +20,7 @@ They share one Home, one Settings, one daily goal and streak, and one backup fil
 
 **The repo and the site are public.** Never commit the player's own scores, or the piano
 course's text, lyrics, diagrams or its set of song progressions: only rhythm patterns,
-common or traditional progressions, and page numbers.
+common or traditional progressions, and the lessons' names and page numbers.
 
 Players hold real saved state, so a schema change old data can't load needs a version
 bump and a migration (each side's `storage/migrate.ts`).
