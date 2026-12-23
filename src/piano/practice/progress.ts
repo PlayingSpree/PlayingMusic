@@ -229,7 +229,7 @@ export function reconcileProgress(
 // reaches the furthest of them — an item the edit put in front of it opens
 // with them, not passed. Items the edit removed take their marks with them.
 // Positional carry-over is for pools whose positions *are* the identity — the
-// diatonic key and the unlock-order setting — and the caller keeps those.
+// diatonic key — and the caller keeps those.
 export function remapProgress(
   oldOrder: readonly string[],
   newOrder: readonly string[],
@@ -258,6 +258,34 @@ export function remapProgress(
     },
     newOrder.length,
     learning,
+  )
+}
+
+// Carries a record onto another unlock order of the same chords, the
+// circle-of-fifths setting flipped (§5.1). The passes follow their chords, or
+// Daily would deal ones the player never played; the first chords not passed
+// open in the new order, as many as were waiting. One set aside before it was
+// passed goes back among the locked ones if its new place isn't reached.
+export function reorderProgress(
+  oldOrder: readonly string[],
+  newOrder: readonly string[],
+  record: PresetProgressRecord,
+  learning: number,
+): PresetProgressRecord {
+  const moved = (indices: readonly number[]) =>
+    indices
+      .map((index) => newOrder.indexOf(oldOrder[index] ?? ''))
+      .filter((index) => index >= 0)
+  const passed = moved(passedIndices(record))
+  return reconcileProgress(
+    {
+      unlockedCount: 0,
+      masteredIndices: passed,
+      setAsideIndices: moved(record.setAsideIndices),
+      aheadIndices: passed,
+    },
+    newOrder.length,
+    Math.max(learning, waitingCount(record)),
   )
 }
 

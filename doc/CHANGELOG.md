@@ -9,6 +9,12 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.25.0 — 2026-12-23 — Passes stay on their chords
+
+- Switching the circle-of-fifths order keeps every pass on its chord. Until now passes stayed
+  at their place in the order, so other chords counted as passed and Daily could deal ones
+  never played (PIANO.md §5.1).
+
 ## 1.24.2 — 2026-12-23 — The staff without a network
 
 - Without a network, Reading shows its pages and Chords and Scales their staff again. The

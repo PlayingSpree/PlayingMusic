@@ -651,9 +651,10 @@ items at a time, flashcard-style, instead of the whole pool at once:
   along the circle of fifths (C → G → D → A …) instead of chromatically — the
   classic pedagogy order; a root's chord types keep their relative pool order.
   Diatonic and explicit pools keep their own deliberate order regardless. Toggling
-  re-derives the active preset's order in place: the unlocked *count* (and the
-  positional passed indices, like a diatonic key change) carries onto the new
-  order, so no progress is lost, though which chords are open shifts with it.
+  carries every such preset over by item: the passes stay on their chords, or Daily
+  would deal chords never played, and the first chords not passed open in the new
+  order, as many as were waiting. A chord set aside before it was passed goes back
+  among the locked ones if its new place isn't reached.
 - **Scale presets** always unlock roots by **accidental count**, alternating sharp
   and flat keys — major: C G F D B♭ A E♭ E A♭ B D♭ F♯; minor starting on A: A E D
   B G F♯ C C♯ F G♯ B♭ E♭ — whatever the circle-of-fifths setting says, and a root's

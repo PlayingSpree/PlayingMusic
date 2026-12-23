@@ -31,9 +31,12 @@ import {
   MODE_POLICY,
   nextSongKey,
   rehearsedChords,
+  reorderProgress,
   sessionLengthReached,
   romanNumeral,
   carryProgressAcrossEdit,
+  expandPreset,
+  unlockOrderOf,
   sanitizeSessionLength,
   scaleHandsOf,
   chordHandsOf,
@@ -636,6 +639,8 @@ export function createPracticeStore({
     // that moves the progress or the library assigns a new one, so nothing
     // derived from it can be left behind.
     let pool = resolvePool(initialId, initialKey)
+    // The unlock order the saved progress is in, to carry it when it changes.
+    let ordersByFifths = settings().unlockByFifths
 
     let justUnlockedTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -1767,6 +1772,7 @@ export function createPracticeStore({
         publishGoal()
         set({ songsByEar: songsByEar.record })
         invalidateDaily()
+        ordersByFifths = settings().unlockByFifths // carried over there already
         const before = pool
         const next = resolvePool(before.presetId, get().diatonicKey)
         // The combos too: a hand picked there moves them alone (§3.3).
@@ -1803,12 +1809,28 @@ export function createPracticeStore({
       },
 
       refreshUnlockOrder() {
+        // Every preset's passes follow their chords onto the new order first,
+        // as only this moment knows both (§5.1).
+        const { unlockByFifths, learningAtOnce } = settings()
+        if (unlockByFifths !== ordersByFifths) {
+          for (const preset of sidePresets('chords', get().diatonicKey)) {
+            const record = progressStore.get(preset.id)
+            if (record === null || preset.pool.kind !== 'product') continue
+            const { combos } = expandPreset(preset, voicings())
+            const carried = reorderProgress(
+              unlockOrderOf(preset, combos, ordersByFifths),
+              unlockOrderOf(preset, combos, unlockByFifths),
+              record,
+              learningAtOnce,
+            )
+            progressStore.set(preset.id, carried)
+          }
+          ordersByFifths = unlockByFifths
+        }
         // The order setting feeds resolution, so re-resolving picks it up.
         pool = resolvePool(get().presetId, get().diatonicKey)
         persistReconciliation()
         dealer.repooled() // the frontier now names different chords
-        // Passed *indices* carry onto the new order (§5.1), so which chords
-        // count as passed moves with it — the daily pool with them.
         invalidateDaily()
         clearUnlockFlash()
         clearGradeFlash()

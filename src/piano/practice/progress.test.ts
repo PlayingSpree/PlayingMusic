@@ -24,6 +24,7 @@ import {
   recordChordAttempt,
   reconcileProgress,
   remapProgress,
+  reorderProgress,
   setAsideChord,
   unlockedChordKeys,
   unlockedTotal,
@@ -781,5 +782,19 @@ describe('passed ahead of the frontier (§5.5)', () => {
       W,
     )
     expect(next).toEqual({ ...initialProgress(12), aheadIndices: [4] })
+  })
+
+  it('keeps every pass on its chord when the order is switched, and back', () => {
+    const fifths = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5].map((r) => `${r}:maj`)
+    for (const record of [known(0, 2, 5, 7), known(0, 2, 7), known(1)]) {
+      const names = (of: readonly string[], r: PresetProgressRecord) =>
+        passedIndices(r)
+          .map((i) => of[i])
+          .sort()
+      const there = reorderProgress(order, fifths, record, W)
+      expect(names(fifths, there)).toEqual(names(order, record))
+      expect(notPassedChordKeys(fifths, there).size).toBe(W)
+      expect(reorderProgress(fifths, order, there, W)).toEqual(record)
+    }
   })
 })
