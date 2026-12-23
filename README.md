@@ -1,7 +1,7 @@
 # PlayingMusic
 
-A web app for learning music: practice chords, scales and sight-reading on a MIDI
-keyboard, and train your ear for melodies on any phone. One daily goal and streak counts all of it.
+A web app for learning music: practice chords, scales, sight-reading and your own
+scores on a MIDI keyboard, and train your ear for melodies on any phone. One daily goal and streak counts all of it.
 
 **Live at https://playingspree.github.io/PlayingMusic/**
 
@@ -14,7 +14,7 @@ See **[DESIGN.md](doc/DESIGN.md)** for the design, with
 
 - **Melodies:** any current browser, iPhone Safari included. Installable to the home
   screen and works offline.
-- **Chords, Scales and Reading:** a **MIDI keyboard** and a browser with **Web MIDI** — Chrome,
+- **Chords, Scales, Reading and Pieces:** a **MIDI keyboard** and a browser with **Web MIDI** — Chrome,
   Edge, or Opera (Firefox 108+ with permission; not Safari).
 - Node.js 24+ for development.
 
@@ -40,8 +40,9 @@ No MIDI keyboard at hand? `http://localhost:5173/?midi=sim` (dev only) simulates
 played from the QWERTY row (A = C4, W = C♯4, … ' = F5), with Z / X shifting it an
 octave down / up for the longer scale runs.
 
-Stack: React + TypeScript + Vite, Zustand, Tailwind CSS, VexFlow (notation), Vitest.
-Client-side only — no accounts, no server; everything persists to `localStorage`.
+Stack: React + TypeScript + Vite, Zustand, Tailwind CSS, VexFlow and
+OpenSheetMusicDisplay (notation), Vitest. Client-side only — no accounts, no server;
+everything persists in the browser (`localStorage`, and IndexedDB for the scores you add).
 
 ## Deployment
 

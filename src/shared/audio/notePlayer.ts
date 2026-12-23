@@ -19,6 +19,9 @@ export interface PlayedNote {
 
 // Headroom between scheduling and the first note, so it isn't clipped.
 const LEAD_SECONDS = 0.03
+// How far ahead notes are handed to the audio clock. Any cue fits in it whole; a
+// long piece goes in turns, as thousands of waiting oscillators would stutter.
+const AHEAD_SECONDS = 20
 const ATTACK_SECONDS = 0.008
 const PEAK = 0.25
 const SUSTAIN_LEVEL = 0.25 // fraction of peak the note decays toward
@@ -65,6 +68,7 @@ export class NotePlayer {
   private master: GainNode | null = null
   private volume = 1
   private voices: Voice[] = []
+  private readonly waiting = new Set<ReturnType<typeof setTimeout>>()
 
   constructor(shared: SharedAudioContext = sharedAudioContext) {
     this.shared = shared
@@ -95,19 +99,38 @@ export class NotePlayer {
     if (ctx === null) return
     const now = ctx.currentTime
     this.voices = this.voices.filter((voice) => voice.endsAt > now)
-    const start = now + LEAD_SECONDS
+    this.strikeFrom(ctx, notes, now + LEAD_SECONDS)
+  }
+
+  private strikeFrom(
+    ctx: AudioContext,
+    notes: readonly PlayedNote[],
+    start: number,
+  ): void {
+    const until = ctx.currentTime + AHEAD_SECONDS
+    const later: PlayedNote[] = []
     for (const note of notes) {
-      this.strike(
-        ctx,
-        note.midi,
-        start + note.atMs / 1000,
-        note.durationMs / 1000,
-      )
+      const at = start + note.atMs / 1000
+      if (at > until) later.push(note)
+      else this.strike(ctx, note.midi, at, note.durationMs / 1000)
     }
+    if (later.length === 0) return
+    const timer = setTimeout(
+      () => {
+        this.waiting.delete(timer)
+        const now = ctx.currentTime
+        this.voices = this.voices.filter((voice) => voice.endsAt > now)
+        this.strikeFrom(ctx, later, start)
+      },
+      (AHEAD_SECONDS * 1000) / 2,
+    )
+    this.waiting.add(timer)
   }
 
   // Cut every note, sounding or still scheduled.
   silence(): void {
+    for (const timer of this.waiting) clearTimeout(timer)
+    this.waiting.clear()
     const ctx = this.shared.running()
     if (ctx === null) return
     const from = ctx.currentTime + CUT_LEAD_SECONDS

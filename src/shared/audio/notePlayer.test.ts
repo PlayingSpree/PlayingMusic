@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { frequencyOf, NotePlayer } from './notePlayer'
 import { FakeAudioContext, sharedOn } from './fakeAudio'
 
@@ -39,6 +39,39 @@ describe('NotePlayer', () => {
     expect(first).toBeLessThan(ctx.currentTime + 0.1)
     expect(starts.slice(0, 3).every((t) => t === first)).toBe(true)
     expect(starts.slice(3).every((t) => t === first + 0.6)).toBe(true)
+  })
+
+  it('hands a long piece over in turns, on time, until it is cut', () => {
+    vi.useFakeTimers()
+    const ctx = new FakeAudioContext()
+    const player = playerOn(ctx)
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds; i++) {
+        ctx.currentTime += 1
+        vi.advanceTimersByTime(1000)
+      }
+    }
+    const base = ctx.currentTime
+    const notes = Array.from({ length: 60 }, (_, i) => ({
+      midi: 60,
+      atMs: i * 1000,
+      durationMs: 500,
+    }))
+    player.play(notes)
+    const struck = () => ctx.oscillators.length / 3
+    expect(struck()).toBeLessThan(25)
+    run(30)
+    expect(struck()).toBeGreaterThan(30)
+    expect(struck()).toBeLessThan(60)
+    const starts = ctx.oscillators.map((o) => o.startedAt[0]! - base)
+    starts.forEach((at, i) =>
+      expect(at).toBeCloseTo(starts[0]! + Math.floor(i / 3)),
+    )
+    const before = struck()
+    player.silence()
+    run(40)
+    expect(struck()).toBe(before)
+    vi.useRealTimers()
   })
 
   it('attacks, then releases at the end of its duration', () => {

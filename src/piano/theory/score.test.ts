@@ -14,7 +14,7 @@ import {
   type ScoreEvent,
 } from './score'
 import { keySignatureAlterations, spellMidiNote, spellRoot } from './spelling'
-import { spellMajorKeyTonic } from './spelling'
+import { spellMajorKeyTonic, spellSignatureTonic } from './spelling'
 
 const n = (midi: number) => spellMidiNote(midi, spellRoot(pitchClass(midi)))
 const event = (ticks: number, ...midis: number[]): ScoreEvent => ({
@@ -122,5 +122,23 @@ describe('where a note sits', () => {
     expect(strayHand(57, both)).toBe('lh')
     expect(strayHand(57, right)).toBe('rh')
     expect(nearestNote(57, both)?.note.midi).toBe(55)
+  })
+})
+
+describe('spellSignatureTonic', () => {
+  it('names the key of a signature, in sharps or flats', () => {
+    const names = [-7, -3, -1, 0, 1, 4, 6, 7].map((fifths) =>
+      noteName(spellSignatureTonic(fifths)),
+    )
+    expect(names).toEqual(['C♭', 'E♭', 'F', 'C', 'G', 'E', 'F♯', 'C♯'])
+  })
+
+  it('can place every key under any of them', () => {
+    for (let fifths = -7; fifths <= 7; fifths++) {
+      const tonic = spellSignatureTonic(fifths)
+      for (let midi = 48; midi < 60; midi++) {
+        expect(spellInKey(midi, tonic).midi).toBe(midi)
+      }
+    }
   })
 })

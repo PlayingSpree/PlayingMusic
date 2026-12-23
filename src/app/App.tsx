@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { MidiGate } from '../piano/components/MidiGate'
 import { StageView } from '../piano/components/StageView'
 import { ReportView } from '../piano/components/ReportView'
+import { PieceStage } from '../piano/components/PieceStage'
 import { ReadingProgress } from '../piano/components/ReadingProgress'
 import { ReadingReport } from '../piano/components/ReadingReport'
 import { ReadingStage } from '../piano/components/ReadingStage'
@@ -16,6 +17,7 @@ import { ChordStatsView } from '../piano/components/ChordStatsView'
 import { SessionSheet as PianoSheet } from '../piano/components/SessionSheet'
 import { Toasts } from '../piano/components/Toasts'
 import { connectPiano, midiAvailable, startMidi } from '../piano/midiInput'
+import { piecesStore } from '../piano/store/piecesStore'
 import { practiceStore as pianoStore } from '../piano/store/practiceStore'
 import { readingStore } from '../piano/store/readingStore'
 import { appStorage as pianoStorage } from '../piano/storage'
@@ -44,6 +46,7 @@ type View =
   | 'chordStats'
   | 'reading'
   | 'readingReport'
+  | 'piece'
 
 function melodiesRunning(): boolean {
   const kind = melodiesStore.getState().session?.phase.kind
@@ -117,6 +120,19 @@ export default function App() {
       pianoStore.getState().refreshGoal()
       setView('home')
     }
+  }
+
+  const openPiece = (id: string) => {
+    void piecesStore.getState().openPiece(id)
+    setView('piece')
+  }
+
+  // No Report behind it: what was played is saved as minutes, before Home reads
+  // them.
+  const closePiece = () => {
+    piecesStore.getState().close()
+    pianoStore.getState().refreshGoal()
+    setView('home')
   }
 
   // Start / restart a piano session with the current config: clear any
@@ -221,6 +237,9 @@ export default function App() {
             }}
           />
         )
+      case 'piece':
+        // No MIDI gate: a score can be read, and listened to, without one.
+        return <PieceStage onEnd={closePiece} />
       case 'settings':
         return (
           <Screen>
@@ -241,6 +260,7 @@ export default function App() {
               onProgress={() => setView('progress')}
               onStartReading={startReading}
               onFindLevel={findLevel}
+              onPiece={openPiece}
               onMelodiesPreset={setMelodiesSheet}
             />
           </Screen>

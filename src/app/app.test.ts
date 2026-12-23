@@ -3,6 +3,8 @@ import {
   AppStorage as PianoStorage,
   defaultState as pianoDefaults,
   exportBackupJson,
+  PiecesStorage,
+  type PiecesState,
 } from '../piano/storage'
 import {
   AppStorage as MelodiesStorage,
@@ -10,6 +12,7 @@ import {
   exportStateJson,
 } from '../melodies/storage'
 import type { KeyValueStore } from '../shared/kv'
+import { fakeFiles } from '../shared/testing'
 import { exportAppBackup, parseAppBackup } from './backup'
 import { goalDown, goalUp } from './goalSteps'
 import { defaultPart } from './part'
@@ -24,6 +27,25 @@ const piano = {
   lastMidiDevice: { id: 'there', name: 'Studio piano' },
 }
 const melodies = { ...melodiesDefaults(), dailyRecords: DAY }
+
+const SCORE = new TextEncoder().encode('<score-partwise/>')
+const NAMED = { name: 'Waltz', bars: 32, parts: 1, part: null, openedAt: 5 }
+const pieces: PiecesState = {
+  version: 1,
+  keyboard: 61,
+  pieces: [{ ...NAMED, id: 'a' }],
+}
+const everything = async () => {
+  const files = fakeFiles()
+  files.data.set('a', SCORE)
+  return (await exportAppBackup(APP, piano, melodies, pieces, files, NOW)).json
+}
+// A file from before Pieces.
+const versionOne = async () => {
+  const file = JSON.parse(await everything()) as Record<string, unknown>
+  delete file.pieces
+  return JSON.stringify({ ...file, version: 1 })
+}
 
 function memoryKV(accepts: (value: string) => boolean = () => true) {
   const data = new Map<string, string>()
@@ -45,15 +67,68 @@ function parsed(json: string) {
 }
 
 describe('backup', () => {
-  it('round-trips the goal and both sides', () => {
-    expect(parsed(exportAppBackup(APP, piano, melodies, NOW))).toEqual({
+  it('round-trips the goal, both sides and the pieces', async () => {
+    expect(parsed(await everything())).toEqual({
       exportedAt: '2026-12-22T09:30:00.000Z',
       goalMinutes: 15,
       noteVolume: 0.6,
       previousGoal: null,
       piano,
       melodies,
+      pieces: { state: pieces, files: new Map([['a', SCORE]]) },
     })
+  })
+
+  it('still reads version 1, which has no pieces', async () => {
+    expect(parsed(await versionOne())).toMatchObject({
+      goalMinutes: 15,
+      piano,
+      melodies,
+      pieces: null,
+    })
+  })
+
+  it('keeps a piece whose file the browser has lost', async () => {
+    const { json } = await exportAppBackup(
+      APP,
+      piano,
+      melodies,
+      pieces,
+      fakeFiles(),
+      NOW,
+    )
+    expect(parsed(json).pieces).toEqual({ state: pieces, files: new Map() })
+  })
+
+  it('backs up everything else when the pieces can’t be read', async () => {
+    const files = fakeFiles()
+    files.get = () => Promise.reject(new Error('Blocked'))
+    const { json, complete } = await exportAppBackup(
+      APP,
+      piano,
+      melodies,
+      pieces,
+      files,
+      NOW,
+    )
+    expect(complete).toBe(false)
+    expect(parsed(json)).toMatchObject({ piano, melodies, pieces: null })
+  })
+
+  it('refuses pieces that are damaged or not scores', async () => {
+    const file = JSON.parse(await everything()) as { pieces: object }
+    for (const broken of [
+      null,
+      [],
+      {},
+      { ...file.pieces, version: 2 },
+      { ...file.pieces, files: { a: '%%%' } },
+      { ...file.pieces, files: { a: 7 } },
+      { ...file.pieces, files: { a: btoa('https://example.com/a.xml') } },
+    ]) {
+      const result = parseAppBackup(JSON.stringify({ ...file, pieces: broken }))
+      expect(result.ok, JSON.stringify(broken)).toBe(false)
+    }
   })
 
   it('reads either separate app’s file as that side alone', () => {
@@ -63,11 +138,11 @@ describe('backup', () => {
     expect(ear).toMatchObject({ piano: null, melodies, goalMinutes: null })
   })
 
-  it('finds the note volume an older Melodies backup kept', () => {
+  it('finds the note volume an older Melodies backup kept', async () => {
     const older = JSON.parse(exportStateJson(melodies)) as { settings: object }
     older.settings = { ...older.settings, noteVolume: 0.3 }
     expect(parsed(JSON.stringify(older)).noteVolume).toBe(0.3)
-    const file = JSON.parse(exportAppBackup(APP, piano, melodies, NOW)) as {
+    const file = JSON.parse(await everything()) as {
       noteVolume?: number
     }
     expect(
@@ -81,16 +156,14 @@ describe('backup', () => {
     expect(parsed(exportStateJson(melodies)).noteVolume).toBeNull()
   })
 
-  it('refuses junk, other files, a newer version and half a file', () => {
-    const file = JSON.parse(
-      exportAppBackup(APP, piano, melodies, NOW),
-    ) as object
+  it('refuses junk, other files, a newer version and half a file', async () => {
+    const file = JSON.parse(await everything()) as object
     for (const json of [
       '{nope',
       'null',
       '[]',
       '{"kind":"playingchord-library","version":2}',
-      JSON.stringify({ ...file, version: 2 }),
+      JSON.stringify({ ...file, version: 3 }),
       JSON.stringify({ ...file, melodies: undefined }),
       JSON.stringify({ ...file, piano: { kind: 'playingchord-backup' } }),
     ]) {
@@ -100,40 +173,136 @@ describe('backup', () => {
 })
 
 describe('restoreBackup', () => {
-  it('replaces both sides and the goal, keeping this machine’s keyboard', () => {
+  it('replaces both sides and the goal, keeping this machine’s keyboard', async () => {
     const p = new PianoStorage(memoryKV())
     const m = new MelodiesStorage(memoryKV())
     const goals: number[] = []
-    const backup = parsed(exportAppBackup(APP, piano, melodies, NOW))
+    const backup = parsed(await everything())
     const volumes: number[] = []
+    const files = fakeFiles()
+    files.data.set('old', SCORE)
+    const s = new PiecesStorage(memoryKV())
+    s.replace({ ...pieces, pieces: [{ ...NAMED, id: 'old' }], keyboard: 49 })
     expect(
-      restoreBackup(
+      await restoreBackup(
         backup,
         p,
         m,
         (goal) => goals.push(goal),
         10,
         (volume) => volumes.push(volume),
+        s,
+        files,
       ),
     ).toBe(true)
     expect(volumes).toEqual([0.6])
     expect(p.state).toEqual({ ...piano, lastMidiDevice: null })
     expect(m.state).toEqual(melodies)
     expect(goals).toEqual([15])
+    // The piece is back with its file, the one that was here is gone, and the
+    // keyboard's size is still this machine's.
+    const [id = ''] = files.data.keys()
+    expect(s.state).toEqual({
+      version: 1,
+      keyboard: 49,
+      pieces: [{ ...NAMED, id }],
+    })
+    expect(files.data).toEqual(new Map([[id, SCORE]]))
   })
 
-  it('leaves the side and goal a file doesn’t hold', () => {
+  it('leaves the pieces here alone for a version 1 backup', async () => {
+    const files = fakeFiles()
+    files.data.set('a', SCORE)
+    const s = new PiecesStorage(memoryKV())
+    s.replace(pieces)
+    const landed = await restoreBackup(
+      parsed(await versionOne()),
+      new PianoStorage(memoryKV()),
+      new MelodiesStorage(memoryKV()),
+      () => {},
+      10,
+      () => {},
+      s,
+      files,
+    )
+    expect(landed).toBe(true)
+    expect(s.state).toEqual(pieces)
+    expect(files.data.size).toBe(1)
+  })
+
+  it('changes nothing when the pieces can’t be saved', async () => {
+    const backup = parsed(await everything())
+    for (const [filesFit, listFits] of [
+      [false, true],
+      [true, false],
+    ]) {
+      const p = new PianoStorage(memoryKV())
+      const m = new MelodiesStorage(memoryKV())
+      const files = fakeFiles(() => filesFit === true)
+      files.data.set('old', SCORE)
+      const s = new PiecesStorage(
+        memoryKV((v) => listFits === true || !v.includes('Waltz')),
+      )
+      const goals: number[] = []
+      const landed = await restoreBackup(
+        backup,
+        p,
+        m,
+        (goal) => goals.push(goal),
+        10,
+        () => {},
+        s,
+        files,
+      )
+      expect(landed).toBe(false)
+      expect(p.state).toEqual(pianoDefaults())
+      expect(m.state).toEqual(melodiesDefaults())
+      expect(s.state.pieces).toEqual([])
+      expect([...files.data.keys()]).toEqual(['old'])
+      expect(goals).toEqual([])
+    }
+  })
+
+  it('needs no room for files when the backup has none', async () => {
+    const none = { ...pieces, pieces: [] }
+    const nowhere = fakeFiles(() => false)
+    const { json } = await exportAppBackup(
+      APP,
+      piano,
+      melodies,
+      none,
+      nowhere,
+      NOW,
+    )
+    const p = new PianoStorage(memoryKV())
+    const landed = await restoreBackup(
+      parsed(json),
+      p,
+      new MelodiesStorage(memoryKV()),
+      () => {},
+      10,
+      () => {},
+      new PiecesStorage(memoryKV()),
+      nowhere,
+    )
+    expect(landed).toBe(true)
+    expect(p.state).toEqual({ ...piano, lastMidiDevice: null })
+  })
+
+  it('leaves the side and goal a file doesn’t hold', async () => {
     const p = new PianoStorage(memoryKV())
     p.replace(piano)
     const m = new MelodiesStorage(memoryKV())
     const goals: number[] = []
-    restoreBackup(parsed(exportStateJson(melodies)), p, m, (g) => goals.push(g))
+    await restoreBackup(parsed(exportStateJson(melodies)), p, m, (g) =>
+      goals.push(g),
+    )
     expect(p.state).toEqual(piano)
     expect(m.state).toEqual(melodies)
     expect(goals).toEqual([])
   })
 
-  it('takes a separate app’s goal along, so its streak survives', () => {
+  it('takes a separate app’s goal along, so its streak survives', async () => {
     const file = (goalMinutes: number, dailyRecords: object = DAY) => {
       const state = JSON.parse(exportStateJson(melodies)) as {
         settings: object
@@ -183,7 +352,7 @@ describe('restoreBackup', () => {
       }),
     )
     const goals: number[] = []
-    restoreBackup(
+    await restoreBackup(
       chordFile,
       new PianoStorage(memoryKV()),
       new MelodiesStorage(memoryKV()),
@@ -193,12 +362,23 @@ describe('restoreBackup', () => {
     expect(goals).toEqual([5])
   })
 
-  it('puts the first side back when the second can’t be saved', () => {
+  it('puts the first side back when the second can’t be saved', async () => {
     const p = new PianoStorage(memoryKV())
     const m = new MelodiesStorage(memoryKV((v) => !v.includes('2026-12-20')))
     const goals: number[] = []
-    const backup = parsed(exportAppBackup(APP, piano, melodies, NOW))
-    expect(restoreBackup(backup, p, m, (goal) => goals.push(goal))).toBe(false)
+    const backup = parsed(await everything())
+    expect(
+      await restoreBackup(
+        backup,
+        p,
+        m,
+        (goal) => goals.push(goal),
+        10,
+        () => {},
+        new PiecesStorage(memoryKV()),
+        fakeFiles(),
+      ),
+    ).toBe(false)
     expect(p.state).toEqual(pianoDefaults())
     expect(m.state).toEqual(melodiesDefaults())
     expect(goals).toEqual([])

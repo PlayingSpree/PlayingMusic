@@ -1,15 +1,16 @@
 # PlayingMusic — Design Document
 
-One web app for learning music. **Chords**, **Scales** and **Reading** are practiced on a
-MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
+One web app for learning music. **Chords**, **Scales**, **Reading** and **Pieces** are
+practiced on a MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.9.0** (2026-12-23). Revision history lives in
+Spec version: **1.10.0** (2026-12-23). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
 
-- **[PIANO.md](PIANO.md)** — Chords, Scales and Reading, formerly PlayingChord.
+- **[PIANO.md](PIANO.md)** — Chords, Scales, Reading and Pieces, formerly
+  PlayingChord.
 - **[MELODIES.md](MELODIES.md)** — Melodies, formerly PlayingMelodies.
 
 Where a side's spec and this one disagree, this one wins.
@@ -38,6 +39,7 @@ Where a side's spec and this one disagree, this one wins.
 ```
 Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ Report ──▶ Home
       ├─ Reading ──▶ reading session (PIANO.md §6.8) ──▶ Report ──▶ Home
+      ├─ Pieces ──▶ a piece (PIANO.md §6.9) ──▶ Home
       ├─ Melodies ──▶ Melodies session (MELODIES.md §7) ──▶ Report ──▶ Home
       └─ Settings
 ```
@@ -50,9 +52,10 @@ Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ 
 - **Update ready**, when a new version is waiting (§5). Only Home shows it, so it
   never interrupts a session;
 - the **goal card** (§3): streak, today against the goal, the last 14 days;
-- the **Chords | Scales | Reading | Melodies** switch, then that one's own Home.
+- the **Chords | Scales | Reading | Pieces | Melodies** switch, then that one's own Home.
 
-**One switch of four, not a switch inside a switch.** Piano | Ear with Chords | Scales under it
+**One switch for all, not a switch inside a switch.** A phone fits five in a row; more stand in
+rows of three there. Piano | Ear with Chords | Scales under it
 stacks two switches to answer one question. "Ear" would also mean two things once
 chords are practiced by ear, which happens on the piano side.
 
@@ -60,19 +63,20 @@ chords are practiced by ear, which happens on the piano side.
 without Web MIDI (every iPhone), or where only Melodies was ever practiced;
 otherwise Chords.
 
-**Reading belongs to the piano side** (its code, its saved data, its settings tab) but isn't
-Chords or Scales, so on Home it is a tab like them.
+**Reading and Pieces belong to the piano side** (their code, their settings tab) but aren't
+Chords or Scales, so on Home each is a tab like them.
 
 **MIDI is asked for when the piano side opens**, not at startup, so a Melodies-only
 player never sees the browser's permission prompt. Without MIDI the piano side can
-still be looked at — progress, settings — and starting a session says what's missing
-and that Melodies works.
+still be looked at — progress, settings, a piece's score — and starting a session says what's
+missing and that Melodies works.
 
 **Settings** opens with what is the whole app's, the daily goal, the note volume and the
 backup (§4), then a tab for each side's own. It opens on the side Home was on.
 
 **One note volume** covers the notes the app plays itself: Melodies' test notes, the
-chords of Ear (PIANO.md §6.7) and Reading's *Listen* (PIANO.md §6.8). They are one voice,
+chords of Ear (PIANO.md §6.7), Reading's *Listen* (PIANO.md §6.8) and Pieces' (PIANO.md
+§6.9). They are one voice,
 and set differently on each side it would only have to be set twice. The player's own piano keys aren't part of it.
 
 **Visual language** (reference mock: `doc/Prototype.dc.html`): dark navy surface,
@@ -101,9 +105,13 @@ Grotesque, self-hosted. Feedback never relies on color alone.
 
 ## 4. Saved data
 
-Three keys in `localStorage`: one per side, each with its own schema version and
-migrations, and one for the goal, the note volume and the open side. Separate keys keep a side's
-migration from ever touching the other's data.
+Four keys in `localStorage`: one per side, each with its own schema version and
+migrations, one for the list of pieces (PIANO.md §6.9) with a version of its own, and one for the
+goal, the note volume and the open side. Separate keys keep one's migration from ever touching
+another's data.
+
+**The pieces' files are in IndexedDB**, by the piece's id. `localStorage` holds a few megabytes
+in all, and once it is full progress stops being saved; a few scores must not do that.
 
 **Several windows share them.** Each window works from its own copy, so before saving
 it takes over what another has saved since, and a running session carries on from the
@@ -125,22 +133,32 @@ Each side copies its predecessor's while it has none of its own.
 **The note volume was Melodies' own until 1.3.0.** Without a shared one yet, the app takes
 over the level saved there, and an older Melodies backup still sets it.
 
-**One backup file** holds the goal, the note volume and both sides, each in the format its own app
-wrote. Files from either old app therefore restore too, replacing that side alone and
+**One backup file** holds the goal, the note volume, both sides, each in the format its own app
+wrote, and the pieces with their files. Files from either old app therefore restore too, replacing that side alone and
 bringing their goal by the first launch's rule: the lower one where the other side was
 practiced, else the file's. A
 restore replaces rather than merges, says what it will replace, and asks first; it
-lands on both sides or neither. This machine's MIDI device is kept. Files from a
-newer version are refused rather than reset.
+lands on everything or nothing. This machine's MIDI device is kept, and so is its keyboard's
+size. Files from a newer version are refused rather than reset.
+
+The file is **version 2** since it holds pieces, so that an app from before them refuses it
+instead of dropping them without a word. Version 1 files still restore, and leave the pieces
+already here alone, as a file from either old app does. So does a version 2 file without
+pieces, which is what is saved when the browser won't give them up: progress still gets its
+backup, and the app says what is missing from it.
 
 ---
 
 ## 5. Platform
 
-- **Chords, Scales and Reading** need Web MIDI: Chrome, Edge, Opera, or Firefox with
-  permission; not Safari. **Melodies** needs only Web Audio, iPhone Safari first-class.
+- **Chords, Scales, Reading and playing a piece** need Web MIDI: Chrome, Edge, Opera, or
+  Firefox with permission; not Safari. **Melodies** needs only Web Audio, iPhone Safari first-class.
 - **Installable and offline.** A service worker precaches the whole build. The app
-  asks for persistent storage, since `localStorage` is the only copy of the stats.
+  asks for persistent storage, since the browser has the only copy of the stats and the
+  pieces.
+- **The licenses of what the app is built with** are served with it (`public/licenses.txt`),
+  linked beside the version on Home: the built site is a copy of those libraries and fonts,
+  and most of their licenses ask for their notice to come along. A new one goes in there.
 - **Updates never land mid-session.** A new version waits; Home's card switches to
   it, or it takes over once every window has closed. Switching in one window switches
   them all, so another reloads as well — once it is on Home, never from under a

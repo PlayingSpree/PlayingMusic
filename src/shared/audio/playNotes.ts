@@ -1,6 +1,6 @@
 // The app-wide note player at the shared Note volume (DESIGN.md §2): Ear's
-// hidden chords and the volume's own test. Melodies plays through its Sound
-// interface, at the same volume.
+// hidden chords, Reading's and Pieces' Listen, and the volume's own test.
+// Melodies plays through its Sound interface, at the same volume.
 
 import { appStore } from '../appStore'
 import { NotePlayer, type PlayedNote } from './notePlayer'

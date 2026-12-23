@@ -1,0 +1,49 @@
+// A piece as its page has it: every note, in page order, with nothing left out.
+// Whoever draws the score fills this in (components/engrave.ts). Not
+// theory/score.ts's Score, which is Reading's own: one key, one meter, equal
+// bars. Pure.
+
+export interface WrittenNote {
+  bar: number // its place in the piece, from 0
+  // When it starts and how long it sounds with its ties, in whole notes from
+  // the start of the piece. A bar repeated is there once.
+  at: number
+  length: number
+  midi: number
+  step: number // its height in lines and spaces, as theory's staffStep
+  part: number // which instrument
+  staff: number // of that instrument, from the top
+  // A tied note's later halves are 'tied': they are already sounding.
+  kind: 'note' | 'grace' | 'tied'
+  // A trill and its like (turns, mordents) touch the keys around the note, a
+  // tremolo the note again.
+  ornament: 'trill' | 'tremolo' | null
+  rolled: boolean
+}
+
+export interface WrittenBar {
+  at: number // in whole notes, as a note's
+  tempo: number // quarters a minute; 0 where the file has none
+  fifths: number // the key signature: sharps, or flats below 0
+}
+
+export interface WrittenPart {
+  name: string
+  staves: number
+}
+
+export interface WrittenPiece {
+  notes: readonly WrittenNote[]
+  bars: readonly WrittenBar[]
+  parts: readonly WrittenPart[]
+}
+
+// The part most likely the piano's: called one, else the first on two staves.
+export function likelyPiano(parts: readonly WrittenPart[]): number {
+  const named = parts.findIndex(({ name }) => /piano|klavier/i.test(name))
+  if (named >= 0) return named
+  return Math.max(
+    0,
+    parts.findIndex(({ staves }) => staves > 1),
+  )
+}

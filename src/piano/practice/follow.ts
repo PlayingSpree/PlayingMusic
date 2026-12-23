@@ -35,6 +35,7 @@ export interface FollowState {
 
 export class ScoreFollower {
   private readonly spots: readonly (readonly number[])[]
+  private readonly together: (spot: number) => number
   private held: ReadonlySet<number>
   private downAt = new Map<number, number>()
   private wrongHere: number[] = []
@@ -43,12 +44,15 @@ export class ScoreFollower {
   private current: FollowState
 
   // `held` is what is down already: it was played for something else, and
-  // counts again only once pressed again.
+  // counts again only once pressed again. `together` is how far apart one spot's
+  // keys may land, for music where some chords are rolled.
   constructor(
     spots: readonly (readonly number[])[],
     held: ReadonlySet<number> = new Set(),
+    together: (spot: number) => number = () => TOGETHER_MS,
   ) {
     this.spots = spots
+    this.together = together
     this.held = new Set(held)
     this.current = {
       position: 0,
@@ -78,9 +82,10 @@ export class ScoreFollower {
       return
     }
     this.downAt.set(note, now)
+    const within = this.together(this.current.position)
     const complete = spot.every((key) => {
       const at = this.downAt.get(key)
-      return at !== undefined && (this.held.has(key) || now - at <= TOGETHER_MS)
+      return at !== undefined && (this.held.has(key) || now - at <= within)
     })
     if (complete) this.finish(spot, now)
   }
@@ -139,7 +144,7 @@ export class ScoreFollower {
     this.current = {
       ...this.current,
       slips: same ? slips : slips + 1,
-      wrong: same ? [...wrong, note] : [note],
+      wrong: same ? [...new Set([...wrong, note])] : [note],
     }
   }
 }

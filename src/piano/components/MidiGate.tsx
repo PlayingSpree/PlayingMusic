@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { useMidi } from '../store/midiStore'
 import { Card, RaisedButton } from '../../shared/ui/ui'
+import { useMissingMidi } from './missingMidi'
 
 // Gates the practice view behind MIDI availability (PIANO.md §2, §6.1):
 // unsupported browsers and no-device states get blocking screens — there is
@@ -16,45 +16,11 @@ export function MidiGate({
   onBack: () => void
   children: ReactNode
 }) {
-  const support = useMidi((s) => s.support)
-  const hasDevice = useMidi((s) => s.activeDeviceId !== null)
-
-  if (support === 'pending') {
-    return (
-      <BlockingScreen
-        title="Starting…"
-        body="Requesting MIDI access."
-        onBack={onBack}
-      />
-    )
-  }
-  if (support === 'unsupported') {
-    return (
-      <BlockingScreen
-        title="Chords, scales and reading need MIDI"
-        body="This browser can’t connect a MIDI keyboard — try Chrome or Edge. Melodies works right here."
-        onBack={onBack}
-      />
-    )
-  }
-  if (support === 'denied') {
-    return (
-      <BlockingScreen
-        title="MIDI access denied"
-        body="Allow MIDI access for this site in your browser, then reload."
-        onBack={onBack}
-      />
-    )
-  }
-  if (!hasDevice) {
-    return (
-      <BlockingScreen
-        title="Connect a MIDI keyboard"
-        body="Plug in a MIDI keyboard to start practicing — it will be picked up automatically, and a session in progress picks up where it left off."
-        onBack={onBack}
-      />
-    )
-  }
+  const missing = useMissingMidi({
+    title: 'Chords, scales and reading need MIDI',
+    here: 'Melodies works right here.',
+  })
+  if (missing !== null) return <BlockingScreen {...missing} onBack={onBack} />
   return <>{children}</>
 }
 

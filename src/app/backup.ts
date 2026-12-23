@@ -1,13 +1,18 @@
 // The one backup file (DESIGN.md §4): the goal, the note volume and both sides, each in the
 // file format its own app already wrote, so a file from either separate app
-// reads the same way and restores that side alone. Pure TS — download, upload
+// reads the same way and restores that side alone. The pieces and their files are a
+// part of their own (since version 2). Pure TS — download, upload
 // and the reload after a restore live in the UI.
 
 import {
   exportBackupJson,
+  exportPieces,
   parseBackup,
+  parsePieces,
   BACKUP_KIND,
   type PersistedState as PianoState,
+  type PiecesBackup,
+  type PiecesState,
 } from '../piano/storage'
 import {
   EXPORT_KIND,
@@ -22,17 +27,26 @@ import {
   sanitizeNoteVolume,
   type PreviousGoal,
 } from '../shared/appState'
+import type { FileStore } from '../shared/fileStore'
 
 export const APP_BACKUP_KIND = 'playingmusic-backup'
-export const APP_BACKUP_VERSION = 1
+// 2 added the pieces: an app from before them must refuse the file rather than
+// drop them without a word.
+export const APP_BACKUP_VERSION = 2
 
-export function exportAppBackup(
+// `complete` is false when the browser won't hand the pieces over. The file then
+// holds everything else, and restoring it leaves the pieces alone: progress must
+// not go without a backup for their sake.
+export async function exportAppBackup(
   { goalMinutes, noteVolume }: { goalMinutes: number; noteVolume: number },
   piano: PianoState,
   melodies: MelodiesState,
+  pieces: PiecesState,
+  files: FileStore,
   now: Date,
-): string {
-  return JSON.stringify(
+): Promise<{ json: string; complete: boolean }> {
+  const saved = await exportPieces(pieces, files).catch(() => undefined)
+  const json = JSON.stringify(
     {
       kind: APP_BACKUP_KIND,
       version: APP_BACKUP_VERSION,
@@ -41,14 +55,16 @@ export function exportAppBackup(
       noteVolume,
       piano: JSON.parse(exportBackupJson(piano, now)) as unknown,
       melodies: JSON.parse(exportStateJson(melodies)) as unknown,
+      pieces: saved,
     },
     null,
     2,
   )
+  return { json, complete: saved !== undefined }
 }
 
-// What a file holds. A null side, goal or volume isn't in it, and stays as it
-// is.
+// What a file holds. A null side, goal, volume or set of pieces isn't in it, and
+// stays as it is.
 export interface AppBackup {
   exportedAt: string | null
   goalMinutes: number | null
@@ -59,6 +75,7 @@ export interface AppBackup {
   previousGoal: PreviousGoal | null
   piano: PianoState | null
   melodies: MelodiesState | null
+  pieces: PiecesBackup | null
 }
 
 export type AppBackupResult =
@@ -91,6 +108,7 @@ export function parseAppBackup(json: string): AppBackupResult {
           previousGoal: previousGoal(file.state, 'dailyGoalMinutes'),
           piano: piano.state,
           melodies: null,
+          pieces: null,
         },
       }
     }
@@ -106,11 +124,12 @@ export function parseAppBackup(json: string): AppBackupResult {
           previousGoal: previousGoal(file, 'goalMinutes'),
           piano: null,
           melodies: melodies.state,
+          pieces: null,
         },
       }
     }
     case APP_BACKUP_KIND: {
-      if (file.version !== APP_BACKUP_VERSION) {
+      if (file.version !== 1 && file.version !== APP_BACKUP_VERSION) {
         return {
           ok: false,
           error: 'The file was exported by a newer app version.',
@@ -123,6 +142,10 @@ export function parseAppBackup(json: string): AppBackupResult {
       if (!melodies.ok) {
         return { ok: false, error: `Melodies: ${melodies.error}` }
       }
+      const pieces = file.pieces === undefined ? null : parsePieces(file.pieces)
+      if (pieces !== null && !pieces.ok) {
+        return { ok: false, error: `Pieces: ${pieces.error}` }
+      }
       return {
         ok: true,
         backup: {
@@ -134,6 +157,7 @@ export function parseAppBackup(json: string): AppBackupResult {
           previousGoal: null,
           piano: piano.state,
           melodies: melodies.state,
+          pieces: pieces?.pieces ?? null,
         },
       }
     }

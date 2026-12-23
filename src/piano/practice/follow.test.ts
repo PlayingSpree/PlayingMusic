@@ -63,6 +63,37 @@ describe('ScoreFollower', () => {
     })
   })
 
+  it('marks a key that bounces once', () => {
+    const state = play(
+      [[60]],
+      [
+        [66, 0],
+        [-66, 20],
+        [66, 50],
+      ],
+    )
+    expect(state).toMatchObject({ slips: 1, wrong: [66] })
+  })
+
+  it('counts a bounced key inside a chord once, and the chord as broken', () => {
+    const state = play(
+      [[48, 60]],
+      [
+        [48, 0],
+        [62, 300],
+        [-62, 320],
+        [62, 350],
+        [60, 900],
+      ],
+    )
+    expect(state.played[0]).toEqual({
+      startedAt: 0,
+      slips: 1,
+      wrong: [62],
+      broken: true,
+    })
+  })
+
   it('takes several wrong keys at once as one slip', () => {
     const state = play(
       [[60]],

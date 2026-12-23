@@ -159,6 +159,16 @@ export function spellMajorScaleDegree(
   return { letter, accidental: signedPcDelta(pc - naturalPc), pc }
 }
 
+// The major tonic a key signature belongs to, by its sharps (flats below 0), as
+// written music gives it.
+export function spellSignatureTonic(fifths: number): NoteSpelling {
+  const place = Math.min(7, Math.max(-7, fifths)) + 1
+  const letter = 'FCGDAEB'[((place % 7) + 7) % 7] as Letter
+  const accidental = Math.floor(place / 7)
+  const natural = LETTER_PCS[LETTERS.indexOf(letter)] ?? 0
+  return { letter, accidental, pc: pitchClass(natural + accidental) }
+}
+
 export function keyDisplayName(key: PitchClass): string {
   return `${formatSpelling(spellMajorKeyTonic(key))} major`
 }

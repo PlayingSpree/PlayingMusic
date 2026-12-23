@@ -1,10 +1,11 @@
 // Home (DESIGN.md §2): what belongs to the whole app on top — the build, a
 // waiting update, the goal and streak — then the Chords | Scales | Reading |
-// Melodies switch, and under it that one's own Home.
+// Pieces | Melodies switch, and under it that one's own Home.
 
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { DevicePicker } from '../piano/components/DevicePicker'
 import { PianoHome } from '../piano/components/PianoHome'
+import { PiecesHome } from '../piano/components/PiecesHome'
 import { ReadingHome } from '../piano/components/ReadingHome'
 import { usePractice as usePiano } from '../piano/store/practiceStore'
 import type { Side } from '../piano/practice'
@@ -32,6 +33,7 @@ export function Home({
   onProgress,
   onStartReading,
   onFindLevel,
+  onPiece,
   onMelodiesPreset,
 }: {
   part: Part
@@ -41,6 +43,7 @@ export function Home({
   onProgress: () => void
   onStartReading: () => void
   onFindLevel: () => void
+  onPiece: (id: string) => void
   onMelodiesPreset: (id: PresetId) => void
 }) {
   const updateReady = useUpdateReady()
@@ -87,12 +90,14 @@ export function Home({
           onProgress={onProgress}
         />
       )}
+      {part === 'pieces' && <PiecesHome onOpen={onPiece} />}
       {part === 'melodies' && <MelodiesHome onOpen={onMelodiesPreset} />}
     </div>
   )
 }
 
-// The spec version this build implements, under the wordmark. A build off any
+// The spec version this build implements, under the wordmark, with the licenses of
+// what it is built with (DESIGN.md §5). A build off any
 // branch but master also names the branch — that is the whole point on a
 // deployed preview, where the URL is the same as production's.
 function BuildTag() {
@@ -106,6 +111,15 @@ function BuildTag() {
           <b className="text-info">{__APP_BRANCH__}</b>
         </>
       )}
+      {' · '}
+      <a
+        href={`${import.meta.env.BASE_URL}licenses.txt`}
+        target="_blank"
+        rel="noreferrer"
+        className="underline"
+      >
+        Licenses
+      </a>
     </span>
   )
 }
@@ -179,14 +193,19 @@ function GoalCard() {
   )
 }
 
-type TabId = Side | 'reading' | 'melodies'
+type TabId = Side | Exclude<Part, 'piano'>
 
 const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'chords', label: 'Chords' },
   { id: 'scales', label: 'Scales' },
   { id: 'reading', label: 'Reading' },
+  { id: 'pieces', label: 'Pieces' },
   { id: 'melodies', label: 'Melodies' },
 ]
+
+// More tabs than this don't fit a phone's width, and stand in rows of three.
+const PHONE_ROW = 5
+const phoneColumns = TABS.length > PHONE_ROW ? 3 : TABS.length
 
 // One switch for all of them (DESIGN.md §2). Chords and Scales are the piano
 // store's own two sides, each with its own preset, so picking one sets both.
@@ -196,18 +215,24 @@ function HomeSwitch({ part }: { part: Part }) {
   const setPart = useApp((s) => s.setPart)
   const open: TabId = part === 'piano' ? side : part
   const pick = (id: TabId) => {
-    if (id === 'melodies' || id === 'reading') {
-      setPart(id)
-    } else {
+    if (id === 'chords' || id === 'scales') {
       setSide(id)
       setPart('piano')
+    } else {
+      setPart(id)
     }
   }
   return (
     <div
       role="radiogroup"
       aria-label="What to practice"
-      className="flex w-full max-w-[600px] flex-none overflow-hidden rounded-[14px] border-2 border-card-border"
+      style={
+        {
+          '--columns': TABS.length,
+          '--phone-columns': phoneColumns,
+        } as CSSProperties
+      }
+      className="grid w-full max-w-[720px] flex-none grid-cols-[repeat(var(--phone-columns),minmax(0,1fr))] overflow-hidden rounded-[14px] border-2 border-card-border sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
     >
       {TABS.map(({ id, label }) => (
         <button
@@ -217,7 +242,7 @@ function HomeSwitch({ part }: { part: Part }) {
           aria-checked={open === id}
           onClick={() => pick(id)}
           className={cx(
-            'flex-1 py-2.5 text-[13px] transition-colors sm:text-[15px]',
+            'py-2.5 text-[12.5px] transition-colors sm:text-[15px]',
             open === id
               ? 'bg-primary font-extrabold text-primary-ink'
               : 'font-semibold text-ink-muted hover:text-ink-soft',

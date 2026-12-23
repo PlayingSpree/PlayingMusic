@@ -9,6 +9,23 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.10.0 — 2026-12-23 — Pieces
+
+- **Pieces**, a new tab: add a MusicXML file and play it from its own score. A band marks
+  the notes to play now and waits until they are all down; wrong keys show on the staff,
+  and the third slip lights the right keys (PIANO.md §6.9). Its minutes count toward the
+  goal; it gives no grade and touches no chord or scale record.
+- *Listen* plays the piece as written. Notes past the player's keyboard are drawn, and the
+  app plays them.
+- Without MIDI the score still opens and can be listened to.
+- The backup file holds the pieces with their files. It is version 2: older files still
+  restore and leave the pieces here alone, and older versions of the app refuse the new
+  one (§4). If the browser won't hand the pieces over, everything else is still backed up,
+  and the app says so.
+- Home's switch is Chords | Scales | Reading | Pieces | Melodies (§2).
+- The licenses of the libraries and fonts the app is built with are linked beside the
+  version on Home (§5).
+
 ## 1.9.0 — 2026-12-23 — Reading, steadier
 
 - After a page to the beat, a player who is behind sees the grade: any key goes on only

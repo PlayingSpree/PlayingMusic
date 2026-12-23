@@ -1,5 +1,6 @@
 // Test-only: one browser's saved data as two or more windows see it.
 
+import type { FileStore } from './fileStore'
 import type { KeyValueStore } from './kv'
 
 export interface FakeBrowser {
@@ -30,5 +31,21 @@ export function fakeBrowser(initial: Record<string, string> = {}): FakeBrowser {
         onChange: (key, listener) => void listeners.set(key, listener),
       }
     },
+  }
+}
+
+// Test-only: files kept in memory, refusing to save on demand.
+export function fakeFiles(
+  accepts: () => boolean = () => true,
+): FileStore & { data: Map<string, Uint8Array<ArrayBuffer>> } {
+  const data = new Map<string, Uint8Array<ArrayBuffer>>()
+  return {
+    data,
+    get: async (id) => data.get(id) ?? null,
+    put: async (files) => {
+      if (!accepts()) throw new Error('Full')
+      for (const [id, bytes] of files) data.set(id, bytes)
+    },
+    remove: async (ids) => ids.forEach((id) => data.delete(id)),
   }
 }

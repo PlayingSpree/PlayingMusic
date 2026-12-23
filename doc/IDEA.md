@@ -9,7 +9,8 @@ What's next, in order. Open tasks live in TickTick; this is the shape of the roa
 
 ## Under way
 
-- **Pieces** — practicing music somebody wrote, on the same follower.
+- **Pieces**, parts 2 to 4 — the hard bars, playing in time, and options. Adding a piece and
+  playing it at your own pace is in (PIANO.md §6.9).
 
 ## Small, any time
 

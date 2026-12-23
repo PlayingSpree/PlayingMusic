@@ -5,7 +5,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { PianoSettings } from '../piano/components/PianoSettings'
 import { startMidi } from '../piano/midiInput'
-import { appStorage as pianoStorage } from '../piano/storage'
+import {
+  appStorage as pianoStorage,
+  pieceFiles,
+  piecesStorage,
+} from '../piano/storage'
 import { MelodiesSettings } from '../melodies/components/MelodiesSettings'
 import { appStorage as melodiesStorage } from '../melodies/storage'
 import { MAX_GOAL_MINUTES } from '../shared/appState'
@@ -73,7 +77,7 @@ function GoalSection() {
       <div>
         <b className="text-base">Daily goal</b>
         <div className="text-xs text-ink-muted">
-          Chords, scales, reading and melodies all count
+          Chords, scales, reading, pieces and melodies all count
         </div>
       </div>
       <Stepper
@@ -104,7 +108,7 @@ function VolumeSection() {
       <Slider label="Note volume" value={volume} onChange={setVolume} />
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-ink-muted">
-          The notes the app plays for you, in Ear, Reading and Melodies
+          The notes the app plays for you, in Ear, Reading, Pieces and Melodies
         </span>
         <RaisedButton size="sm" onClick={() => playNotes(TEST_CHORD)}>
           ▶ Test
@@ -121,18 +125,21 @@ function BackupSection() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [parsed, setParsed] = useState<AppBackupResult | null>(null)
   const [writeFailed, setWriteFailed] = useState(false)
+  const [piecesLeftOut, setPiecesLeftOut] = useState(false)
+  const [restoring, setRestoring] = useState(false)
 
-  const backUp = () => {
+  const backUp = async () => {
     const now = new Date()
-    void saveFile(
-      exportAppBackup(
-        appStore.getState(),
-        pianoStorage.state,
-        melodiesStorage.state,
-        now,
-      ),
-      `playingmusic-backup-${localDateKey(now)}.json`,
+    const { json, complete } = await exportAppBackup(
+      appStore.getState(),
+      pianoStorage.state,
+      melodiesStorage.state,
+      piecesStorage.state,
+      pieceFiles,
+      now,
     )
+    setPiecesLeftOut(!complete)
+    await saveFile(json, `playingmusic-backup-${localDateKey(now)}.json`)
   }
 
   const onFile = async (file: File | undefined) => {
@@ -141,9 +148,13 @@ function BackupSection() {
     setParsed(parseAppBackup(await file.text()))
   }
 
-  const restore = (backup: AppBackup) => {
-    if (restoreBackup(backup)) window.location.reload()
-    else setWriteFailed(true)
+  const restore = async (backup: AppBackup) => {
+    setRestoring(true)
+    if (await restoreBackup(backup)) window.location.reload()
+    else {
+      setRestoring(false)
+      setWriteFailed(true)
+    }
   }
 
   return (
@@ -156,7 +167,7 @@ function BackupSection() {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <RaisedButton size="sm" onClick={backUp}>
+        <RaisedButton size="sm" onClick={() => void backUp()}>
           Back up everything
         </RaisedButton>
         <RaisedButton
@@ -178,6 +189,12 @@ function BackupSection() {
           }}
         />
       </div>
+      {piecesLeftOut && (
+        <p className="text-sm text-danger">
+          ✘ This browser can’t read your pieces right now, so the backup is
+          without them. Everything else is in it.
+        </p>
+      )}
       {parsed && !parsed.ok && (
         <p className="text-sm text-danger">✘ {parsed.error}</p>
       )}
@@ -189,7 +206,8 @@ function BackupSection() {
             <RaisedButton
               size="sm"
               className="border-danger! text-danger!"
-              onClick={() => restore(parsed.backup)}
+              disabled={restoring}
+              onClick={() => void restore(parsed.backup)}
             >
               Replace &amp; reload
             </RaisedButton>
@@ -212,7 +230,8 @@ function BackupSection() {
   )
 }
 
-function describeBackup({ exportedAt, piano, melodies }: AppBackup): string {
+function describeBackup(backup: AppBackup): string {
+  const { exportedAt, piano, melodies, pieces } = backup
   const when =
     exportedAt === null ? '' : ` from ${new Date(exportedAt).toLocaleString()}`
   const days = (count: number) => `${count} day${count === 1 ? '' : 's'}`
@@ -220,12 +239,13 @@ function describeBackup({ exportedAt, piano, melodies }: AppBackup): string {
     piano &&
       `chords, scales & reading: ${days(Object.keys(piano.dailyRecords).length)}`,
     melodies && `melodies: ${days(Object.keys(melodies.dailyRecords).length)}`,
+    pieces && `pieces: ${pieces.state.pieces.length}`,
   ].filter(Boolean)
   return `Backup${when} — ${parts.join(' · ')}.`
 }
 
 function describeRestore(backup: AppBackup): string {
-  const { piano, melodies } = backup
+  const { piano, melodies, pieces } = backup
   const goalNow = appStore.getState().goalMinutes
   const goal = restoredGoal(backup, goalNow, {
     piano: pianoStorage.state,
@@ -235,12 +255,14 @@ function describeRestore(backup: AppBackup): string {
     goal === goalNow ? '' : ` The daily goal becomes ${goal} min.`
   if (piano && melodies) {
     return (
-      'Restoring replaces all progress, settings and custom presets in this browser.' +
+      (pieces
+        ? 'Restoring replaces all progress, settings, custom presets and pieces in this browser.'
+        : 'Restoring replaces all progress, settings and custom presets in this browser. The file holds no pieces, so yours stay as they are.') +
       goalLine
     )
   }
   const sides = piano
-    ? 'Restoring replaces the Chords, Scales and Reading progress, settings and custom presets in this browser. Melodies stays as it is.'
-    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales and Reading stay as they are.'
+    ? 'Restoring replaces the Chords, Scales and Reading progress, settings and custom presets in this browser. Pieces and Melodies stay as they are.'
+    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales, Reading and Pieces stay as they are.'
   return sides + goalLine
 }

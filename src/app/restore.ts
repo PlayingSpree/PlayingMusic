@@ -2,9 +2,13 @@
 
 import {
   appStorage as pianoStorage,
+  pieceFiles,
+  piecesStorage,
   restoredState,
+  withNewIds,
   type AppStorage as PianoStorage,
   type PersistedState as PianoState,
+  type PiecesStorage,
 } from '../piano/storage'
 import {
   appStorage as melodiesStorage,
@@ -12,6 +16,7 @@ import {
   type PersistedState as MelodiesState,
 } from '../melodies/storage'
 import { appStore, goalMinutesNow } from '../shared/appStore'
+import type { FileStore } from '../shared/fileStore'
 import type { AppBackup } from './backup'
 
 // The goal a restore leaves. A separate app's file brings its own by the rule
@@ -32,19 +37,32 @@ export function restoredGoal(
     : previousGoal.goal
 }
 
-// All of it or none: when the second side's write fails (storage full), the
-// first goes back. Returns whether it landed; the caller then reloads the
-// page, since the stores took their copies at startup.
-export function restoreBackup(
+// All of it or none: when a write fails (storage full), the ones before it go
+// back. The pieces' files are saved first, beside the ones already here, and only
+// once the rest has landed do the old ones go. Returns whether it landed; the
+// caller then reloads the page, since the stores took their copies at startup.
+export async function restoreBackup(
   backup: AppBackup,
   piano: PianoStorage = pianoStorage,
   melodies: MelodiesStorage = melodiesStorage,
   setGoal: (minutes: number) => void = appStore.getState().setGoalMinutes,
   goalNow: number = goalMinutesNow(),
   setVolume: (volume: number) => void = appStore.getState().setNoteVolume,
-): boolean {
+  pieces: PiecesStorage = piecesStorage,
+  files: FileStore = pieceFiles,
+): Promise<boolean> {
+  const incoming = backup.pieces && withNewIds(backup.pieces)
+  // A browser that keeps no files can still take a backup that has none.
+  if (incoming !== null && incoming.files.size > 0) {
+    try {
+      await files.put(incoming.files)
+    } catch {
+      return false
+    }
+  }
   const pianoBefore = piano.state
   const melodiesBefore = melodies.state
+  const piecesBefore = pieces.state
   const goal = restoredGoal(backup, goalNow, {
     piano: pianoBefore,
     melodies: melodiesBefore,
@@ -52,13 +70,38 @@ export function restoreBackup(
   const landed =
     (backup.piano === null ||
       piano.replace(restoredState(backup.piano, pianoBefore))) &&
-    (backup.melodies === null || melodies.replace(backup.melodies))
+    (backup.melodies === null || melodies.replace(backup.melodies)) &&
+    (incoming === null ||
+      pieces.replace({
+        ...incoming.state,
+        // Like the MIDI device: the keyboard is this machine's.
+        keyboard: piecesBefore.keyboard ?? incoming.state.keyboard,
+      }))
   if (!landed) {
     if (backup.piano !== null) piano.replace(pianoBefore)
     if (backup.melodies !== null) melodies.replace(melodiesBefore)
+    if (incoming !== null) {
+      pieces.replace(piecesBefore)
+      await discard(files, [...incoming.files.keys()])
+    }
     return false
   }
   if (goal !== goalNow) setGoal(goal)
   if (backup.noteVolume !== null) setVolume(backup.noteVolume)
+  if (incoming !== null) {
+    await discard(
+      files,
+      piecesBefore.pieces.map(({ id }) => id),
+    )
+  }
   return true
+}
+
+// Files nothing points to any more. Left behind they cost space, nothing else.
+async function discard(files: FileStore, ids: readonly string[]) {
+  try {
+    await files.remove(ids)
+  } catch {
+    // Nothing to be done about it.
+  }
 }

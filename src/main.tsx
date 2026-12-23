@@ -11,9 +11,10 @@ import './index.css'
 import App from './app/App.tsx'
 import { startServiceWorker } from './shared/pwa'
 
-// localStorage is the only copy of the user's stats (DESIGN.md §5), and best-effort storage
-// can be evicted under disk pressure. Ask for persistent storage; Chrome grants
-// it silently for installed or well-used sites, and a refusal changes nothing.
+// The browser has the only copy of the user's stats and pieces (DESIGN.md §5),
+// and best-effort storage can be evicted under disk pressure. Ask for persistent
+// storage; Chrome grants it silently for installed or well-used sites, and a
+// refusal changes nothing.
 void navigator.storage?.persist?.().catch(() => false)
 
 startServiceWorker()

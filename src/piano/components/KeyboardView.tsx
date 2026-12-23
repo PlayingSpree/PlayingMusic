@@ -3,48 +3,19 @@ import { usePractice } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
 import { MODE_POLICY } from '../practice'
 import { pitchClass, scaleThumbNotes } from '../theory'
+import {
+  HAS_SHARP,
+  NO_NOTES,
+  rangeFor,
+  whiteKeys,
+  type Range,
+} from './keyboardRange'
 
 // On-screen keyboard (~3 octaves, PIANO.md §7) showing currently held notes
 // live, plus the §6.4 hint overlays. Every state pairs color with a shape:
 // held = filled dot, wrong = ✕, expected (reveal) = hollow ring, and for a
 // scale run (§6.6) played-so-far = ✓ and Learn's next key = ▲. A shown run's
 // thumb keys also carry a `1` above whichever of those they show.
-const LOW = 48 // C3
-const HIGH = 84 // C6
-
-const WHITE_PCS = new Set([0, 2, 4, 5, 7, 9, 11])
-// White pitch classes that have a black key a semitone above (C D F G A).
-const HAS_SHARP = new Set([0, 2, 5, 7, 9])
-
-interface Range {
-  low: number
-  high: number
-}
-
-const DEFAULT_RANGE: Range = { low: LOW, high: HIGH }
-
-function whiteKeys({ low, high }: Range): number[] {
-  const keys: number[] = []
-  for (let midi = low; midi <= high; midi++) {
-    if (WHITE_PCS.has(pitchClass(midi))) keys.push(midi)
-  }
-  return keys
-}
-
-// A run never folds — folding would scramble the very order being drilled
-// (§7.3) — so the drawn range widens to hold every note of it, out to whole
-// octaves (C to C) so the keyboard still reads as one.
-function rangeFor(run: readonly number[] | null): Range {
-  if (run === null || run.length === 0) return DEFAULT_RANGE
-  const min = Math.min(...run)
-  const max = Math.max(...run)
-  const low = Math.min(LOW, min - pitchClass(min))
-  const high = Math.max(HIGH, max + ((12 - pitchClass(max)) % 12))
-  return { low, high }
-}
-
-const NO_NOTES: ReadonlySet<number> = new Set()
-
 // Wrong marks win over held (the offending keys are usually still down when
 // the miss latches); a revealed key that gets played shows as plain held —
 // visible progress through the example voicing. On a run, Learn's next key
@@ -194,7 +165,7 @@ export function KeyboardView() {
   return <Keys range={range} marks={marks} thumbs={NO_NOTES} />
 }
 
-function Keys({
+export function Keys({
   range,
   marks,
   thumbs,

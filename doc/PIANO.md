@@ -93,18 +93,21 @@ this side. Version numbers below are PlayingChord's own, in
 ### Non-goals
 
 - No user accounts or server-side storage — everything (presets, custom voicing rules,
-  stats history, goals/streaks) runs client-side, persisted in `localStorage`. Moving
+  stats history, goals/streaks) runs client-side, persisted in the browser. Moving
   it between browsers is a manual JSON file: a library export for presets (§4) and a
   full backup for everything (§8). There is no automatic sync.
 - No melody training here — that is the Melodies side ([MELODIES.md](MELODIES.md)).
 - Scales are *recall* (knowing the notes of a key), not technique: fingering is shown but
   can't be seen over MIDI, so it is never judged, and neither is evenness (§3.6). Reading
   does judge rhythm (§6.8), because there it is written on the page.
+- No library of songs, and no editing of scores: the player brings the file (§6.9), and
+  whatever wrote it is where it gets changed.
 - No hand-split drills (e.g. "left hand plays the root, right hand plays the chord") — a
   single chord played anywhere on the keyboard. Scales likewise never check which hand
   plays them: a run's hand is *declared* by the player and kept apart in the stats
-  (§3.6), never verified. Hands-together scales are out of scope. Reading (§6.8) is the
-  exception: its pages are for both hands, though it doesn't check which one plays.
+  (§3.6), never verified. Hands-together scales are out of scope. Reading (§6.8) and
+  Pieces (§6.9) are the exceptions: their music is for both hands, though neither checks
+  which one plays.
 - No omitted-tone voicings (shell voicings, rootless voicings) — extended chords are
   drilled with all chord tones present (resolved, §9).
 - No non-MIDI input fallback — with no MIDI device connected the app shows a blocking
@@ -159,6 +162,11 @@ Reading (§6.8) has three of its own, and none of the above:
 - **Spot** — the notes on a page that start together, across both hands: what the player
   plays next.
 - **Level** — how hard its pages are, 1 to 10.
+
+Pieces (§6.9) shares *spot*, and has one:
+
+- **Piece** — music somebody wrote, added as a file and there to be played again. Never a
+  *song*, which is a mode (§6.5).
 
 Where a rule is about chords alone — voicings, inversions, Song mode — the spec says
 *chord*; where it holds for both kinds it says *item*.
@@ -1313,7 +1321,62 @@ least twice as often as the other one.
   computer that slept starts the page's count over.
 
 **What follows the player knows only a list of notes**, never the drawing, so anything else
-that shows written music can use it.
+that shows written music can use it. Pieces does.
+
+### 6.9 Pieces
+
+Music somebody wrote, from a file, practiced on its own score. Where Reading never shows a
+page twice, a piece is meant to come back. It has its own tab on Home (§7.1), and like
+Reading no preset, unlocking, combo or Daily leg. It gives **no grade**: its minutes count
+toward the goal (§7.6), and nothing else is recorded.
+
+**A piece is a MusicXML file** (`.mxl`, `.musicxml`, `.xml`), which MuseScore and most other
+programs export. A MuseScore file or a PDF is answered with how to export one; anything else
+is refused and adds nothing.
+
+- It is **named after its file**. The title inside is *Untitled score* more often than not.
+- A second file of the same name asks whether to replace the first. What was picked for the
+  piece stays when the number of bars does.
+- With several instruments the piano's is asked for, once, and the others aren't drawn.
+
+**A file is somebody else's data.** The score library takes text that is no XML for a web
+address and fetches it, which would send a file's contents out of the browser, and it draws
+notes in any color the file names, an address included. So only XML reaches it
+(`practice/pieces/file.ts`), and the colors are taken out first (`components/engrave.ts`).
+Opening a file never causes a request. The app also unpacks an `.mxl` itself
+(`practice/pieces/mxl.ts`) and stops at the size of any score, since a small zip can hold
+gigabytes.
+
+**It waits for the player.** A blue band marks the notes to play now, in both hands, and
+moves on once all of them are down (`practice/pieces`, over the follower of §6.8). There is
+no clock, and the first key played is already the first note.
+
+- The **written octave**, in any order, by either hand. How long a note is held isn't
+  judged, nor is the pedal.
+- A wrong key is a slip: an ✕ lands on the staff where that key would be written, and the
+  band stays. The **3rd slip** at a spot lights the right keys on the on-screen keyboard, as
+  on a scale run (§6.4). Played notes turn green.
+- A **tied** note needs no second press.
+- A **quarter tone** is the nearest key, and a bar written as a repeat of the one before (%) is
+  drawn as its notes.
+- **Grace notes and trills** are drawn, not required, and playing them is no slip. A trill's
+  keys are free from its note to the one it runs into, a whole tone either way.
+- A chord **wider than an octave** in one hand, or marked to be rolled, may be let go as it
+  is rolled: with the pedal down nobody holds it.
+- Every bar comes **once, in the order of the page**; repeats aren't played out.
+
+**Notes past the keyboard.** Reading keeps to 49 keys; a piece somebody wrote may not, and
+the band would wait for a key that isn't there. The first piece to go past C2–C6 asks how many
+keys the player has. Notes beyond those are drawn, not required, and the app plays them as
+the band goes by. The answer is the keyboard's, not the piece's, and can be changed on Home.
+
+***Listen*** plays the piece as written, at its own tempo (80 where the file has none) and the
+Note volume, until it is over, stopped, or a key goes down. A trill sounds as its plain note.
+
+**The library** is OpenSheetMusicDisplay, for this alone: Reading draws its own pages with
+VexFlow (§2), but laying out any score there is takes a program of its own. It is 1.5 MB and
+fetched when the tab is opened. What it knows is read out once into a plain list of notes, so
+nothing else depends on it.
 
 ---
 
@@ -1340,7 +1403,8 @@ outright. The same holds for scale runs (§6.6) and chords by ear (§6.7): which
 judges a prompt follows from the prompt, not from the mode.
 
 **Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
-no sheet, mode or preset. The rest of this section is about Chords and Scales.
+no sheet, mode or preset. **Pieces** has a Stage and no Report (§6.9). The rest of this
+section is about Chords and Scales.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
 on Home (§7.1). Every screen below that shows a pool, a preset, a mode or a record
@@ -1365,7 +1429,7 @@ The entry screen — the app boots here, not into practice. The no-device gate
 (§6.1) doesn't block Home/Progress/Settings; it appears when a session starts.
 
 - **The frame is the app's** (DESIGN.md §2): the top bar, the goal card with the streak
-  and the last 14 days, and the **Chords | Scales | Reading | Melodies** switch. The switch's
+  and the last 14 days, and the **Chords | Scales | Reading | Pieces | Melodies** switch. The switch's
   Chords and Scales are this side's: persisted, so Home reopens on the one last used,
   and each remembers **its own active preset**, so switching is never a preset change
   in disguise. It lives on Home only: a session runs on one side, the sheet stays on
@@ -1406,6 +1470,10 @@ The entry screen — the app boots here, not into practice. The no-device gate
   **Change**, how many new pages (3/5/10/∞, default 5), the three switches, and **Start**. Before
   a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
   Reading's own **Progress**. Daily isn't shown, since Reading is no part of it.
+- **Pieces** lists the player's pieces (§6.9): the one played last on top with **Continue**,
+  the others below with **Open**, and behind ⋯ on each **Remove**, which asks first. **Add a
+  piece** picks a file, as does dropping one anywhere on the page, and its score opens
+  straight away. No sheet and no length: a piece is as long as it is.
 - **Daily card**: a slim full-width card at the top, the same on Chords and on
   Scales, since Daily spans both (§5.3). It shows the cap and both legs as they stand today —
   `Chords 5 min · 12 passed`, `2 of 5 min left`, `✓ 5 min done`, or why a leg
@@ -1686,9 +1754,18 @@ counts a new progression in).
   not the same feat. There is no separate live stats panel — session stats surface in
   the Report.
 
+- **Pieces' Stage** (§6.9) is the score, the bar it has got to, *Start over*, *Listen* and
+  **End**, with the on-screen keyboard at the foot, as wide as the piece needs and never
+  folded. The score scrolls itself, a line at a time, since a page that moves with every note
+  can't be read. Nothing of the file's title or composer is drawn, for the height they take.
+  No device blocks it (§6.1): the score opens and *Listen* plays, and what playing needs
+  stands where the keyboard would.
+
 ### 7.4 Report (end of session)
 
-Every session ends here, full-screen (replacing the Draft-v5 summary modal).
+Every session ends here, full-screen (replacing the Draft-v5 summary modal), but for a
+piece's (§6.9): with nothing graded there is nothing to report, so its end offers to play it
+again or go Home, and **End** goes straight there.
 Stat definitions carry over unchanged: *accuracy* = prompts answered correctly
 on the first attempt ÷ prompts (Learn-mode prompts excluded);
 *time-to-correct* = prompt shown → correct match, retries included; Song bars
@@ -1862,8 +1939,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
 
 ### 7.6 Goals, streaks & settings
 
-- **Goals & streaks** are the whole app's (DESIGN.md §3): chords, scales and melodies
-  meet one goal and keep one streak. What this side counts as **active minutes** is any
+- **Goals & streaks** are the whole app's (DESIGN.md §3): chords, scales, reading, pieces
+  and melodies meet one goal and keep one streak. What this side counts as **active minutes** is any
   playing: the gaps between held-note changes, up to 30 seconds each, in a session or
   not. Shown on Home, in the Report's goal line, and detailed in Progress.
 - **Voicing builder** (settings): dedicated form UI to compose a custom `VoicingRule`
@@ -1984,6 +2061,11 @@ rhythm, beats, time, and tries and right answers for each reading skill). By lev
 8 have nothing to compare. Sums rather than grades, so any span can be graded again. Absent
 reads as never having read a page.
 
+**Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
+version: each one's name, number of bars and instrument, when it was last opened, and the
+keyboard's size. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+but the day's active minutes.
+
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this
 side's part of the file works as it does. *Back up everything* saves the whole persisted
 state as one JSON file. *Restore backup* shows
@@ -2049,4 +2131,9 @@ specified in this document — track it separately (e.g. an issue tracker).
    none is kept. It grades rhythm where scales don't grade evenness: a scale has no written
    rhythm to miss, and a page does. The player's own pulse rather than a metronome, because
    a first reading has to be allowed to be slow. Practicing music somebody wrote is a
-   different thing, where the piece is meant to come back.
+   different thing, where the piece is meant to come back: Pieces (§6.9).
+8. **Practicing a piece** — *resolved: a tab of its own that waits for the player and grades
+   nothing (§6.9).* Only a file has notes in it, so a PDF or a photo is out, and MusicXML is
+   what every notation program writes. No letter grade, because a piece isn't sampled like a
+   chord or a page: it is played until it goes well, and the player hears when that is. It
+   stays out of Daily, which deals what was passed, and nothing here is passed.
