@@ -24,6 +24,7 @@ import {
   soundLabel,
   type HandStanding,
   type HeardSound,
+  type Side,
 } from '../practice'
 import { voicingLibrary } from '../theory'
 import { allDays, useApp } from '../../shared/appStore'
@@ -104,9 +105,9 @@ export function ProgressView({
     const allRows = allComboRows(comboStats, library)
     const rows = allRows.filter((row) => comboKeyBucket(row.key) === side)
     const combos = rows.map((row) => row.combo)
-    // The two hands side by side (§7.5) — scales only, and only once a run
-    // has been played, so a page with no runs doesn't show two empty cards.
-    const standings = side === 'scales' ? handStandings(rows) : []
+    // The two hands side by side (§7.5), once something was played for one, so
+    // a page with nothing by hand doesn't show two empty cards.
+    const standings = handStandings(rows)
     const stats = new PersistedComboStats(appStorage)
     const allRecords = Object.values(dailyRecords)
     // The goal, the streak and its calendar are the whole app's (DESIGN.md
@@ -197,7 +198,11 @@ export function ProgressView({
             {data.hands !== null && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {data.hands.map((standing) => (
-                  <HandCard key={standing.hand} standing={standing} />
+                  <HandCard
+                    key={standing.hand}
+                    side={side}
+                    standing={standing}
+                  />
                 ))}
               </div>
             )}
@@ -263,10 +268,17 @@ export function ProgressView({
   )
 }
 
-// One hand's scale runs at a glance (§7.5): how many are at the pass bar out
-// of how many played, and the recent first-try share. Two of these side by
+// What a hand has played, in the side's words. A chord counts once per voicing
+// it was asked in, so for chords the figure names no unit.
+const HAND_WORDS: Record<Side, { played: string; none: string }> = {
+  chords: { played: 'played', none: 'Nothing played yet' },
+  scales: { played: 'runs', none: 'No runs played yet' },
+}
+
+// One hand's chords or scale runs at a glance (§7.5): how many are at the pass
+// bar out of how many played, and the recent first-try share. Two of these side by
 // side are the point — the gap between hands is what the page is showing.
-function HandCard({ standing }: { standing: HandStanding }) {
+function HandCard({ side, standing }: { side: Side; standing: HandStanding }) {
   const { hand, played, passing, recentFirstTry } = standing
   return (
     <Card className="flex items-center gap-4 px-4 py-3">
@@ -274,14 +286,17 @@ function HandCard({ standing }: { standing: HandStanding }) {
         {handLabel(hand)}
       </span>
       {played === 0 ? (
-        <span className="text-sm text-ink-muted">No runs played yet</span>
+        <span className="text-sm text-ink-muted">{HAND_WORDS[side].none}</span>
       ) : (
         <>
           <div>
             <SectionLabel className="text-xs">D or better</SectionLabel>
             <div className="text-[22px] font-extrabold">
               {passing}
-              <span className="text-base text-ink-muted"> / {played} runs</span>
+              <span className="text-base text-ink-muted">
+                {' '}
+                / {played} {HAND_WORDS[side].played}
+              </span>
             </div>
           </div>
           <div>

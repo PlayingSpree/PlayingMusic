@@ -16,6 +16,7 @@ import {
   type DisplayGrade,
 } from '../practice'
 import { EarLine } from './EarLine'
+import { HandTag } from './HandControls'
 import { MODE_LABELS, START_LABEL } from './modes'
 import { SongLine } from './SongLine'
 import { SongsByEarLine } from './SongsByEarLine'
@@ -137,6 +138,19 @@ export function PianoHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [presetId, diatonicKey, progress, customRules],
   )
+
+  // The hands the letters in the row are for (§3.3): none on Any, nor in a
+  // preset no single hand can play. A new hand's row starts blank, which must
+  // not read as something lost, so it is said while a passed chord has none.
+  const hands = useMemo(
+    () =>
+      side === 'chords' ? resolveAppPool(presetId, diatonicKey).hands : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [side, presetId, diatonicKey, progress, customRules],
+  )
+  const handUnplayed =
+    hands.length > 0 &&
+    inPlay.chips.some((chip) => chip.passed && chip.grade === null)
 
   // What daily practice would deal (§5.3), across every preset of both
   // sides, and how much of each leg today has already played — read from the
@@ -277,6 +291,10 @@ export function PianoHome({
         <div className="mt-1 flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <SectionLabel>In play</SectionLabel>
+            {/* The letters below are these hands' own (§3.3). */}
+            {hands.map((hand) => (
+              <HandTag key={hand} hand={hand} />
+            ))}
             <button
               type="button"
               className={cx(
@@ -330,6 +348,14 @@ export function PianoHome({
               </Chip>
             )}
           </div>
+          {handUnplayed && (
+            <p className="text-[13px] text-ink-muted">
+              {hands.length > 1
+                ? 'Graded for each hand: no letter until one has played the chord.'
+                : `Graded for your ${hands[0] === 'lh' ? 'left' : 'right'} hand: no letter until it has played the chord.`}{' '}
+              What you passed stays passed, and your earlier grades are kept.
+            </p>
+          )}
           {editing && (
             <p className="text-[13px] text-ink-muted">
               Set a {noun(side, 1)} aside to stop it being dealt — it also stops

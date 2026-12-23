@@ -22,6 +22,15 @@ export function scaleHandsOf(pick: ScaleHandPick): readonly Hand[] {
   return pick === 'both' ? ['rh', 'lh'] : [pick]
 }
 
+// Chord hand (§3.3): the same pick for chords, plus `any`, the default: no hand
+// said, so nothing is kept apart.
+export const CHORD_HAND_PICKS = ['any', ...SCALE_HAND_PICKS] as const
+export type ChordHandPick = (typeof CHORD_HAND_PICKS)[number]
+
+export function chordHandsOf(pick: ChordHandPick): readonly Hand[] {
+  return pick === 'any' ? [] : scaleHandsOf(pick)
+}
+
 // Tunable practice behavior (PIANO.md §6.2, §6.3): the two matcher toggles
 // plus the two lifecycle delays. Lives in practice/ so the lifecycle machine
 // stays pure; the store layer owns persistence (plain localStorage for now,
@@ -77,6 +86,8 @@ export interface PracticeSettings extends MatchSettings {
   songKeyMoves: boolean // a new key after each phrase, saved as songKey
   songChordCount: number // 2–4 random chords per progression
   songShowExample: boolean // overlay each bar's example voicing, Learn-style
+  // Chord hand (§3.3) — set in the session sheet as well as Settings.
+  chordHand: ChordHandPick
   // Scale hand (§6.6) — set in the session sheet as well as Settings.
   scaleHand: ScaleHandPick
   // Shows the run's fingering (§6.6, §7.3): the prompt's fingering line —
@@ -107,6 +118,7 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
   songKeyMoves: true,
   songChordCount: 4,
   songShowExample: true,
+  chordHand: 'any',
   scaleHand: 'rh',
   scaleFingeringShown: true,
 }
@@ -169,6 +181,12 @@ function asChordNameSize(
 function asScaleHand(value: unknown, fallback: ScaleHandPick): ScaleHandPick {
   return SCALE_HAND_PICKS.includes(value as ScaleHandPick)
     ? (value as ScaleHandPick)
+    : fallback
+}
+
+function asChordHand(value: unknown, fallback: ChordHandPick): ChordHandPick {
+  return CHORD_HAND_PICKS.includes(value as ChordHandPick)
+    ? (value as ChordHandPick)
     : fallback
 }
 
@@ -268,6 +286,7 @@ export function sanitizeSettings(value: unknown): PracticeSettings {
       defaults.songChordCount,
     ),
     songShowExample: asBoolean(raw.songShowExample, defaults.songShowExample),
+    chordHand: asChordHand(raw.chordHand, defaults.chordHand),
     scaleHand: asScaleHand(raw.scaleHand, legacyScaleHand(raw)),
     scaleFingeringShown: asBoolean(
       raw.scaleFingeringShown,

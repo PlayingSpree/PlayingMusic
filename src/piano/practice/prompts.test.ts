@@ -97,6 +97,18 @@ describe('scale prompts (§3.4, §3.6)', () => {
     })
   })
 
+  it('labels a chord’s hand after its voicing, where it was asked for one', () => {
+    const chord = { root: 0, typeId: 'maj', voicingId: 'any' } as const
+    const inverted = { ...chord, voicingId: 'first-inversion' }
+    expect(comboLabel(chord)).toBe('C maj')
+    expect(comboLabel({ ...chord, hand: 'lh' })).toBe('C maj — LH')
+    expect(comboLabel({ ...inverted, hand: 'rh' })).toBe(
+      'C maj — 1st Inversion · RH',
+    )
+    expect(createPrompt({ ...chord, hand: 'lh' }).hand).toBe('lh')
+    expect(createPrompt(chord)).not.toHaveProperty('hand')
+  })
+
   it('carries the combo’s hand onto the prompt', () => {
     expect(createPrompt(dMajor('up-2', 'lh')).hand).toBe('lh')
     expect(createPrompt(dMajor('block')).hand).toBeNull()

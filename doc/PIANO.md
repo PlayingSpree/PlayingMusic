@@ -105,11 +105,11 @@ this side. Version numbers below are PlayingChord's own, in
 - No library of songs, and no editing of scores: the player brings the file (§6.9), and
   whatever wrote it is where it gets changed.
 - No hand-split drills (e.g. "left hand plays the root, right hand plays the chord") — a
-  single chord played anywhere on the keyboard. Scales likewise never check which hand
-  plays them: a run's hand is *declared* by the player and kept apart in the stats
-  (§3.6), never verified. Hands-together scales are out of scope. Reading (§6.8) and
-  Pieces (§6.9) are the exceptions: their music is for both hands, though neither checks
-  which one plays.
+  single chord played anywhere on the keyboard. Which hand plays is never checked: a
+  chord's or a run's hand is *declared* by the player and kept apart in the stats
+  (§3.3, §3.6). Hands-together scales are out of scope. Reading (§6.8) and Pieces (§6.9)
+  are the exceptions: their music is for both hands, though neither checks which one
+  plays.
 - No omitted-tone voicings (shell voicings, rootless voicings) — extended chords are
   drilled with all chord tones present (resolved, §9).
 - No non-MIDI input fallback — with no MIDI device connected the app shows a blocking
@@ -146,8 +146,8 @@ spec and the code mean exactly these by them. The UI never says *item*: it says
 - **Item** — one chord (root + chord type, §3.2) or one scale (root + scale type,
   §3.6; an arpeggio is a scale type): an entry in a preset's pool. It is what unlocks, passes, is
   set aside and is picked for a learn set (§5.1–§5.4).
-- **Combo** — an item played one way: `(root, chord type, voicing rule)` or
-  `(root, scale type, shape, hand)`, one per voicing — or per shape and hand dealt —
+- **Combo** — an item played one way: `(root, chord type, voicing rule)`, with a hand
+  if the player named one (§3.3), or `(root, scale type, shape, hand)`, one per voicing — or per shape and hand dealt —
   its preset lists. A chord asked **by ear** (§6.7) is a combo of its own beside the
   one asked by name, as each hand is for a scale. Stats, grades and weights are kept
   per combo (§5); an item's grade is its worst combo's (§5.1).
@@ -248,6 +248,28 @@ Matching is exact — held notes, sorted ascending, must equal the resolved
 left-hand-then-right-hand pitch-class sequence — but octave placement is free (§6.3).
 
 Omitted-tone primitives (`omittedDegrees` etc.) are **out of scope** — resolved in §9.
+
+**Hand.** A chord can be practiced for one hand, *declared, never checked*, as a run is
+(§3.6). The **Chord hand** setting is Any / RH / LH / Both, default **Any**: no hand said,
+nothing kept apart, and so nothing to pick for a player who doesn't care. Naming one makes
+the hand part of the combo: C maj for the left hand has its own stats, grade and weight,
+the prompt says which hand it wants (§7.3), and *Both* asks each chord once per hand, so
+the slower one comes up more.
+
+- **Records that name no hand stay just that.** Every one from before hands could be named
+  is one of them, and it is what Any goes on using. A hand starts with no history, and the
+  old results are never copied to it. A right-hand run took over the old scale records
+  because the fingering shown then was the right hand's; for chords nobody ever said, and
+  either hand would be a guess.
+- **Passing, unlocking and setting aside stay per chord.** What is passed stays passed
+  whichever hand is picked. A chord still new passes on the hands being dealt, as a scale
+  does (§5.1). An unlock queue per hand would mean passing everything again.
+- **A voicing one hand can't hold has no hand**, and is asked once whatever the setting
+  says: a pattern, which spells out both hands already, a rule wider than an octave
+  (`open`), and a chord of more than five notes.
+- **Learn, Free and Daily ask for the hand; Song and the two by ear don't.** In a song
+  the hands share the work, so a hand picked for a drill would file its bars wrongly (§6.5).
+  Ear and Songs by ear are about the sound. All three record as they do on Any.
 
 ### 3.4 Prompt (what the user is asked to play)
 
@@ -517,7 +539,7 @@ move *everything*, stats included, use the full backup instead (§8).
 ## 5. Random Generation
 
 - A preset's pool expands to **combos** of (chord × voicingId). Stats are keyed per combo
-  — `(root, typeId, voicingId)` — so missing "C maj7, 2nd inversion" doesn't up-weight
+  — `(root, typeId, voicingId)`, plus the hand if one is named (§3.3) — so missing "C maj7, 2nd inversion" doesn't up-weight
   root-position C maj7 (§8). A scale preset's pool expands the same way, to
   `(root, scaleType, shape, hand)` combos — each run shape once per hand the Scale
   hand setting deals, `block` once (§3.6). Everything below — score, window,
@@ -632,8 +654,7 @@ items at a time, flashcard-style, instead of the whole pool at once:
   **worst** combo's grade, the same figure Home's In play row shows, so an item
   can't read red there and pass
   here; combos with no history yet don't count against it, and only the combos
-  the preset deals are folded — for a scale, the hands the Scale hand setting
-  deals (§3.6). Passing is a **latch** —
+  the preset deals are folded: of the hands, those its hand setting deals (§3.3, §3.6). Passing is a **latch** —
   an item whose grade later falls back to F stays passed and its unlock stays
   open, since the unlock queue is a ratchet and the live grade is reported
   elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear and daily
@@ -1072,7 +1093,7 @@ chord, and is clamped to the pool's distinct chords when the pool is smaller. A
 **diatonic** pool keeps its musical shape: the progression always **starts on I** and
 **excludes vii°**, with the rest uniform-random; any other pool is drawn
 uniform-random throughout. Voicing, here and in a real progression, is always the `any`
-rule regardless of the preset's voicing rules — voicing constraints under tempo are out of scope for now. The weighted
+rule regardless of the preset's voicing rules, and of no hand (§3.3) — voicing constraints under tempo are out of scope for now. The weighted
 queue of §5 is not used.
 
 **Timing.** One chord per bar, fixed at **4 beats**; tempo is a BPM setting (default
@@ -1540,6 +1561,11 @@ The entry screen — the app boots here, not into practice. The no-device gate
   brings it back, a locked one unlocks early (saying how many open with it).
   Behind a toggle because the row is read every session and edited rarely: a
   chip that benched a chord on a stray click would be a trap in a row you scan.
+  With a chord hand named (§3.3) the row is headed by it (*In play* `LH`), since its letters
+  are then that hand's: a passed chord that hand hasn't played shows none. While one does, a
+  line under the row says so, and that what was passed and graded before is kept: on the first
+  pick every letter goes at once, which reads as progress lost. Where no chord of the preset
+  is asked of a hand, neither shows.
   Then the **mode selector** (Learn /
   Free / Song / Ear / Songs by ear — the Scales side has neither Song, which drills chord
   transitions, §6.5, nor the two by ear, §6.7)
@@ -1608,6 +1634,8 @@ session config, so they take effect as they're set.
   behind. Ear has none, only its line of what it will play
   (§6.7); **Start** is unavailable while it can't run. Songs by ear has *Songs with*, a chip
   per step, saved as it is picked.
+  Learn and Free have a *Hand* row (Any / RH / LH / Both, §3.3), with a line on what the
+  pick means once it isn't Any, or that the preset's chords take both hands.
   On the Scales side a *Hand* row (RH / LH / Both) and a *Show fingering* toggle
   (§6.6) sit under the mode in every mode — like Song's settings persisted
   preferences, set as they're picked.
@@ -1764,7 +1792,9 @@ counts a new progression in).
     song as four chips that fill in with numeral and name (§6.7). No staff.
 - **Prompt area**: chord name large and readable from a distance, size configurable in
   settings (small/medium/large/extra-large, default large); the voicing being drilled
-  as a text label (omitted for the `any` rule); the `example` voicing on a grand staff
+  as a text label (omitted for the `any` rule), led by a **hand** tag (`RH` / `LH`) when the
+  chord is asked of one (§3.3), and every label of it elsewhere ends in the hand too ("C maj
+  — LH"); the `example` voicing on a grand staff
   (§3.4) whenever the staff setting is on, in either mode — optionally in the chord
   root's key (key signature setting, §3.5) — off by default keeps name+keyboard-only
   practice first-class for users who don't read notation. Beside the name, the
@@ -1962,12 +1992,12 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   practiced — shared, since they come from the shared goal and active minutes —
   and total prompts, the side's own. Everything below the header is the side's
   own too, chord stats included.
-- **By hand** (Scales only, once a run has been played): a card per hand, RH
-  beside LH — how many of that hand's runs grade D or better out of how many it
+- **By hand** (once something has been played for a hand): a card per hand, RH
+  beside LH — how many of that hand's chords or runs grade D or better out of how many it
   has played, and the first-try share of their recent reps. Side by side is the
   point: the gap between the hands is what a player can't see from one list of
-  combos, and what the Scale hand setting's *Both* is there to close (§3.6).
-  `block` has no hand and isn't counted.
+  combos, and what a hand setting's *Both* is there to close (§3.3, §3.6).
+  What names no hand isn't counted.
 - **By ear** (Chords only, once an Ear prompt has been played): the first-try share of each
   chord type's recent reps, over all its bass notes (§6.7). The one place on the page for
   chords by ear: the header's Total prompts, the charts, the lists and the chord stats
@@ -2060,7 +2090,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   daily split between its chord and scale legs,
   new items at once 1–5 (§5.1's learning window, default 3),
   circle-of-fifths unlock order on/off (§5.1), new unlocks wait
-  for the next session on/off (§5.1, default on), scale hand RH / LH / Both and
+  for the next session on/off (§5.1, default on), chord hand Any / RH / LH / Both (§3.3;
+  also in the session sheet), scale hand RH / LH / Both and
   show scale fingering on/off (§6.6; both also in the session sheet). (Mode sub-settings —
   worst-chords-only, the learn set, everything of Song's — live in the session sheet, §7.2, not the settings panel; the
   session length lives there too.) Doubling and strict extra notes are chord
@@ -2152,6 +2183,14 @@ Songs by ear (§6.7) add two things, without a migration: a field with the step 
 the misses of the last songs at that step and each numeral's last ten results, and an optional
 **`songsByEar`** bucket in the daily record, like Ear's.
 
+Chord hands extend them the same way:
+
+- **Chords asked of a hand** take an `rh:` or `lh:` prefix on the chord's key
+  (`lh:<root>:<typeId>:<voicingId>`). A key without one names no hand (§3.3), as all did
+  before, so nothing is rewritten. Unlike a run's, the right hand is spelled out too.
+- They count in the day's **chord** counters, like any chord by name.
+- **Settings** gain `chordHand`; absent reads as Any.
+
 The player's own progressions (§6.5) are a list beside the custom presets, absent reading as
 none, again without a migration. A broken one is dropped whole and the rest stay. The picked
 one is an id among Song's settings; when it is gone, Song plays the default. They are in the
@@ -2220,9 +2259,10 @@ specified in this document — track it separately (e.g. an issue tracker).
    So the player declares the hand (the Scale hand setting), each hand's runs are
    their own combos, and the existing machinery does the encouraging: *Both* lets
    the weighting deal the weaker hand more, the pass waits for both hands, and
-   Progress sets them side by side (§7.5). Scales first; chords are expected to
-   follow on the same axis. This doesn't reopen hand-split drills (§1): a hand
-   says who plays the whole run, not how it is divided.
+   Progress sets them side by side (§7.5). Chords follow on the same axis, but with
+   *no hand said* as the default (§3.3): most chord practice doesn't care, and the records
+   from before hands belong to neither. This doesn't reopen hand-split drills (§1): a hand
+   says who plays the whole run or chord, not how it is divided.
 6. **Chords by ear** — *resolved: a mode of the Chords side (§6.7).* It was a non-goal
    while practice was only about notation. Playing songs by ear needs chords known by
    sound, and the keyboard, the pools and the grades to train that were already here.

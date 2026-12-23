@@ -3067,7 +3067,7 @@ describe('practiceStore — sides (§7.1)', () => {
     expect(stats.get(lhKey)?.attempts).toBe(1)
 
     scaleHand = 'rh'
-    store.getState().refreshScaleHand()
+    store.getState().refreshHand('scales')
     const next = store.getState().prompt
     if (next?.kind !== 'scale') throw new Error('Expected a scale prompt')
     expect(next.hand).toBe('rh')

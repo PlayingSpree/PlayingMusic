@@ -6,6 +6,7 @@ import {
   MIN_SONG_TEMPO_BPM,
   sanitizeSettings,
   scaleHandsOf,
+  chordHandsOf,
 } from './settings'
 
 describe('sanitizeSettings', () => {
@@ -84,6 +85,7 @@ describe('sanitizeSettings', () => {
       songKeyMoves: false,
       songChordCount: 3,
       songShowExample: false,
+      chordHand: 'lh',
       scaleHand: 'both',
       scaleFingeringShown: false,
     }
@@ -242,6 +244,18 @@ describe('sanitizeSettings', () => {
     })
     expect(next).toMatchObject({ scaleHand: 'both', scaleFingeringShown: true })
     expect(next).not.toHaveProperty('scaleThumbHand')
+  })
+
+  it('says no hand for chords until one is picked, whatever scales use', () => {
+    expect(sanitizeSettings({ scaleHand: 'lh' }).chordHand).toBe('any')
+    expect(sanitizeSettings({ scaleThumbHand: 'lh' }).chordHand).toBe('any')
+    for (const hand of ['any', 'rh', 'lh', 'both']) {
+      expect(sanitizeSettings({ chordHand: hand }).chordHand).toBe(hand)
+    }
+    expect(sanitizeSettings({ chordHand: 'left' }).chordHand).toBe('any')
+    expect(chordHandsOf('any')).toEqual([])
+    expect(chordHandsOf('lh')).toEqual(['lh'])
+    expect(chordHandsOf('both')).toEqual(['rh', 'lh'])
   })
 
   it('deals one hand, or both', () => {

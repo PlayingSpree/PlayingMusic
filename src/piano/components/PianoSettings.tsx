@@ -22,7 +22,7 @@ import { practiceStore } from '../store/practiceStore'
 import { DevicePicker } from './DevicePicker'
 import { VoicingBuilder } from './VoicingBuilder'
 import { PresetEditor } from './PresetEditor'
-import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
+import { ChordHandChips, FingeringToggle, ScaleHandChips } from './HandControls'
 import { Card, Chip, Stepper, Toggle } from '../../shared/ui/ui'
 import { saveFile } from '../../shared/ui/saveFile'
 import { cx } from '../../shared/ui/cx'
@@ -190,6 +190,9 @@ function NotationSection() {
             </Chip>
           ))}
         </div>
+      </Row>
+      <Row label="Chord hand">
+        <ChordHandChips />
       </Row>
       <Row label="Scale hand">
         <ScaleHandChips />

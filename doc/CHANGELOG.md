@@ -9,6 +9,21 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.13.0 — 2026-12-23 — A hand for chords
+
+- **Hand** for chords: Any, RH, LH or Both, in the session sheet and in Settings. It starts
+  on Any, where nothing changes (PIANO.md §3.3).
+- With a hand picked, the prompt names it and its results are kept on their own: Home's
+  letters, the lists, the chord stats and the Report. Both asks each chord once per hand.
+  Home says so while a passed chord has no letter from that hand.
+- What is passed, unlocked or set aside stays so, whichever hand is picked. Results from
+  before stay under Any and count for neither hand.
+- Learn, Free and Daily ask for the hand. Song, Ear and Songs by ear don't, nor does a
+  voicing that takes two.
+- Progress shows the two hands side by side for chords too (§7.5).
+- A hand picked in another window, for chords or scales, is asked for here too, and *Worst
+  chords only* follows the hand just picked.
+
 ## 1.12.0 — 2026-12-23 — Songs by ear
 
 - **Songs by ear**, a new mode on the Chords side: a hidden song of four chords in a named

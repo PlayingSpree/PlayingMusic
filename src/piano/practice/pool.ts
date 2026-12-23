@@ -19,6 +19,7 @@
 import {
   comboKey,
   isScaleCombo,
+  withoutHands,
   type ChordCombo,
   type Combo,
   type ScaleCombo,
@@ -240,7 +241,7 @@ export class Pool {
   // that share a bass note with another.
   get ear(): EarOffer {
     this.#ear ??= earOffer(
-      this.combos,
+      withoutHands(this.combos),
       passedChordKeys(this.chordOrder, this.progressRecord),
       this.#voicings,
     )
@@ -259,6 +260,14 @@ export class Pool {
           notes: example,
         }
       },
+    )
+  }
+
+  // The hands this pool asks for (§3.3, §3.6). None on Any, nor where every
+  // voicing takes two, whatever is picked.
+  get hands(): readonly Hand[] {
+    return (['rh', 'lh'] as const).filter((hand) =>
+      this.combos.some((combo) => combo.hand === hand),
     )
   }
 
@@ -539,8 +548,8 @@ export class Pool {
 // reference, the stored §5.1 progress, the unlock-order and learning-window
 // settings, and the
 // persisted per-combo records the grades and the worst-only narrow read, and
-// the hands a scale pool's runs are dealt for (§3.6) — the right hand's alone
-// when absent.
+// the hands a pool is dealt for: a scale pool's runs the right hand's alone when
+// absent (§3.6), a chord pool then naming none (§3.3).
 export interface PoolSources {
   presets: (diatonicKey: PitchClass) => readonly Preset[]
   voicings: () => VoicingLibrary
@@ -549,6 +558,7 @@ export interface PoolSources {
   learningAtOnce: () => number
   stats: ComboStatsSource
   scaleHands?: () => readonly Hand[]
+  chordHands?: () => readonly Hand[]
 }
 
 // A preset's unlock order (§5.1), from its expansion. Circle-of-fifths order
@@ -601,8 +611,10 @@ export function createPoolResolver(sources: PoolSources): PoolResolver {
     const first = list[0]
     if (!first) throw new Error('No presets defined')
     const voicings = sources.voicings()
-    const hands = sources.scaleHands?.()
     let preset = list.find((p) => p.id === presetId) ?? first
+    const hands = isScalePreset(preset)
+      ? sources.scaleHands?.()
+      : sources.chordHands?.()
     let expansion = expandPreset(preset, voicings, hands)
     // A custom preset can expand to nothing (its rules were edited under it, or
     // persisted junk); fall back to the first preset — built-ins always have

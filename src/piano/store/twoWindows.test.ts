@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PRACTICE_SETTINGS } from '../practice'
 import { parseBars } from '../theory'
 import {
   AppStorage,
@@ -39,7 +38,7 @@ function openWindow(browser: ReturnType<typeof fakeBrowser>) {
     activity: new PersistedDailyActivity(storage),
     progress: new PersistedPresetProgress(storage),
     bestStreak: new PersistedBestStreak(storage),
-    settings: () => DEFAULT_PRACTICE_SETTINGS,
+    settings: () => settings.getState().settings,
     memory: { load: () => null, save: () => {} },
   })
   storage.onAdopt(() => {
@@ -77,6 +76,19 @@ describe('two windows on the piano side', () => {
       passed: 3,
     })
     expect(progress.get(presetId)?.masteredIndices).toEqual([0, 1, 2])
+  })
+
+  it('deal the hand picked in the other', () => {
+    const browser = fakeBrowser()
+    const one = openWindow(browser)
+    const two = openWindow(browser)
+    const { progress } = one.practice.getState()
+    two.settings.getState().update({ chordHand: 'lh' })
+    // A new snapshot, which is what Home re-reads its letters on.
+    expect(one.practice.getState().progress).not.toBe(progress)
+    one.practice.getState().start()
+    one.practice.getState().ready()
+    expect(one.practice.getState().prompt).toMatchObject({ hand: 'lh' })
   })
 
   it('leave a live prompt up when the other window saves', () => {

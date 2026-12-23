@@ -638,7 +638,7 @@ describe('handStandings (§7.5 by-hand progress)', () => {
     return record!
   }
 
-  it('sets each hand’s runs side by side; blocks and chords stay out', () => {
+  it('sets each hand’s runs side by side; blocks stay out', () => {
     const rows = allComboRows({
       's:0:major:up-1': window(0),
       's:7:major:up-1': window(0),
@@ -649,6 +649,20 @@ describe('handStandings (§7.5 by-hand progress)', () => {
     expect(handStandings(rows)).toEqual([
       { hand: 'rh', played: 2, passing: 2, recentFirstTry: 1 },
       { hand: 'lh', played: 1, passing: 0, recentFirstTry: 0 },
+    ])
+  })
+
+  it('sets chords side by side too, leaving out those naming no hand', () => {
+    const rows = allComboRows({
+      '0:maj:any': window(0),
+      'e:0:maj:any': window(0),
+      'rh:0:maj:any': window(0),
+      'lh:0:maj:any': window(10),
+      'lh:7:maj:any': window(5),
+    })
+    expect(handStandings(rows)).toEqual([
+      { hand: 'rh', played: 1, passing: 1, recentFirstTry: 1 },
+      { hand: 'lh', played: 2, passing: 1, recentFirstTry: 0.25 },
     ])
   })
 

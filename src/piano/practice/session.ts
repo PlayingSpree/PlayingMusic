@@ -58,6 +58,9 @@ export interface ModePolicy {
   announcesRehearsed: boolean
   // Does the mode offer "worst chords only" (§5/§7)?
   supportsWorstOnly: boolean
+  // Is a chord asked of the hand the player declared (§3.3)? Not in Song, where
+  // the hands share the work, nor by ear, which is about the sound.
+  asksHand: boolean
   // Does the mode run the learn loop (§5.4): a chosen chord set, graded on the
   // session's own reps, that ends the session once it is rehearsed?
   hasLearnLoop: boolean
@@ -85,6 +88,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     announcesGradeUp: false,
     announcesRehearsed: true,
     supportsWorstOnly: false,
+    asksHand: true,
     hasLearnLoop: true,
     clockPaced: false,
     byEar: false,
@@ -102,6 +106,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     announcesGradeUp: true,
     announcesRehearsed: false,
     supportsWorstOnly: false,
+    asksHand: true,
     hasLearnLoop: false,
     clockPaced: false,
     byEar: false,
@@ -119,6 +124,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     announcesGradeUp: true,
     announcesRehearsed: false,
     supportsWorstOnly: true,
+    asksHand: true,
     hasLearnLoop: false,
     clockPaced: false,
     byEar: false,
@@ -136,6 +142,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     announcesGradeUp: false,
     announcesRehearsed: false,
     supportsWorstOnly: false,
+    asksHand: false,
     hasLearnLoop: false,
     clockPaced: true,
     byEar: false,
@@ -155,6 +162,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     announcesGradeUp: false,
     announcesRehearsed: false,
     supportsWorstOnly: false,
+    asksHand: false,
     hasLearnLoop: false,
     clockPaced: false,
     byEar: true,
@@ -172,6 +180,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     announcesGradeUp: false,
     announcesRehearsed: false,
     supportsWorstOnly: false,
+    asksHand: false,
     hasLearnLoop: false,
     clockPaced: false,
     // Its chords don't come from the preset, which is what this is about.

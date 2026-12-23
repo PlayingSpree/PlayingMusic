@@ -2,8 +2,7 @@
 
 What's next, in order. Open tasks live in TickTick; this is the shape of the road.
 
-1. **Left and right hand for chords** — declared and tracked, as scales do.
-2. **Smooth chord changes** — from one chord to the nearest inversion of the next.
+1. **Smooth chord changes** — from one chord to the nearest inversion of the next.
 
 ## Under way
 

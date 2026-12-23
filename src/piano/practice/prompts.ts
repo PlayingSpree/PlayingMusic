@@ -40,6 +40,8 @@ export interface ChordPrompt {
   // played in a key (§6.5); otherwise it is the root's own (§3.5).
   signatureTonic?: NoteSpelling
   example: number[]
+  // The hand it is asked of, where the player named one (§3.3).
+  hand?: Hand
   // Set when the chord is asked by ear (§6.7).
   ear?: EarPart
 }
@@ -102,6 +104,7 @@ export function createPrompt(
     displayName: chordDisplayName(chord, spelling),
     rootSpelling: spelling,
     example,
+    ...(combo.hand === undefined ? {} : { hand: combo.hand }),
   }
 }
 
@@ -125,7 +128,7 @@ function scaleOf(combo: ScaleCombo): Scale {
   return { root: combo.root, type: getScaleType(combo.scaleTypeId) }
 }
 
-// How a hand reads wherever a scale combo is labelled (§7.3).
+// How a hand reads wherever a combo is labelled (§7.3).
 export function handLabel(hand: Hand): string {
   return hand.toUpperCase()
 }
@@ -133,7 +136,8 @@ export function handLabel(hand: Hand): string {
 // Compact display label for a combo outside a live prompt (stats bar, the
 // Phase 7 review lists): the name plus the voicing or shape — omitted for
 // the `any` rule and the `up-1` shape, same as the prompt area (§7.3) — and
-// a run's hand, which is never omitted: it is half of what was drilled.
+// the hand of a run, or of a chord asked for one, which is never omitted: it
+// is half of what was drilled.
 export function comboLabel(
   combo: Combo,
   rootSpelling?: NoteSpelling,
@@ -161,7 +165,11 @@ export function comboLabelParts(
   }
   const chord: Chord = { root: combo.root, type: getChordType(combo.typeId) }
   const name = chordDisplayName(chord, rootSpelling ?? spellRoot(combo.root))
-  if (combo.voicingId === 'any') return { name, variant: null }
-  const voicingName = voicings.get(combo.voicingId)?.name ?? combo.voicingId
-  return { name, variant: voicingName }
+  const parts = [
+    combo.voicingId === 'any'
+      ? null
+      : (voicings.get(combo.voicingId)?.name ?? combo.voicingId),
+    combo.hand === undefined ? null : handLabel(combo.hand),
+  ].filter((part) => part !== null)
+  return { name, variant: parts.length === 0 ? null : parts.join(' · ') }
 }

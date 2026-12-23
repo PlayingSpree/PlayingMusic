@@ -19,6 +19,7 @@ import {
 } from '../theory'
 import {
   shapeHand,
+  voicingHand,
   type ChordCombo,
   type Combo,
   type ScaleCombo,
@@ -127,13 +128,14 @@ export interface ExpandedPreset {
   rootSpellings: ReadonlyMap<PitchClass, NoteSpelling>
 }
 
-// `hands` are the scale hands being dealt (§3.6, the Scale hand setting):
-// each run shape expands once per hand, `block` once whatever they are. A
-// chord preset ignores them.
+// `hands` are the hands being dealt (the Scale hand and Chord hand settings):
+// each run shape or voicing expands once per hand, and once without one where
+// no single hand can play it (§3.6, §3.3). Left out, a run is the right hand's
+// and a chord names none, as it does with no hands given.
 export function expandPreset(
   preset: Preset,
   voicings: VoicingLibrary = BUILT_IN_VOICING_LIBRARY,
-  hands: readonly Hand[] = ['rh'],
+  hands?: readonly Hand[],
 ): ExpandedPreset {
   if (isScalePreset(preset)) {
     // Only an arpeggio's block is dropped — it has none (§3.6, §4). A scale
@@ -145,7 +147,7 @@ export function expandPreset(
             return []
           }
           const shapeHands = new Set(
-            hands.map((hand) => shapeHand(shapeId, hand)),
+            (hands ?? ['rh']).map((hand) => shapeHand(shapeId, hand)),
           )
           return [...shapeHands].map((hand) => ({
             kind: 'scale' as const,
@@ -176,11 +178,25 @@ export function expandPreset(
     }
     return ok
   }
+  const handsFor = (typeId: ChordTypeId, voicingId: string) => {
+    const rule = voicings.get(voicingId)
+    const taken = (hands ?? []).map((hand) =>
+      rule === undefined ? null : voicingHand(typeId, rule, hand),
+    )
+    return taken.length === 0 ? [null] : [...new Set(taken)]
+  }
   const combos: ChordCombo[] = poolChords(preset.pool).flatMap(
     ({ root, typeId }) =>
       preset.voicingIds
         .filter((voicingId) => isSatisfiable(typeId, voicingId))
-        .map((voicingId) => ({ root, typeId, voicingId })),
+        .flatMap((voicingId) =>
+          handsFor(typeId, voicingId).map((hand) => ({
+            root,
+            typeId,
+            voicingId,
+            ...(hand === null ? {} : { hand }),
+          })),
+        ),
   )
   const rootSpellings = new Map<PitchClass, NoteSpelling>()
   const pool = preset.pool

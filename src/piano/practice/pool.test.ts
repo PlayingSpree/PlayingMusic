@@ -337,6 +337,76 @@ describe('pool grades (§5.1/§7.5)', () => {
   })
 })
 
+describe('a pool by hand (§3.3, §5.1)', () => {
+  const chords = (hands: readonly Hand[]) =>
+    setup({ presets: () => builtInPresets(), chordHands: () => hands })
+  const passed = {
+    unlockedCount: 6,
+    masteredIndices: [0, 1, 2],
+    setAsideIndices: [1],
+  }
+  const once = (stats: InMemoryComboStats, key: string) =>
+    stats.record(key, 'first-try', 900)
+
+  it('keeps what is passed, open and set aside, whichever hand is dealt', () => {
+    const any = chords([])
+    any.stored.set('major-triads', passed)
+    for (const hands of [['rh'], ['lh'], ['rh', 'lh']] as const) {
+      const { resolve, stored } = chords(hands)
+      stored.set('major-triads', passed)
+      const pool = resolve('major-triads', 0)
+      expect(pool.reconciled).toBe(false)
+      expect(pool.progressRecord).toEqual(passed)
+      expect(pool.chordOrder).toEqual(any.resolve('major-triads', 0).chordOrder)
+      expect(pool.inPlay).toHaveLength(5 * hands.length)
+    }
+  })
+
+  it('says which hands it asks for: none where every voicing takes two', () => {
+    const handsOf = (hands: readonly Hand[], voicingIds: string[]) =>
+      setup({
+        presets: () => [{ ...TRIADS, voicingIds }],
+        chordHands: () => hands,
+      }).resolve('triads', 0).hands
+    expect(handsOf([], ['any'])).toEqual([])
+    expect(handsOf(['lh'], ['any', 'open'])).toEqual(['lh'])
+    expect(handsOf(['rh', 'lh'], ['any'])).toEqual(['rh', 'lh'])
+    expect(handsOf(['lh'], ['open'])).toEqual([])
+  })
+
+  it('grades the hands dealt, never on the record that names none', () => {
+    const { resolve, stats, stored } = chords(['lh'])
+    stored.set('major-triads', passed)
+    once(stats, '0:maj:any')
+    expect(resolve('major-triads', 0).displayGrade('0:maj')).toBeNull()
+    once(stats, 'lh:0:maj:any')
+    expect(resolve('major-triads', 0).chordGrade('0:maj')).toBe('D')
+  })
+
+  it('passes a new chord on the hand it is played with', () => {
+    const { resolve, stats, stored } = chords(['lh'])
+    stored.set('major-triads', passed)
+    once(stats, 'rh:3:maj:any')
+    const before = resolve('major-triads', 0)
+    expect(before.pass('3:maj')).toBe(before)
+    once(stats, 'lh:3:maj:any')
+    expect(before.pass('3:maj').progressRecord.masteredIndices).toEqual([
+      0, 1, 2, 3,
+    ])
+  })
+
+  it('leaves Ear as it was, each chord once', () => {
+    const by = (hands: readonly Hand[]) => {
+      const { resolve, stored } = chords(hands)
+      stored.set('major-minor-triads', { ...passed, setAsideIndices: [] })
+      return resolve('major-minor-triads', 0).ear
+    }
+    expect(by([]).combos.length).toBeGreaterThan(0)
+    expect(by(['rh', 'lh'])).toEqual(by([]))
+    expect(by(['lh'])).toEqual(by([]))
+  })
+})
+
 describe('pool narrowings (§5/§5.4)', () => {
   it('in-play is the unlocked, un-benched chords', () => {
     const pool = setup().resolve('triads', 0)

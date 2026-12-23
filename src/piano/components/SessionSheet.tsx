@@ -16,6 +16,7 @@ import {
   SONG_CHORD_COUNTS,
   SONG_PROGRESSIONS,
   songInKey,
+  type ChordHandPick,
   type SessionLength,
   type SessionLengthUnit,
   type SessionMode,
@@ -31,9 +32,9 @@ import {
 import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
 import { EarLine } from './EarLine'
 import { MODE_LABELS } from './modes'
+import { ChordHandChips, FingeringToggle, ScaleHandChips } from './HandControls'
 import { ProgressionEditor } from './ProgressionEditor'
 import { SongsByEarLine } from './SongsByEarLine'
-import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
 import { counted, noun, Noun, presetModeOf, presetModes } from './sides'
 import { cx } from '../../shared/ui/cx'
 
@@ -277,6 +278,13 @@ export function SessionSheet({
                   />
                 </p>
               )}
+              {/* The hand chords are asked of (§3.3), in the modes that ask one. */}
+              {side === 'chords' && MODE_POLICY[draft.mode].asksHand && (
+                <ChordHandRow
+                  presetId={draft.presetId}
+                  diatonicKey={draft.diatonicKey}
+                />
+              )}
               {/* Every scale mode: the hand runs are dealt for, and whether the
               prompt's fingering line and a shown run's thumb marks show
               (§6.6, §7.3). */}
@@ -466,10 +474,15 @@ function WorstOnlyRow({
   onChange: (next: boolean) => void
 }) {
   // Would the toggle have anything to narrow to (§5)? Asked of the *drafted*
-  // preset, and read once per open like the passed count above.
+  // preset, and of the hand picked further down the sheet, whose misses are its
+  // own (§3.3, §3.6).
+  const hand = useSettings(({ settings }) =>
+    side === 'chords' ? settings.chordHand : settings.scaleHand,
+  )
   const canDrill = useMemo(
     () => resolveAppPool(presetId, diatonicKey).worstOnly().length > 0,
-    [presetId, diatonicKey],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [presetId, diatonicKey, hand],
   )
   const disabled = !canDrill && !value
   return (
@@ -701,6 +714,45 @@ function TempoField({
         +
       </StepBtn>
     </div>
+  )
+}
+
+// What each pick means, said only once a hand is named: on Any there is nothing
+// to know.
+const CHORD_HAND_LINES: Record<Exclude<ChordHandPick, 'any'>, string> = {
+  rh: 'Graded for your right hand alone. The app can’t check which one plays.',
+  lh: 'Graded for your left hand alone. The app can’t check which one plays.',
+  both: 'Asks each chord once per hand and grades them apart.',
+}
+
+function ChordHandRow({
+  presetId,
+  diatonicKey,
+}: {
+  presetId: string
+  diatonicKey: PitchClass
+}) {
+  const hand = useSettings((s) => s.settings.chordHand)
+  // Does the drafted preset have a chord one hand can hold?
+  const asked = useMemo(
+    () => resolveAppPool(presetId, diatonicKey).hands.length > 0,
+    // The pool is resolved for the hand picked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [presetId, diatonicKey, hand],
+  )
+  return (
+    <>
+      <SettingRow label="Hand">
+        <ChordHandChips />
+      </SettingRow>
+      {hand !== 'any' && (
+        <p className="text-[13px] text-ink-muted">
+          {asked
+            ? CHORD_HAND_LINES[hand]
+            : 'These chords take both hands, so neither is asked for.'}
+        </p>
+      )}
+    </>
   )
 }
 

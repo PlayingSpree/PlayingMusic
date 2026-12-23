@@ -13,6 +13,7 @@ import {
   builtInScalePresets,
   expandPreset,
   poolChords,
+  type ChordPreset,
   type Preset,
   type ScalePreset,
 } from './presets'
@@ -256,6 +257,25 @@ describe('scale presets (§4)', () => {
       's:0:major:up-1',
       's:0:major:up-1:lh',
       's:0:major:block',
+    ])
+  })
+
+  it('expands a chord once per hand, and once where it takes two (§3.3)', () => {
+    const preset: ChordPreset = {
+      id: 'test',
+      name: 'Test',
+      pool: { kind: 'explicit', chords: [{ root: 0, typeId: 'maj' }] },
+      voicingIds: ['any', 'open'],
+    }
+    const keys = (hands?: readonly Hand[]) =>
+      expandPreset(preset, undefined, hands).combos.map(comboKey)
+    expect(keys()).toEqual(['0:maj:any', '0:maj:open'])
+    expect(keys([])).toEqual(keys())
+    expect(keys(['lh'])).toEqual(['lh:0:maj:any', '0:maj:open'])
+    expect(keys(['rh', 'lh'])).toEqual([
+      'rh:0:maj:any',
+      'lh:0:maj:any',
+      '0:maj:open',
     ])
   })
 

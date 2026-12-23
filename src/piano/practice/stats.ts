@@ -512,10 +512,11 @@ export function allComboRows(
   })
 }
 
-// One hand's standing across every scale run it has played (§7.5): how many
-// runs, how many of them grade D or better — the pass bar — and the share of
-// their recent reps that were first-try (null with none). What lets the
-// Progress page set the two hands side by side, so a lagging one shows.
+// One hand's standing across everything it has played of the side the rows are
+// from (§7.5): how many scale runs or chords, how many of them grade D or
+// better — the pass bar — and the share of their recent reps that were
+// first-try (null with none). What lets the Progress page set the two hands
+// side by side, so a lagging one shows.
 export interface HandStanding {
   hand: Hand
   played: number
@@ -530,7 +531,7 @@ export function handStandings(rows: readonly ComboRow[]): HandStanding[] {
     let recentReps = 0
     let recentFirstTries = 0
     for (const { key, combo, record } of rows) {
-      if (!isScaleCombo(combo) || combo.hand !== hand) continue
+      if (combo.hand !== hand) continue
       const recent = recentHistoryOf(record, gradeScaleOf(key))
       if (recent === null) continue
       played++

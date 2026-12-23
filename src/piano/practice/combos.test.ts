@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { voicingLibrary, type VoicingRule } from '../theory'
+import {
+  BUILT_IN_VOICING_LIBRARY,
+  voicingLibrary,
+  type VoicingRule,
+} from '../theory'
 import {
   comboKey,
   comboKeySide,
@@ -7,7 +11,9 @@ import {
   parseComboKey,
   type Combo,
   type ScaleCombo,
+  voicingHand,
 } from './combos'
+import { gradeScaleOf } from './stats'
 
 describe('parseComboKey', () => {
   it('round-trips comboKey', () => {
@@ -109,6 +115,64 @@ describe('comboKeySide (§8)', () => {
     expect(comboKeyBucket('e:0:maj:any')).toBe('ear')
     expect(comboKeyBucket('0:maj:any')).toBe('chords')
     expect(comboKeyBucket('s:0:major:up-1')).toBe('scales')
+  })
+})
+
+describe('chord hand keys (§3.3)', () => {
+  const plain: Combo = { root: 0, typeId: 'min7', voicingId: 'any' }
+
+  it('keep a chord with no hand on the key it always had', () => {
+    expect(comboKey(plain)).toBe('0:min7:any')
+    expect(parseComboKey('0:min7:any')).toEqual(plain)
+  })
+
+  it('round-trip each hand on a key of its own, on the chords side', () => {
+    for (const hand of ['rh', 'lh'] as const) {
+      const key = `${hand}:0:min7:any`
+      expect(comboKey({ ...plain, hand })).toBe(key)
+      expect(parseComboKey(key)).toEqual({ ...plain, hand })
+      expect(comboKeyBucket(key)).toBe('chords')
+      expect(gradeScaleOf(key)).toBe(1)
+    }
+  })
+
+  it('go to nothing on anything but a chord by name', () => {
+    for (const key of [
+      'lh:e:0:min7:any',
+      'lh:rh:0:min7:any',
+      'lh:s:0:major:up-1',
+      'lh:s:0:major:up-1:lh',
+      'lh:0:gone:any',
+      'lh:',
+    ]) {
+      expect(parseComboKey(key), key).toBeNull()
+    }
+  })
+})
+
+describe('voicingHand (§3.3)', () => {
+  const rule = (id: string) => BUILT_IN_VOICING_LIBRARY.get(id)!
+
+  it('gives the hand where one hand can hold the chord', () => {
+    expect(voicingHand('maj', rule('any'), 'lh')).toBe('lh')
+    expect(voicingHand('maj', rule('first-inversion'), 'rh')).toBe('rh')
+    expect(voicingHand('dom9', rule('root-position'), 'lh')).toBe('lh')
+    // A chord with its octave on top.
+    const octave = { ...rule('any'), span: { min: 12 } } as VoicingRule
+    expect(voicingHand('maj', octave, 'lh')).toBe('lh')
+  })
+
+  it('gives none where it takes two', () => {
+    const pattern: VoicingRule = {
+      kind: 'pattern',
+      id: 'p',
+      name: 'P',
+      leftHand: [1, 5],
+      rightHand: [1, 3, 5],
+    }
+    expect(voicingHand('maj', pattern, 'lh')).toBeNull()
+    expect(voicingHand('maj', rule('open'), 'lh')).toBeNull()
+    expect(voicingHand('dom11', rule('any'), 'lh')).toBeNull()
   })
 })
 

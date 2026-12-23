@@ -1,8 +1,10 @@
 import {
   BUILT_IN_VOICING_LIBRARY,
   CHORD_TYPES,
+  getChordType,
   getScaleShape,
   isScaleShapeId,
+  isPatternRule,
   isScaleTypeId,
   type ChordTypeId,
   type Hand,
@@ -11,6 +13,7 @@ import {
   type ScaleShapeId,
   type ScaleTypeId,
   type VoicingLibrary,
+  type VoicingRule,
 } from '../theory'
 
 // A combo is the unit of generation and stats: one drillable thing
@@ -24,6 +27,9 @@ import {
 // `ear` marks a chord dealt by ear (§6.7): heard rather than named, so it is
 // a combo of its own beside the one played by name, as a hand is for a scale.
 //
+// `hand` is the hand the player declared for it (§3.3), as a run's is. Absent
+// is no hand said, as on every record from before chords had one.
+//
 // `rootName` is the name one deal asks the chord by, where it was drawn
 // (§3.5). No part of the key: D♯ min and E♭ min are one record.
 export interface ChordCombo {
@@ -32,6 +38,7 @@ export interface ChordCombo {
   typeId: ChordTypeId
   voicingId: string
   ear?: true
+  hand?: Hand
   rootName?: NoteSpelling
 }
 
@@ -82,6 +89,40 @@ export function shapeHand(shapeId: ScaleShapeId, hand: Hand): Hand | null {
   return getScaleShape(shapeId).kind === 'run' ? hand : null
 }
 
+// What one hand can hold: five notes within an octave.
+const HAND_NOTES = 5
+const HAND_SPAN = 12
+
+// The hand a chord is played with, given the one declared: none where the
+// voicing takes two (§3.3) — a pattern, which already says who plays what, a
+// spread wider than an octave, or a chord with more notes than fingers.
+export function voicingHand(
+  typeId: ChordTypeId,
+  rule: VoicingRule,
+  hand: Hand,
+): Hand | null {
+  if (isPatternRule(rule)) return null
+  if (getChordType(typeId).intervals.length > HAND_NOTES) return null
+  // Without octave doubles, a spread of an octave is wider than one.
+  const span = (rule.span?.min ?? 0) + (rule.doubling === 'exact' ? 1 : 0)
+  return span > HAND_SPAN ? null : hand
+}
+
+// The chords of a pool with the hand left out, each once: for a mode that asks
+// for none (§6.7).
+export function withoutHands(combos: readonly Combo[]): Combo[] {
+  const byKey = new Map<string, Combo>()
+  for (const combo of combos) {
+    if (isScaleCombo(combo)) {
+      byKey.set(comboKey(combo), combo)
+      continue
+    }
+    const { hand: _hand, ...bare } = combo
+    byKey.set(comboKey(bare), bare)
+  }
+  return [...byKey.values()]
+}
+
 // Scale keys carry a prefix so every chord key — and the stats persisted
 // under it — is byte-identical to what it was before scales (§8). A
 // right-hand run keeps the key every run had before hands were declared, so
@@ -94,7 +135,9 @@ export function comboKey(combo: Combo): string {
   }
   // By ear is a prefix rather than a suffix: a voicing id may hold colons.
   const base = `${combo.root}:${combo.typeId}:${combo.voicingId}`
-  return combo.ear ? EAR_PREFIX + base : base
+  if (combo.ear) return EAR_PREFIX + base
+  // Likewise a hand; without one, the key is the one chords always had.
+  return combo.hand ? `${combo.hand}:${base}` : base
 }
 
 const KNOWN_TYPE_IDS = new Set<string>(CHORD_TYPES.map((t) => t.id))
@@ -134,6 +177,16 @@ export function parseComboKey(
       return null
     }
     return { kind: 'scale', root, scaleTypeId, shapeId, hand }
+  }
+  if (key.startsWith('rh:') || key.startsWith('lh:')) {
+    const named = parseComboKey(key.slice(3), voicings)
+    if (named === null) return null
+    // Only a chord by name takes a hand this way.
+    const combo = {
+      ...named,
+      hand: key.startsWith('lh:') ? 'lh' : 'rh',
+    } as const
+    return comboKey(combo) === key ? combo : null
   }
   const ear = isEarKey(key)
   const [rootPart, typeId, ...voicingParts] = (

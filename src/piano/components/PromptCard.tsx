@@ -19,6 +19,7 @@ import {
   scaleStaffLine,
   spellScale,
 } from '../theory'
+import { HandTag } from './HandControls'
 import { cx } from '../../shared/ui/cx'
 
 // VexFlow + music font are a heavy chunk; staff-off users (a first-class
@@ -170,9 +171,14 @@ export function PromptCard() {
 
       {song === null &&
         chordPrompt !== null &&
-        chordPrompt.voicing.id !== 'any' &&
+        (chordPrompt.voicing.id !== 'any' || chordPrompt.hand !== undefined) &&
         (named || ear.voicingShown) && (
-          <p className="text-xl text-ink-muted">{chordPrompt.voicing.name}</p>
+          <p className="flex items-center gap-3 text-xl text-ink-muted">
+            {chordPrompt.hand !== undefined && (
+              <HandTag hand={chordPrompt.hand} />
+            )}
+            {chordPrompt.voicing.id !== 'any' && chordPrompt.voicing.name}
+          </p>
         )}
 
       {/* The tags ride the shape's line rather than the name, so the name
@@ -184,11 +190,7 @@ export function PromptCard() {
           <span className="rounded-full border-2 border-info-border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-info-light">
             scale
           </span>
-          {scalePrompt.hand !== null && (
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-extrabold tracking-wide text-slate-900">
-              {handLabel(scalePrompt.hand)}
-            </span>
-          )}
+          {scalePrompt.hand !== null && <HandTag hand={scalePrompt.hand} />}
           {scalePrompt.shape.id !== 'up-1' && scalePrompt.shape.name}
         </p>
       )}
