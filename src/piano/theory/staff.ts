@@ -4,14 +4,13 @@ import type { Scale } from './scaleTypes'
 import { getScaleShape } from './scaleShapes'
 import { realizeScale } from './realize'
 import {
-  keySignatureAlterations,
   scaleKeySignatureTonic,
   spellMidiNote,
   spellRoot,
   spellScale,
   spellVoicing,
   vexflowKeySpec,
-  type Letter,
+  writtenKeySignature,
   type NoteSpelling,
   type SpelledNote,
 } from './spelling'
@@ -48,14 +47,13 @@ function renderable(note: SpelledNote): SpelledNote {
   return spellMidiNote(note.midi, spellRoot(pitchClass(note.midi)))
 }
 
-// `signature`, when given, is the letter → accidental map of the key
-// signature drawn on the stave (§3.5 option): a note's glyph is then only
-// what's *not* already implied by that signature — dropped entirely when it
-// matches, a courtesy natural when the note is plain but the signature
-// alters its letter, otherwise the note's own sharps/flats as usual.
+// `inForce` says what is already on the note's line or space, from the key
+// signature (§3.5 option) or earlier in the bar: a glyph is drawn only for
+// what differs — nothing when it matches, a natural when the note is plain
+// but its line is altered, otherwise the note's own sharps/flats.
 function toStaffNote(
   spelled: SpelledNote,
-  signature?: ReadonlyMap<Letter, number>,
+  inForce: (note: SpelledNote) => number,
 ): StaffNote {
   const note = renderable(spelled)
   const marks =
@@ -65,14 +63,7 @@ function toStaffNote(
         ? 'b'.repeat(-note.accidental)
         : ''
   const noteKey = `${note.letter.toLowerCase()}${marks}/${note.octave}`
-  if (signature === undefined) {
-    return {
-      key: noteKey,
-      accidental: marks === '' ? null : (marks as StaffNote['accidental']),
-    }
-  }
-  const keyAlteration = signature.get(note.letter) ?? 0
-  if (note.accidental === keyAlteration) {
+  if (note.accidental === inForce(note)) {
     return { key: noteKey, accidental: null }
   }
   if (note.accidental === 0) {
@@ -95,21 +86,17 @@ export function grandStaffLayout(
   withKeySignature = false,
   signatureTonic: NoteSpelling = root,
 ): GrandStaffLayout {
-  const alterations = keySignatureAlterations(signatureTonic)
-  const signature =
-    withKeySignature &&
-    [...alterations.values()].every((alteration) => Math.abs(alteration) <= 1)
-      ? alterations
-      : undefined
+  const signature = withKeySignature
+    ? writtenKeySignature(signatureTonic)
+    : null
   const layout: GrandStaffLayout = {
     treble: [],
     bass: [],
-    keySignature:
-      signature === undefined ? null : vexflowKeySpec(signatureTonic),
+    keySignature: signature === null ? null : vexflowKeySpec(signatureTonic),
   }
   for (const spelled of spellVoicing(chord, notes, root)) {
     const clef = spelled.midi < MIDDLE_C ? layout.bass : layout.treble
-    clef.push(toStaffNote(spelled, signature))
+    clef.push(toStaffNote(spelled, ({ letter }) => signature?.get(letter) ?? 0))
   }
   return layout
 }
@@ -117,8 +104,10 @@ export function grandStaffLayout(
 // A scale prompt's staff (§3.6, §7.3): whatever the shape, the one-octave
 // ascending line in the treble clef near middle C, spelled by degree. With
 // the key-signature setting on, `keySignature` is the VexFlow key to draw —
-// the relative major's for a minor scale — and the raised degrees of
-// harmonic/melodic minor keep their accidentals.
+// the relative major's for a minor scale, none where that isn't written — and
+// the raised degrees of harmonic/melodic minor keep their accidentals. The
+// line is one bar, so an accidental holds for a later note on the same line:
+// the blues scale's 5 after its ♭5 takes a natural.
 export interface ScaleStaffLine {
   notes: StaffNote[]
   keySignature: string | null
@@ -131,15 +120,21 @@ export function scaleStaffLine(
   const spellings = spellScale(scale)
   const signatureTonic = scaleKeySignatureTonic(scale)
   const signature = withKeySignature
-    ? keySignatureAlterations(signatureTonic)
-    : undefined
+    ? writtenKeySignature(signatureTonic)
+    : null
+  const inBar = new Map<string, number>()
   const notes = realizeScale(scale, getScaleShape('up-1')).map((midi, i) => {
     const spelling = spellings[i % spellings.length]
     if (!spelling) throw new Error(`No spelling for scale note ${i}`)
-    return toStaffNote(spellMidiNote(midi, spelling), signature)
+    return toStaffNote(spellMidiNote(midi, spelling), (note) => {
+      const line = `${note.letter}${note.octave}`
+      const inForce = inBar.get(line) ?? signature?.get(note.letter) ?? 0
+      inBar.set(line, note.accidental)
+      return inForce
+    })
   })
   return {
     notes,
-    keySignature: withKeySignature ? vexflowKeySpec(signatureTonic) : null,
+    keySignature: signature === null ? null : vexflowKeySpec(signatureTonic),
   }
 }

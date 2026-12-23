@@ -34,6 +34,16 @@ describe('block scale matching (§6.3)', () => {
     ).toBe(true)
   })
 
+  it('takes a scale of five or six notes', () => {
+    const blues = scale(9, 'blues') // A C D E♭ E G
+    expect(scaleBlockNoteCount(blues)).toBe(6)
+    expect(matchesScaleBlock([57, 60, 62, 63, 64, 67], blues)).toBe(true)
+    expect(matchesScaleBlock([57, 60, 62, 64, 67], blues)).toBe(false)
+    expect(
+      matchesScaleBlock([57, 60, 62, 64, 67], scale(9, 'minor-pentatonic')),
+    ).toBe(true)
+  })
+
   it('needs the root lowest', () => {
     // D E F G A B C — every pitch class, but D in the bass.
     expect(matchesScaleBlock([62, 64, 65, 67, 69, 71, 72], cMajor)).toBe(false)

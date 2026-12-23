@@ -259,7 +259,7 @@ describe('scale presets (§4)', () => {
     ])
   })
 
-  it('ships presets 8–18, all 12 roots, in the spec’s shapes', () => {
+  it('ships presets 8–21, all 12 roots, in the spec’s shapes', () => {
     const summary = builtInScalePresets().map((p) => [
       p.id,
       p.pool.scaleTypes.length,
@@ -277,6 +277,9 @@ describe('scale presets (§4)', () => {
       ['major-arpeggios', 1, 'up-1'],
       ['minor-arpeggios', 1, 'up-1'],
       ['arpeggios-2-octaves', 2, 'updown-2'],
+      ['pentatonic-blues-scales', 3, 'up-1'],
+      ['modes', 5, 'up-1'],
+      ['seventh-arpeggios', 5, 'up-1'],
     ])
     for (const preset of builtInScalePresets()) {
       expect(preset.pool.roots).toHaveLength(12)

@@ -9,6 +9,17 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.8.0 — 2026-12-23 — Pentatonic, blues, modes and seventh arpeggios
+
+- New scales: major and minor **pentatonic**, **blues**, and the modes **Dorian, Phrygian,
+  Lydian, Mixolydian** and **Locrian** (PIANO.md §3.6). The blue note is written as ♭5 or
+  ♯4, whichever is plainer.
+- New arpeggios: **maj7, dom7, min7, m7b5** and **dim7**.
+- Three presets to reach them: *Pentatonic + blues scales*, *Modes*, *Seventh-chord
+  arpeggios* (§4).
+- Fingering is shown for the dom7 and dim7 arpeggios. The other new types have no agreed
+  one, so none is shown.
+
 ## 1.7.0 — 2026-12-23 — Sharp or flat names at random
 
 - **Random sharp or flat names**, a setting, off by default: a chord on a black key is

@@ -315,8 +315,10 @@ its degree, as chord intervals carry, §3.2) and its fingering (below), kept as 
 in `theory/scaleTypes.ts` beside the chord types. Built-in: `major`, `natural-minor`,
 `harmonic-minor`, `melodic-minor` (ascending form — the descending form is the
 natural minor, and drilling a scale that changes on the way down is a technique
-exercise, not a recall one). Modes and pentatonics are one-entry additions when
-wanted. A **scale** is a root plus a type, exactly as a chord is.
+exercise, not a recall one); `major-pentatonic`, `minor-pentatonic` and `blues`
+(the minor pentatonic with a ♭5); and the five modes that aren't the major or natural
+minor scale already: `dorian`, `phrygian`, `lydian`, `mixolydian`, `locrian`. A **scale**
+is a root plus a type, exactly as a chord is.
 
 **Arpeggios** are scale types too: `major-arpeggio` and `minor-arpeggio` carry a
 triad's intervals and degrees (root, 3rd, 5th) and its major or minor tonality. An
@@ -328,9 +330,9 @@ Chords side judges notes held together. Every scale type is either a scale or an
 arpeggio, and an arpeggio differs in only two places: it fingers differently
 (below), and it has no `block` shape, because held at once it is the triad itself,
 which the Chords side already drills. The UI keeps the side's noun, so it counts
-arpeggios as "scales" too. Dominant and diminished sevenths are data additions when
-wanted. Arpeggios that start on the 3rd or 5th are out, because a run starts on its
-root (§6.6).
+arpeggios as "scales" too. The sevenths `maj7`, `dom7`, `min7`, `m7b5` and `dim7` have
+arpeggios as well, named as their chords are. Arpeggios that start on the 3rd or 5th
+are out, because a run starts on its root (§6.6).
 
 A **shape** is the scale's counterpart of a voicing rule (§3.3): *how* the scale is
 played, and like a voicing a separate axis of the drill. It is a fixed built-in
@@ -347,9 +349,9 @@ it is already listed:
 | `updown-3` | 3 octaves up and down | 43 | 11 |
 | `block` | every note at once, within an octave | 7–8 | 2 |
 
-The note counts and multipliers are a seven-note scale's. An arpeggio plays three
-notes an octave: `up-1` is 4 notes (×1), `updown-2` is 13 (×3) and `updown-3` is 19
-(×5).
+The note counts and multipliers are a seven-note scale's; any other type's follow from
+how many notes it has in an octave. A triad's arpeggio has three: `up-1` is 4 notes
+(×1), `updown-2` is 13 (×3) and `updown-3` is 19 (×5).
 
 The first six are **runs**, judged as a sequence (§6.6); up-and-down plays the top
 note once (C…C′…C). `block` is a set of held notes and is judged exactly like a
@@ -388,24 +390,41 @@ hold — has no hand, and expands once whatever the setting says. The hand is a
 combo, not an item: unlocking, passing, setting aside and the learn set stay per
 scale (§5.1–§5.4).
 
-**Spelling.** A scale is spelled strictly by degree — each letter once — so
+**Spelling.** A scale is spelled strictly by degree, so
 harmonic and melodic minor can need a double sharp (G♯ harmonic minor's F𝄪), which
-the staff draws. Roots follow the key with the fewest accidentals: major scales use
-the major-key rule of §3.5 (D♭ over C♯, F♯ kept over G♭), minor scales the
-minor key with the fewest accidentals (C♯, F♯, G♯, E♭, B♭ minor; the six-each
-tie goes to E♭ minor, the one met in print) — the chord root policy would give A♭
-minor, seven flats. With the key-signature setting on, a minor scale is drawn under
-its own key signature (its relative major's), and harmonic/melodic minor's
-raised degrees appear as accidentals — which is how a player meets them in print.
+the staff draws. Every type says which major key it is **written in**: its own for major,
+the relative major for minor, the major scale it is taken from for a mode (D Dorian: C).
+Pentatonics go with their major or minor scale, blues with minor. A seventh's arpeggio
+goes with the key its chord belongs to: `dom7` as the 5th's, `m7b5` as the major 7th
+degree's, `dim7` as the one on harmonic minor's raised 7th (B dim7: C minor). From that
+one fact come three things:
+
+- **The root's name** is the one whose key has fewer accidentals: D♭ major over C♯, but C♯,
+  F♯, G♯ and B♭ minor. Six against six goes to the root's usual name (§3.5): F♯ major, E♭ minor,
+  A♭ Dorian. White keys keep their names.
+- **The key signature**, with that setting on. Harmonic and melodic minor's
+  raised degrees then appear as accidentals — which is how a player meets them in print.
+  Two arpeggios, C and F dim7, belong to a key nobody writes, so theirs are written out.
+- **The unlock order** (§5.1).
+
+The **blues** scale's blue note is both a ♭5 and a ♯4, so it has no degree of its own to keep:
+it takes the name with fewer accidentals, the ♭5 on a tie, as blues charts print it. A blues is
+A C D E♭ E G; F, B♭ and E♭ blues have B, E and A rather than C♭, F♭ and B𝄫. It shares a line
+with the 5 or the 4 beside it, and the staff puts a natural on the second of the two.
 
 **Fingering** is shown, never judged: the standard (ABRSM) fingering per root, scale
 type, hand and octave count, as data on the scale type. Minor forms that finger
 differently from the natural minor carry their own entry. `block` has none — there
-is no standard one. An arpeggio's fingering is stored as two octaves, the form it is
+is no standard one. Neither do the pentatonics, the blues scale, the modes and the
+`maj7`, `min7` and `m7b5` arpeggios: published charts disagree on them or leave keys
+out, and showing one as *the* fingering would teach a guess. For those the Stage shows
+no fingering line and no thumb marks, whatever the setting says. `dom7` and `dim7` have
+the exam fingering. An arpeggio's fingering is stored as two octaves, the form it is
 printed in, because a run of leaps crosses where the scale rule for stepwise runs
 can't work it out. The crossing finger on the inner root is in the data, and one or
 three octaves drop or repeat the middle octave. The thumb stays off the black keys
-except where an arpeggio has no white key (F♯ major, E♭ minor). Where the keyboard shows a run, it also marks the keys the
+except where an arpeggio has no white key (F♯ major, E♭ minor). Where the keyboard
+shows a run, it also marks the keys the
 **thumb** plays (§6.6), for the prompt's hand — the two thumbs land on different
 keys. The fingering names each note under its finger, so it can be hidden to keep a
 run pure recall (*Show fingering*, §6.6).
@@ -461,6 +480,9 @@ all 12 roots:
 16. Major arpeggios — `up-1`
 17. Minor arpeggios — `up-1`
 18. Major + minor arpeggios · 2 octaves ↕ — `updown-2`
+19. Pentatonic + blues scales (major and minor pentatonic, blues) — `up-1`
+20. Modes (the five of §3.6) — `up-1`
+21. Seventh-chord arpeggios (all five) — `up-1`
 
 The longer shapes get a couple of built-ins so they are reachable without the
 editor, not a copy of every preset per shape; any other combination is a custom
@@ -575,7 +597,9 @@ items at a time, flashcard-style, instead of the whole pool at once:
 - **Scale presets** always unlock roots by **accidental count**, alternating sharp
   and flat keys — major: C G F D B♭ A E♭ E A♭ B D♭ F♯; minor starting on A: A E D
   B G F♯ C C♯ F G♯ B♭ E♭ — whatever the circle-of-fifths setting says, and a root's
-  scale types and shapes keep their pool order. Each new key adds at most one
+  scale types and shapes keep their pool order. Any other type goes by the key it is
+  written in (§3.6), so the modes open with the five on the white keys, D Dorian to B
+  Locrian. Each new key adds at most one
   accidental over what is already open, which is the order scales are taught in;
   the true circle would hold F major (one flat) back behind six-sharp F♯, and
   chromatic order would make the second scale C♯/D♭. The setting stays a chord
@@ -1585,8 +1609,9 @@ counts a new progression in).
   hand tag shows whether or not the fingering does: with both hands dealt it is
   half of what the prompt asks. Under it the **fingering**, the ascending fingers
   of the prompt's hand (§6.6: `1 2 3 1 2 3 4 5` for RH, `5 4 3 2 1 3 2 1` for LH)
-  — never judged (§3.6), and absent for `block` or with *Show fingering* off: one
-  hand's line is the one being played, and the other's would only crowd it. Each finger
+  — never judged (§3.6), and absent for `block`, for a type that has none, or with
+  *Show fingering* off: one hand's line is the one being played, and the other's would
+  only crowd it. Each finger
   sits over the name of the note it plays, spelled by degree as on the staff, and
   every `1` is filled like the keyboard's thumb mark, so the thumb crossings read at
   a glance. The staff, when on, draws the one-octave

@@ -8,7 +8,12 @@
 
 import { isPassingGrade, type ComboGrade } from './stats'
 import { isScaleCombo, type Combo } from './combos'
-import { getScaleType, type ChordTypeId, type PitchClass } from '../theory'
+import {
+  getScaleType,
+  pitchClass,
+  type ChordTypeId,
+  type PitchClass,
+} from '../theory'
 
 // A fresh preset opens with this many chords unlocked (clamped to the pool).
 export const INITIAL_UNLOCK_COUNT = 3
@@ -48,21 +53,14 @@ function fifthsIndex(pc: number): number {
 // Scale roots by accidental count, alternating sharp and flat keys (§5.1):
 // each new key adds at most one accidental over what is already open. The
 // true circle would hold F major (one flat) back behind six-sharp F♯, and
-// chromatic order would make the second scale C♯/D♭.
-const MAJOR_KEY_ORDER: readonly PitchClass[] = [
-  0, 7, 5, 2, 10, 9, 3, 4, 8, 11, 1, 6,
-] // C G F D B♭ A E♭ E A♭ B D♭ F♯
-const MINOR_KEY_ORDER: readonly PitchClass[] = [
-  9, 4, 2, 11, 7, 6, 0, 1, 5, 8, 10, 3,
-] // A E D B G F♯ C C♯ F G♯ B♭ E♭
+// chromatic order would make the second scale C♯/D♭. A scale takes the place
+// of the major key it is written in, so minor starts on A and dorian on D.
+const KEY_ORDER: readonly PitchClass[] = [0, 7, 5, 2, 10, 9, 3, 4, 8, 11, 1, 6] // C G F D B♭ A E♭ E A♭ B D♭ F♯
 
 function keysIndex(combo: Combo): number {
   if (!isScaleCombo(combo)) return fifthsIndex(combo.root)
-  const order =
-    getScaleType(combo.scaleTypeId).tonality === 'major'
-      ? MAJOR_KEY_ORDER
-      : MINOR_KEY_ORDER
-  return order.indexOf(combo.root)
+  const { relativeMajor } = getScaleType(combo.scaleTypeId)
+  return KEY_ORDER.indexOf(pitchClass(combo.root + relativeMajor.semitones))
 }
 
 // The unlock order: the pool's own order (§4/§5), reconstructed from the

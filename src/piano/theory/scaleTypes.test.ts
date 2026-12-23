@@ -11,6 +11,7 @@ import {
   type Scale,
   type ScaleTypeId,
 } from './scaleTypes'
+import { getChordType } from './chordTypes'
 import { getScaleShape } from './scaleShapes'
 import { realizeScale } from './realize'
 
@@ -19,11 +20,12 @@ const scale = (root: number, id: ScaleTypeId): Scale => ({
   type: getScaleType(id),
 })
 
+const FINGERED = SCALE_TYPES.filter((type) => type.fingering !== null)
 const HANDS: readonly Hand[] = ['rh', 'lh']
 const BLACK_KEYS = new Set([1, 3, 6, 8, 10])
 
 describe('scale types (§3.6)', () => {
-  it('lists the four scales and two arpeggios', () => {
+  it('lists its scales and arpeggios', () => {
     expect(SCALE_TYPES.map((t) => [t.id, t.family])).toEqual([
       ['major', 'scale'],
       ['natural-minor', 'scale'],
@@ -31,12 +33,27 @@ describe('scale types (§3.6)', () => {
       ['melodic-minor', 'scale'],
       ['major-arpeggio', 'arpeggio'],
       ['minor-arpeggio', 'arpeggio'],
+      ['major-pentatonic', 'scale'],
+      ['minor-pentatonic', 'scale'],
+      ['blues', 'scale'],
+      ['dorian', 'scale'],
+      ['phrygian', 'scale'],
+      ['lydian', 'scale'],
+      ['mixolydian', 'scale'],
+      ['locrian', 'scale'],
+      ['maj7-arpeggio', 'arpeggio'],
+      ['dom7-arpeggio', 'arpeggio'],
+      ['min7-arpeggio', 'arpeggio'],
+      ['m7b5-arpeggio', 'arpeggio'],
+      ['dim7-arpeggio', 'arpeggio'],
     ])
     expect(isScaleTypeId('major')).toBe(true)
-    expect(isScaleTypeId('dorian')).toBe(false)
+    expect(isScaleTypeId('whole-tone')).toBe(false)
   })
 
-  it('carries each form’s intervals, one per degree', () => {
+  it('carries each form’s intervals and degrees', () => {
+    const degrees = (id: ScaleTypeId) =>
+      getScaleType(id).intervals.map((i) => i.degree)
     const semis = (id: ScaleTypeId) =>
       getScaleType(id).intervals.map((i) => i.semitones)
     expect(semis('major')).toEqual([0, 2, 4, 5, 7, 9, 11])
@@ -45,9 +62,41 @@ describe('scale types (§3.6)', () => {
     expect(semis('melodic-minor')).toEqual([0, 2, 3, 5, 7, 9, 11])
     expect(semis('major-arpeggio')).toEqual([0, 4, 7])
     expect(semis('minor-arpeggio')).toEqual([0, 3, 7])
-    for (const type of SCALE_TYPES) {
-      expect(type.intervals.map((i) => i.degree)).toEqual(
-        type.family === 'scale' ? [1, 2, 3, 4, 5, 6, 7] : [1, 3, 5],
+    expect(semis('major-pentatonic')).toEqual([0, 2, 4, 7, 9])
+    expect(semis('minor-pentatonic')).toEqual([0, 3, 5, 7, 10])
+    expect(semis('blues')).toEqual([0, 3, 5, 6, 7, 10])
+    expect(degrees('major')).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(degrees('major-arpeggio')).toEqual([1, 3, 5])
+    expect(degrees('major-pentatonic')).toEqual([1, 2, 3, 5, 6])
+    expect(degrees('minor-pentatonic')).toEqual([1, 3, 4, 5, 7])
+    expect(degrees('blues')).toEqual([1, 3, 4, 5, 5, 7])
+  })
+
+  it('makes each mode its major scale from another note', () => {
+    // C major's white keys, each mode from its own.
+    const roots = {
+      dorian: 2,
+      phrygian: 4,
+      lydian: 5,
+      mixolydian: 7,
+      locrian: 11,
+    }
+    for (const [id, root] of Object.entries(roots)) {
+      const mode = scale(root, id as ScaleTypeId)
+      expect(
+        scalePitchClasses(mode).sort((a, b) => a - b),
+        id,
+      ).toEqual([0, 2, 4, 5, 7, 9, 11])
+      expect(mode.type.intervals.map((i) => i.degree)).toEqual([
+        1, 2, 3, 4, 5, 6, 7,
+      ])
+    }
+  })
+
+  it('spreads each seventh chord as its chord type has it', () => {
+    for (const id of ['maj7', 'dom7', 'min7', 'm7b5', 'dim7'] as const) {
+      expect(getScaleType(`${id}-arpeggio`).intervals, id).toEqual(
+        getChordType(id).intervals,
       )
     }
   })
@@ -57,17 +106,19 @@ describe('scale types (§3.6)', () => {
   })
 
   it('throws on an unknown id', () => {
-    expect(() => getScaleType('dorian' as ScaleTypeId)).toThrow()
+    expect(() => getScaleType('whole-tone' as ScaleTypeId)).toThrow()
   })
 })
 
 describe('fingering (§3.6)', () => {
   it('has a row for every root × type × hand: one octave, or two for an arpeggio', () => {
-    for (const type of SCALE_TYPES) {
+    for (const type of FINGERED) {
       expect(type.fingering).toHaveLength(12)
-      for (const row of type.fingering) {
+      for (const row of type.fingering ?? []) {
         for (const hand of HANDS) {
-          expect(row[hand]).toHaveLength(type.family === 'scale' ? 8 : 7)
+          expect(row[hand]).toHaveLength(
+            type.intervals.length * (type.family === 'scale' ? 1 : 2) + 1,
+          )
           for (const finger of row[hand]) {
             expect(finger).toBeGreaterThanOrEqual(1)
             expect(finger).toBeLessThanOrEqual(5)
@@ -75,6 +126,28 @@ describe('fingering (§3.6)', () => {
         }
       }
     }
+  })
+
+  it('gives none where no fingering is agreed on', () => {
+    expect(
+      SCALE_TYPES.filter((type) => type.fingering === null).map((t) => t.id),
+    ).toEqual([
+      'major-pentatonic',
+      'minor-pentatonic',
+      'blues',
+      'dorian',
+      'phrygian',
+      'lydian',
+      'mixolydian',
+      'locrian',
+      'maj7-arpeggio',
+      'min7-arpeggio',
+      'm7b5-arpeggio',
+    ])
+    const blues = scale(9, 'blues')
+    const notes = realizeScale(blues, getScaleShape('up-2'))
+    expect(scaleFingering(blues, 'rh', 2)).toEqual([])
+    expect(scaleThumbNotes(blues, 'rh', 2, notes)).toEqual(new Set())
   })
 
   it('reads C major as the book prints it', () => {
@@ -110,7 +183,7 @@ describe('fingering (§3.6)', () => {
   // direction except where the thumb passes under (RH) or a finger crosses
   // over it (LH), and the thumb never lands on a black key.
   it('is a well-formed, thumb-on-white fingering for every scale and length', () => {
-    for (const type of SCALE_TYPES) {
+    for (const type of FINGERED) {
       if (type.family !== 'scale') continue
       for (const root of ALL_PITCH_CLASSES) {
         const s: Scale = { root, type }
@@ -180,12 +253,33 @@ describe('arpeggio fingering (§3.6)', () => {
     ])
   })
 
+  it('reads the sevenths as the guides print them', () => {
+    const c = scale(0, 'dom7-arpeggio')
+    expect(scaleFingering(c, 'rh', 1)).toEqual([1, 2, 3, 4, 5])
+    expect(scaleFingering(c, 'lh', 2)).toEqual([5, 4, 3, 2, 1, 4, 3, 2, 1])
+    // F♯7's one white key is E: both thumbs there.
+    const fSharp = scale(6, 'dom7-arpeggio')
+    expect(scaleFingering(fSharp, 'rh', 1)).toEqual([2, 3, 4, 1, 2])
+    expect(scaleFingering(fSharp, 'lh', 1)).toEqual([4, 3, 2, 1, 4])
+    // C♯ dim7 and A♯ dim7 are the same keys, and keep the same fingers.
+    const byKey = (root: number, hand: Hand) => {
+      const s = scale(root, 'dim7-arpeggio')
+      const fingers = scaleFingering(s, hand, 1)
+      const pcs = scalePitchClasses(s)
+      return new Map(pcs.map((pc, i) => [pc, fingers[i]]))
+    }
+    for (const hand of HANDS) {
+      expect(byKey(1, hand)).toEqual(byKey(10, hand))
+      expect(byKey(3, hand)).toEqual(byKey(6, hand))
+    }
+  })
+
   // Catches a mistyped digit: one finger per note, the thumb off the black
   // keys except in the two arpeggios with no white key, and only a start,
   // an end or a turn-around (the top) takes the 5th finger.
   it('is well formed for every arpeggio and length', () => {
     const allBlack = new Set(['major-arpeggio:6', 'minor-arpeggio:3'])
-    for (const type of SCALE_TYPES) {
+    for (const type of FINGERED) {
       if (type.family !== 'arpeggio') continue
       for (const root of ALL_PITCH_CLASSES) {
         const s: Scale = { root, type }

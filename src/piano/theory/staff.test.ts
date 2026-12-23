@@ -238,4 +238,31 @@ describe('scaleStaffLine (§3.6)', () => {
     // C♭ follows its letter into octave 5, though it sounds as B4.
     expect(keys(eFlat.notes)[5]).toBe('cb/5')
   })
+
+  it('cancels an accidental on the next note of the same line', () => {
+    const glyphs = (root: number, withKey: boolean) =>
+      line(root, 'blues', withKey).notes.map((n) => n.accidental)
+    // C E♭ F G♭ G♮ B♭ C
+    expect(glyphs(0, false)).toEqual([null, 'b', null, 'b', 'n', 'b', null])
+    expect(glyphs(0, true)).toEqual([null, null, null, 'b', 'n', null, null])
+    // E♭ G♭ A♭ A B♭ D♭ E♭, where it shares the 4's line instead.
+    expect(glyphs(3, true)).toEqual([null, null, null, 'n', null, null, null])
+    expect(glyphs(3, false)).toEqual(['b', 'b', 'b', 'n', 'b', 'b', 'b'])
+    // F♯ A B C C♯ E F♯, where the ♭5 is the plain note.
+    expect(glyphs(6, true)).toEqual([null, null, null, 'n', '#', null, null])
+  })
+
+  it('writes the accidentals out where the key isn’t written', () => {
+    // C dim7's would be F♭ major.
+    const c = line(0, 'dim7-arpeggio', true)
+    expect(c.keySignature).toBeNull()
+    expect(c.notes.map((n) => n.accidental)).toEqual([
+      null,
+      'b',
+      'b',
+      'bb',
+      null,
+    ])
+    expect(line(4, 'dim7-arpeggio', true).keySignature).toBe('Ab')
+  })
 })

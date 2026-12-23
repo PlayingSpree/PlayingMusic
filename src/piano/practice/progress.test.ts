@@ -88,16 +88,17 @@ describe('chordOrderOf (§5 unlock order)', () => {
     ).toBe('s:3:major')
   })
 
+  const scales = (scaleTypeId: ScaleTypeId): Combo[] =>
+    ALL_PITCH_CLASSES.map((root) => ({
+      kind: 'scale',
+      root,
+      scaleTypeId,
+      shapeId: 'up-1',
+      hand: 'rh',
+    }))
+  const roots = (order: string[]) => order.map((key) => key.split(':')[1])
+
   it('keys mode orders scale roots by accidental count, per tonality', () => {
-    const scales = (scaleTypeId: ScaleTypeId): Combo[] =>
-      ALL_PITCH_CLASSES.map((root) => ({
-        kind: 'scale',
-        root,
-        scaleTypeId,
-        shapeId: 'up-1',
-        hand: 'rh',
-      }))
-    const roots = (order: string[]) => order.map((key) => key.split(':')[1])
     // C G F D B♭ A E♭ E A♭ B D♭ F♯
     expect(roots(chordOrderOf(scales('major'), 'keys'))).toEqual([
       '0',
@@ -128,6 +129,15 @@ describe('chordOrderOf (§5 unlock order)', () => {
       '10',
       '3',
     ])
+  })
+
+  it('keys mode takes a mode or pentatonic by the key it is written in', () => {
+    const first = (id: ScaleTypeId) =>
+      roots(chordOrderOf(scales(id), 'keys')).slice(0, 3)
+    expect(first('dorian')).toEqual(['2', '9', '7']) // in C, G and F major
+    expect(first('minor-pentatonic')).toEqual(['9', '4', '2'])
+    expect(first('blues')).toEqual(['9', '4', '2'])
+    expect(first('dom7-arpeggio')).toEqual(['7', '2', '0'])
   })
 
   it('keys mode keeps one root’s scale types together, in pool order', () => {

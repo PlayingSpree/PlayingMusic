@@ -72,18 +72,23 @@ export function spellChord(
   return chord.type.intervals.map((interval) => spellChordTone(root, interval))
 }
 
-// The names a chord on a black key may be asked by, sharp and flat (§3.5) —
-// only those that write every note of it with at most one accidental: D♯ maj
-// would need F𝄪, so it is E♭ maj alone. A white key has just its usual name.
-export function chordRootNames(chord: Chord): NoteSpelling[] {
-  const usual = spellRoot(chord.root)
+// What a key may be called: a black one by its sharp or its flat, a white one
+// by its usual name alone.
+function rootNames(root: PitchClass): NoteSpelling[] {
+  const usual = spellRoot(root)
   if (usual.accidental === 0) return [usual]
   return LETTERS.flatMap((letter, i): NoteSpelling[] => {
     const accidental = signedPcDelta(usual.pc - (LETTER_PCS[i] ?? 0))
     return Math.abs(accidental) === 1
       ? [{ letter, accidental, pc: usual.pc }]
       : []
-  }).filter((name) =>
+  })
+}
+
+// The names a chord may be asked by (§3.5): only those that write every note
+// of it with at most one accidental. D♯ maj would need F𝄪, so it is E♭ maj.
+export function chordRootNames(chord: Chord): NoteSpelling[] {
+  return rootNames(chord.root).filter((name) =>
     spellChord(chord, name).every((tone) => Math.abs(tone.accidental) <= 1),
   )
 }
@@ -109,31 +114,28 @@ export function spellingOf(name: string): NoteSpelling {
   }
 }
 
-// Major-key tonic policy: conventional key names preferring the smaller
-// signature — D♭ (5♭) over C♯ (7♯); F♯ kept over G♭ (6 accidentals either
-// way, matching the default root policy's sharp choice).
-const KEY_TONIC_POLICY: readonly (readonly [Letter, number])[] = [
-  ['C', 0],
-  ['D', -1],
-  ['D', 0],
-  ['E', -1],
-  ['E', 0],
-  ['F', 0],
-  ['F', 1],
-  ['G', 0],
-  ['A', -1],
-  ['A', 0],
-  ['B', -1],
-  ['B', 0],
-]
-
 export const MAJOR_SCALE_SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const
 
+// The name whose key has the fewest accidentals — D♭ major (5♭) over C♯ (7♯),
+// C♯ minor (4♯) over D♭ — and, six against six, the usual name of the root:
+// F♯ major, E♭ minor. `relativeMajor` is where the key's major tonic stands
+// above the root.
+function spellTonic(
+  root: PitchClass,
+  relativeMajor: ChordInterval,
+): NoteSpelling {
+  const accidentals = (name: NoteSpelling) =>
+    [
+      ...keySignatureAlterations(spellChordTone(name, relativeMajor)).values(),
+    ].reduce((sum, alteration) => sum + Math.abs(alteration), 0)
+  return rootNames(root).reduce(
+    (best, name) => (accidentals(name) < accidentals(best) ? name : best),
+    spellRoot(root),
+  )
+}
+
 export function spellMajorKeyTonic(key: PitchClass): NoteSpelling {
-  const entry = KEY_TONIC_POLICY[pitchClass(key)]
-  if (!entry) throw new Error(`Invalid pitch class: ${key}`)
-  const [letter, accidental] = entry
-  return { letter, accidental, pc: pitchClass(key) }
+  return spellTonic(key, { semitones: 0, degree: 1 })
 }
 
 // The diatonic root at a major-scale degree (0 = tonic … 6 = leading tone),
@@ -172,8 +174,8 @@ export function keySignatureAlteration(
 }
 
 // The same, from a spelled major tonic — needed where the tonic's spelling
-// isn't the major-key policy's: E♭ minor's relative major is G♭, which the
-// policy would name F♯ (§3.6).
+// isn't the major key's own: E♭ minor's relative major is G♭, which is
+// otherwise named F♯ (§3.6).
 export function keySignatureAlterations(
   tonic: NoteSpelling,
 ): ReadonlyMap<Letter, number> {
@@ -183,6 +185,17 @@ export function keySignatureAlterations(
     byLetter.set(spelling.letter, spelling.accidental)
   })
   return byLetter
+}
+
+// The same, where such a signature is written at all: D♯ major would take nine
+// sharps, two of them double.
+export function writtenKeySignature(
+  tonic: NoteSpelling,
+): ReadonlyMap<Letter, number> | null {
+  const alterations = keySignatureAlterations(tonic)
+  return [...alterations.values()].every((a) => Math.abs(a) <= 1)
+    ? alterations
+    : null
 }
 
 // VexFlow's Stave.addKeySignature() string for a spelled major tonic.
@@ -239,39 +252,26 @@ export function spellVoicing(
   })
 }
 
-// Scale spelling (PIANO.md §3.6): strictly by degree, each letter once, so
-// harmonic and melodic minor can need a double sharp (G♯ harmonic minor's
-// F𝄪). Tonics follow the key with the fewest accidentals — major scales the
-// major-key policy above, minor scales this one: C♯ F♯ G♯ E♭ B♭ minor. The
-// six-each tie at pc 3 goes to E♭ minor, the one met in print; the chord
-// root policy would give A♭ minor, seven flats, at pc 8.
-const MINOR_KEY_TONIC_POLICY: readonly (readonly [Letter, number])[] = [
-  ['C', 0],
-  ['C', 1],
-  ['D', 0],
-  ['E', -1],
-  ['E', 0],
-  ['F', 0],
-  ['F', 1],
-  ['G', 0],
-  ['G', 1],
-  ['A', 0],
-  ['B', -1],
-  ['B', 0],
-]
-
+// Scale spelling (PIANO.md §3.6): strictly by degree, so harmonic and melodic
+// minor can need a double sharp (G♯ harmonic minor's F𝄪). Tonics follow the
+// key with the fewest accidentals: C♯ F♯ G♯ E♭ B♭ minor, where the chord root
+// policy would give A♭ minor, seven flats.
 export function spellScaleTonic(scale: Scale): NoteSpelling {
-  if (scale.type.tonality === 'major') return spellMajorKeyTonic(scale.root)
-  const entry = MINOR_KEY_TONIC_POLICY[pitchClass(scale.root)]
-  if (!entry) throw new Error(`Invalid pitch class: ${scale.root}`)
-  const [letter, accidental] = entry
-  return { letter, accidental, pc: pitchClass(scale.root) }
+  return spellTonic(scale.root, scale.type.relativeMajor)
 }
 
-// One spelling per scale degree, tonic first.
+// One spelling per scale note, tonic first. A note with two degrees takes the
+// one with fewer accidentals, its first on a tie: E♭ blues has A, not B𝄫.
 export function spellScale(scale: Scale): NoteSpelling[] {
   const tonic = spellScaleTonic(scale)
-  return scale.type.intervals.map((interval) => spellChordTone(tonic, interval))
+  return scale.type.intervals.map(({ semitones, degree, orDegree }) => {
+    const usual = spellChordTone(tonic, { semitones, degree })
+    if (orDegree === undefined) return usual
+    const other = spellChordTone(tonic, { semitones, degree: orDegree })
+    return Math.abs(other.accidental) < Math.abs(usual.accidental)
+      ? other
+      : usual
+  })
 }
 
 // "E♭ major", "G♯ harmonic minor" (§7.3).
@@ -280,10 +280,8 @@ export function scaleDisplayName(scale: Scale): string {
 }
 
 // The major tonic whose signature a scale is drawn under (§3.6): its own for
-// a major scale, the relative major's for every minor form — harmonic and
-// melodic minor's raised degrees then appear as accidentals, as in print.
+// a major scale, the relative major's otherwise — harmonic and melodic
+// minor's raised degrees then appear as accidentals, as in print.
 export function scaleKeySignatureTonic(scale: Scale): NoteSpelling {
-  const tonic = spellScaleTonic(scale)
-  if (scale.type.tonality === 'major') return tonic
-  return spellChordTone(tonic, { semitones: 3, degree: 3 })
+  return spellChordTone(spellScaleTonic(scale), scale.type.relativeMajor)
 }

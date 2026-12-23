@@ -2,9 +2,10 @@ import { pitchClass, type PitchClass } from './notes'
 import type { ChordInterval } from './chordTypes'
 
 // Scale types are data, beside the chord types (PIANO.md §3.6): id, display
-// name, family (a scale, or an arpeggio — a triad played as a run), tonality
-// (which key-naming rule spells the tonic, §3.6 Spelling), intervals with
-// their degrees (as chord intervals carry, §3.2) and the fingering per root.
+// name, family (a scale, or an arpeggio — a chord played as a run), relative
+// major (whose key signature the scale is written under, §3.6 Spelling),
+// intervals with their degrees (as chord intervals carry, §3.2) and the
+// fingering per root, or null where there is no agreed one.
 //
 // Fingering is shown, never judged. Each row is the standard ABRSM fingering
 // (Piano Scales & Arpeggios, 2021 syllabus) for one octave ascending from
@@ -109,13 +110,60 @@ const MINOR_ARPEGGIO_FINGERING: readonly FingeringRow[] = [
   ['1231235', '5421421'], // B
 ]
 
-// [semitones from root, scale degree] per note, as in chordTypes.ts.
+// Seventh arpeggios, two octaves too (Fergus Black, Guide to Playing Dominant
+// / Diminished Seventh Arpeggios for ABRSM Grade 8, 2011, black-key roots as
+// he prints them for multiple octaves). He gives white-key roots one pattern,
+// Hanon's (nos. 42 and 43).
+const WHITE_SEVENTH: FingeringRow = ['123412345', '543214321']
+
+const DOMINANT_SEVENTH_FINGERING: readonly FingeringRow[] = [
+  WHITE_SEVENTH, // C
+  ['412341234', '432143214'], // C♯
+  WHITE_SEVENTH, // D
+  ['412341234', '214321432'], // E♭
+  WHITE_SEVENTH, // E
+  WHITE_SEVENTH, // F
+  ['234123412', '432143214'], // F♯
+  WHITE_SEVENTH, // G
+  ['412341234', '214321432'], // A♭
+  WHITE_SEVENTH, // A
+  ['412341234', '321432143'], // B♭
+  WHITE_SEVENTH, // B
+]
+
+const DIMINISHED_SEVENTH_FINGERING: readonly FingeringRow[] = [
+  WHITE_SEVENTH, // C
+  ['412341234', '321432143'], // C♯
+  WHITE_SEVENTH, // D
+  ['341234123', '432143214'], // D♯
+  WHITE_SEVENTH, // E
+  WHITE_SEVENTH, // F
+  ['412341234', '321432143'], // F♯
+  WHITE_SEVENTH, // G
+  ['412341234', '432143214'], // G♯
+  WHITE_SEVENTH, // A
+  ['341234123', '432143214'], // A♯
+  WHITE_SEVENTH, // B
+]
+
+// Where a scale's relative major stands above its root, as [semitones,
+// degree]: the major key whose signature it is written under. A mode's is the
+// scale it is a mode of; a pentatonic or blues scale has its major or minor
+// scale's; a seventh chord has that of the key it belongs to, a diminished
+// seventh being the one on the raised 7th of a harmonic minor.
+const OWN = [0, 1] as const
+const MINOR = [3, 3] as const
+
+// [semitones from root, scale degree] per note, as in chordTypes.ts, plus the
+// other degree a note may be written as.
+type IntervalRow = readonly [number, number, number?]
+
 const TABLE = [
   [
     'major',
     'major',
     'scale',
-    'major',
+    OWN,
     [
       [0, 1],
       [2, 2],
@@ -131,7 +179,7 @@ const TABLE = [
     'natural-minor',
     'natural minor',
     'scale',
-    'minor',
+    MINOR,
     [
       [0, 1],
       [2, 2],
@@ -147,7 +195,7 @@ const TABLE = [
     'harmonic-minor',
     'harmonic minor',
     'scale',
-    'minor',
+    MINOR,
     [
       [0, 1],
       [2, 2],
@@ -165,7 +213,7 @@ const TABLE = [
     'melodic-minor',
     'melodic minor',
     'scale',
-    'minor',
+    MINOR,
     [
       [0, 1],
       [2, 2],
@@ -181,7 +229,7 @@ const TABLE = [
     'major-arpeggio',
     'major arpeggio',
     'arpeggio',
-    'major',
+    OWN,
     [
       [0, 1],
       [4, 3],
@@ -193,13 +241,204 @@ const TABLE = [
     'minor-arpeggio',
     'minor arpeggio',
     'arpeggio',
-    'minor',
+    MINOR,
     [
       [0, 1],
       [3, 3],
       [7, 5],
     ],
     MINOR_ARPEGGIO_FINGERING,
+  ],
+  // Published fingerings of the scales below disagree, and those of the maj7,
+  // min7 and m7b5 arpeggios leave keys out, so none is given (§3.6).
+  [
+    'major-pentatonic',
+    'major pentatonic',
+    'scale',
+    OWN,
+    [
+      [0, 1],
+      [2, 2],
+      [4, 3],
+      [7, 5],
+      [9, 6],
+    ],
+    null,
+  ],
+  [
+    'minor-pentatonic',
+    'minor pentatonic',
+    'scale',
+    MINOR,
+    [
+      [0, 1],
+      [3, 3],
+      [5, 4],
+      [7, 5],
+      [10, 7],
+    ],
+    null,
+  ],
+  // The blue note is a ♭5 or a ♯4 (§3.6 Spelling).
+  [
+    'blues',
+    'blues',
+    'scale',
+    MINOR,
+    [
+      [0, 1],
+      [3, 3],
+      [5, 4],
+      [6, 5, 4],
+      [7, 5],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'dorian',
+    'Dorian',
+    'scale',
+    [10, 7],
+    [
+      [0, 1],
+      [2, 2],
+      [3, 3],
+      [5, 4],
+      [7, 5],
+      [9, 6],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'phrygian',
+    'Phrygian',
+    'scale',
+    [8, 6],
+    [
+      [0, 1],
+      [1, 2],
+      [3, 3],
+      [5, 4],
+      [7, 5],
+      [8, 6],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'lydian',
+    'Lydian',
+    'scale',
+    [7, 5],
+    [
+      [0, 1],
+      [2, 2],
+      [4, 3],
+      [6, 4],
+      [7, 5],
+      [9, 6],
+      [11, 7],
+    ],
+    null,
+  ],
+  [
+    'mixolydian',
+    'Mixolydian',
+    'scale',
+    [5, 4],
+    [
+      [0, 1],
+      [2, 2],
+      [4, 3],
+      [5, 4],
+      [7, 5],
+      [9, 6],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'locrian',
+    'Locrian',
+    'scale',
+    [1, 2],
+    [
+      [0, 1],
+      [1, 2],
+      [3, 3],
+      [5, 4],
+      [6, 5],
+      [8, 6],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'maj7-arpeggio',
+    'maj7 arpeggio',
+    'arpeggio',
+    OWN,
+    [
+      [0, 1],
+      [4, 3],
+      [7, 5],
+      [11, 7],
+    ],
+    null,
+  ],
+  [
+    'dom7-arpeggio',
+    'dom7 arpeggio',
+    'arpeggio',
+    [5, 4],
+    [
+      [0, 1],
+      [4, 3],
+      [7, 5],
+      [10, 7],
+    ],
+    DOMINANT_SEVENTH_FINGERING,
+  ],
+  [
+    'min7-arpeggio',
+    'min7 arpeggio',
+    'arpeggio',
+    MINOR,
+    [
+      [0, 1],
+      [3, 3],
+      [7, 5],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'm7b5-arpeggio',
+    'm7b5 arpeggio',
+    'arpeggio',
+    [1, 2],
+    [
+      [0, 1],
+      [3, 3],
+      [6, 5],
+      [10, 7],
+    ],
+    null,
+  ],
+  [
+    'dim7-arpeggio',
+    'dim7 arpeggio',
+    'arpeggio',
+    [4, 4],
+    [
+      [0, 1],
+      [3, 3],
+      [6, 5],
+      [9, 7],
+    ],
+    DIMINISHED_SEVENTH_FINGERING,
   ],
 ] as const
 
@@ -216,28 +455,39 @@ export interface ScaleFingering {
 // An arpeggio has no block shape and fingers from its two-octave row (§3.6).
 export type ScaleFamily = 'scale' | 'arpeggio'
 
+// `orDegree` is a second degree the note may be written as, where music uses
+// both: the blues scale's ♭5 is also its ♯4.
+export interface ScaleInterval extends ChordInterval {
+  orDegree?: number
+}
+
 export interface ScaleType {
   id: ScaleTypeId
   name: string
   family: ScaleFamily
-  tonality: 'major' | 'minor'
-  intervals: readonly ChordInterval[]
-  fingering: readonly ScaleFingering[] // indexed by root pitch class
+  relativeMajor: ChordInterval
+  intervals: readonly ScaleInterval[]
+  // Indexed by root pitch class; null where no fingering is agreed on.
+  fingering: readonly ScaleFingering[] | null
 }
 
 const digits = (fingers: string): number[] => [...fingers].map(Number)
 
 export const SCALE_TYPES: readonly ScaleType[] = TABLE.map(
-  ([id, name, family, tonality, intervals, fingering]) => ({
+  ([id, name, family, [semitones, degree], intervals, fingering]) => ({
     id,
     name,
     family,
-    tonality,
-    intervals: intervals.map(([semitones, degree]) => ({ semitones, degree })),
-    fingering: fingering.map(([rh, lh]) => ({
-      rh: digits(rh),
-      lh: digits(lh),
-    })),
+    relativeMajor: { semitones, degree },
+    intervals: intervals.map(
+      ([semitones, degree, orDegree]: IntervalRow): ScaleInterval =>
+        orDegree === undefined
+          ? { semitones, degree }
+          : { semitones, degree, orDegree },
+    ),
+    fingering:
+      fingering?.map(([rh, lh]) => ({ rh: digits(rh), lh: digits(lh) })) ??
+      null,
   }),
 )
 
@@ -264,10 +514,11 @@ export function scalePitchClasses(scale: Scale): PitchClass[] {
 }
 
 // The ascending fingering for an `octaves`-long run, one finger per note
-// (octaves × degrees + 1). The book's one-octave row starts and ends where a
-// hand can start and stop; a longer run instead crosses at each inner tonic,
-// which takes whichever finger continues the pattern between the 7th degree
-// before it and the 2nd degree after it. Ascending, the RH's fingers climb
+// (octaves × degrees + 1), or none at all for a type without one. The book's
+// one-octave row starts and ends where a hand can start and stop; a longer
+// run instead crosses at each inner tonic, which takes whichever finger
+// continues the pattern between the 7th degree before it and the 2nd degree
+// after it. Ascending, the RH's fingers climb
 // until the thumb passes under and the LH's fall until a finger crosses
 // over the thumb, so that finger is one step on from the 7th's when the
 // thumb is the tonic's neighbour on the crossing side (B♭ minor RH: A♭ 3,
@@ -281,6 +532,7 @@ export function scaleFingering(
   hand: Hand,
   octaves: number,
 ): number[] {
+  if (scale.type.fingering === null) return []
   const row = scale.type.fingering[pitchClass(scale.root)]
   if (!row) throw new Error(`No fingering for root ${scale.root}`)
   const f = row[hand]

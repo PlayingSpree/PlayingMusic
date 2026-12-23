@@ -89,7 +89,7 @@ describe('scale combo keys (§8)', () => {
   })
 
   it('parses stale or malformed scale keys to null', () => {
-    expect(parseComboKey('s:0:dorian:up-1')).toBeNull() // removed type
+    expect(parseComboKey('s:0:whole-tone:up-1')).toBeNull() // removed type
     expect(parseComboKey('s:0:major:up-4')).toBeNull() // removed shape
     expect(parseComboKey('s:12:major:up-1')).toBeNull()
     expect(parseComboKey('s:0:major')).toBeNull()

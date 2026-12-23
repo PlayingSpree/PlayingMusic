@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_PITCH_CLASSES, MIDDLE_C, pitchClass } from './notes'
-import { SCALE_TYPES, getScaleType, type Scale } from './scaleTypes'
+import {
+  SCALE_TYPES,
+  getScaleType,
+  type Scale,
+  type ScaleTypeId,
+} from './scaleTypes'
 import {
   SCALE_SHAPES,
   getScaleShape,
@@ -56,6 +61,23 @@ describe('shape library (§3.6)', () => {
       expect(shapeFits(shape, cMajor.type)).toBe(true)
       expect(shapeFits(shape, majorArpeggio)).toBe(shape.kind === 'run')
     }
+  })
+
+  it('counts what a five- or six-note scale and a seventh play', () => {
+    const up = getScaleShape('up-1')
+    const multiplier = (id: ScaleTypeId) => {
+      const type = getScaleType(id)
+      return [
+        shapeNoteCount(up, type.intervals.length),
+        gradeMultiplier(up, type),
+      ]
+    }
+    expect(multiplier('minor-pentatonic')).toEqual([6, 2])
+    expect(multiplier('blues')).toEqual([7, 2])
+    expect(multiplier('dom7-arpeggio')).toEqual([5, 1])
+    const block = getScaleShape('block')
+    expect(shapeFits(block, getScaleType('blues'))).toBe(true)
+    expect(shapeFits(block, getScaleType('dom7-arpeggio'))).toBe(false)
   })
 
   it('labels shapes as the Stage shows them', () => {

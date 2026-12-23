@@ -251,7 +251,7 @@ export function builtInPresets(
   ]
 }
 
-// The 11 built-in scale presets (§4), all 12 roots. The longer shapes get a
+// The 14 built-in scale presets (§4), all 12 roots. The longer shapes get a
 // couple of built-ins so they are reachable without the editor; any other
 // combination is a custom preset.
 export function builtInScalePresets(): readonly ScalePreset[] {
@@ -313,6 +313,30 @@ export function builtInScalePresets(): readonly ScalePreset[] {
       'Major + minor arpeggios · 2 octaves ↕',
       ['major-arpeggio', 'minor-arpeggio'],
       'updown-2',
+    ),
+    preset(
+      'pentatonic-blues-scales',
+      'Pentatonic + blues scales',
+      ['major-pentatonic', 'minor-pentatonic', 'blues'],
+      'up-1',
+    ),
+    preset(
+      'modes',
+      'Modes',
+      ['dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'],
+      'up-1',
+    ),
+    preset(
+      'seventh-arpeggios',
+      'Seventh-chord arpeggios',
+      [
+        'maj7-arpeggio',
+        'dom7-arpeggio',
+        'min7-arpeggio',
+        'm7b5-arpeggio',
+        'dim7-arpeggio',
+      ],
+      'up-1',
     ),
   ]
 }

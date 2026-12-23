@@ -254,14 +254,83 @@ describe('scale spelling (§3.6)', () => {
   const nameOf = (root: number, id: ScaleTypeId) =>
     scaleDisplayName({ root, type: getScaleType(id) })
 
-  it('uses every letter exactly once in all 48 scales', () => {
+  it('uses every letter exactly once in every seven-note scale', () => {
     for (const type of SCALE_TYPES) {
-      if (type.family !== 'scale') continue
+      if (type.intervals.length !== 7) continue
       for (const root of ALL_PITCH_CLASSES) {
         const letters = spellScale({ root, type }).map((n) => n.letter)
         expect(new Set(letters).size, `${type.id} root=${root}`).toBe(7)
       }
     }
+  })
+
+  it('needs a double accidental only where the degree does', () => {
+    const doubled = SCALE_TYPES.flatMap((type) =>
+      ALL_PITCH_CLASSES.filter((root) =>
+        spellScale({ root, type }).some((n) => Math.abs(n.accidental) > 1),
+      ).map((root) => nameOf(root, type.id)),
+    )
+    expect(doubled).toEqual([
+      'G♯ harmonic minor',
+      'G♯ melodic minor',
+      'C dim7 arpeggio',
+      'F dim7 arpeggio',
+    ])
+  })
+
+  it('names a mode by the key it is written in', () => {
+    const tonics = (id: ScaleTypeId) =>
+      [1, 3, 6, 8, 10].map((pc) => nameOf(pc, id).split(' ')[0]).join(' ')
+    expect(tonics('dorian')).toBe('C♯ E♭ F♯ A♭ B♭')
+    expect(tonics('phrygian')).toBe('C♯ D♯ F♯ G♯ B♭')
+    expect(tonics('lydian')).toBe('D♭ E♭ G♭ A♭ B♭')
+    expect(tonics('mixolydian')).toBe('C♯ E♭ F♯ A♭ B♭')
+    expect(tonics('locrian')).toBe('C♯ D♯ F♯ G♯ A♯')
+    expect(nameOf(2, 'dorian')).toBe('D Dorian')
+  })
+
+  it('spells pentatonics and blues by degree', () => {
+    expect(spellScaleAs(1, 'major-pentatonic')).toEqual([
+      'D♭',
+      'E♭',
+      'F',
+      'A♭',
+      'B♭',
+    ])
+    expect(spellScaleAs(8, 'minor-pentatonic')).toEqual([
+      'G♯',
+      'B',
+      'C♯',
+      'D♯',
+      'F♯',
+    ])
+    expect(spellScaleAs(9, 'blues')).toEqual(['A', 'C', 'D', 'E♭', 'E', 'G'])
+  })
+
+  it('writes the blue note as ♭5, or as ♯4 where that is plainer', () => {
+    const blueNotes = ALL_PITCH_CLASSES.map(
+      (root) => spellScaleAs(root, 'blues')[3],
+    )
+    expect(blueNotes).toEqual([
+      'G♭', // C
+      'G',
+      'A♭', // D
+      'A', // E♭, not B𝄫
+      'B♭', // E
+      'B', // F, not C♭
+      'C', // F♯, not B♯
+      'D♭', // G
+      'D',
+      'E♭', // A
+      'E', // B♭, not F♭
+      'F', // B
+    ])
+  })
+
+  it('spells a diminished seventh from the key a semitone up', () => {
+    expect(spellScaleAs(3, 'dim7-arpeggio')).toEqual(['D♯', 'F♯', 'A', 'C'])
+    expect(spellScaleAs(10, 'dim7-arpeggio')).toEqual(['A♯', 'C♯', 'E', 'G'])
+    expect(spellScaleAs(0, 'dim7-arpeggio')).toEqual(['C', 'E♭', 'G♭', 'B♭♭'])
   })
 
   it('names major scales by the major-key rule', () => {
@@ -349,6 +418,15 @@ describe('scale key signatures (§3.6)', () => {
     // G♭, not the major-key policy's F♯ — the signature must agree with
     // the flats E♭ minor is spelled in.
     expect(tonicOf(3, 'natural-minor')).toBe('G♭')
+  })
+
+  it('is the parent major’s for a mode, the home key’s for a seventh', () => {
+    expect(tonicOf(2, 'dorian')).toBe('C')
+    expect(tonicOf(0, 'locrian')).toBe('D♭')
+    expect(tonicOf(8, 'dorian')).toBe('G♭')
+    expect(tonicOf(9, 'blues')).toBe('C')
+    expect(tonicOf(7, 'dom7-arpeggio')).toBe('C')
+    expect(tonicOf(11, 'dim7-arpeggio')).toBe('E♭') // C minor
   })
 
   it('computes alterations and VexFlow keys from a spelled tonic', () => {

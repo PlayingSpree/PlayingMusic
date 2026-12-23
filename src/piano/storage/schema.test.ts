@@ -669,7 +669,7 @@ describe('sanitizeCustomPresets — scale presets (§4)', () => {
           pool: {
             kind: 'product',
             roots: [0, 99],
-            scaleTypes: ['major', 'blues'],
+            scaleTypes: ['major', 'whole-tone'],
           },
           shapeIds: ['up-1', 'up-4'],
         },

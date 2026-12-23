@@ -537,8 +537,8 @@ function learnLine(prompt: Prompt | null): string {
 }
 
 // The standard fingering (§3.6, §7.3) for the run's hand (§6.6): shown,
-// never judged, and absent for `block`, which has none, or with Show
-// fingering off. The run's ascending fingers — the descent plays them back in
+// never judged, and absent for `block` and any type that has none, or with
+// Show fingering off. The run's ascending fingers — the descent plays them back in
 // reverse — each over the note it plays, with the thumb's 1 filled like the
 // keyboard's thumb mark. The hand itself is tagged on the line above.
 function FingeringLine({ prompt }: { prompt: ScalePrompt }) {
@@ -546,6 +546,7 @@ function FingeringLine({ prompt }: { prompt: ScalePrompt }) {
   const hand = prompt.hand
   if (prompt.shape.kind !== 'run' || hand === null || !shown) return null
   const fingers = scaleFingering(prompt.scale, hand, prompt.shape.octaves)
+  if (fingers.length === 0) return null
   const names = spellScale(prompt.scale).map(formatSpelling)
   return (
     <div
