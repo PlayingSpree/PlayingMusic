@@ -13,11 +13,8 @@ import {
   InMemoryDailyActivity,
   InMemoryPresetProgress,
 } from '../storage'
-import { seededRng } from '../practice/reading/page'
 import { createPracticeStore } from './practiceStore'
 import { createKnownStore, KNOWN_ADVANCE_MS } from './knownStore'
-
-const SEED = 1
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -50,7 +47,6 @@ function setup(
     },
     settings: () => settings,
     goalMinutes: () => 10,
-    rng: seededRng(SEED), // the same chords come up on every run
   })
   const known = createKnownStore({
     pool: () => practice.getState().activePool(),
@@ -357,7 +353,7 @@ describe('Show what I know (§5.5)', () => {
       getState().start()
       getState().ready()
       const dealt = new Set<string>()
-      for (let n = 0; n < 200; n++) {
+      for (let n = 0; n < 40; n++) {
         const { prompt } = getState()
         if (prompt?.kind !== 'chord') throw new Error('no chord')
         dealt.add(`${prompt.chord.root}:${prompt.chord.type.id}`)

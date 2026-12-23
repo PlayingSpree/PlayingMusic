@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nearestShapes, rankShapes, type ChordTypeId } from '../theory'
-import type { ChordCombo, Combo } from './combos'
+import { comboKey, type ChordCombo, type Combo } from './combos'
 import {
   ALL_TWELVE_DRILLS,
   FAMILY_DRILLS,
@@ -20,7 +20,9 @@ import {
   smoothly,
   smoothMatches,
   smoothOffer,
+  SMOOTH_WAIT_ROUNDS,
   SMOOTH_WANDER,
+  startsAgain,
   type SmoothChain,
 } from './smooth'
 
@@ -182,46 +184,99 @@ describe('keeping the chain under the hand', () => {
         const { example } = smoothly(createPrompt(at), chain)
         chain = smoothChain(chain, '', '', example)
         const middle = example.reduce((a, b) => a + b) / example.length
-        // One change past the edge at most: the next brings it back.
-        expect(Math.abs(middle - home)).toBeLessThan(SMOOTH_WANDER + 6)
+        expect(Math.abs(middle - home)).toBeLessThanOrEqual(SMOOTH_WANDER)
       }
       expect(chain.home).toBe(home)
     }
   })
 
-  it('stays there whichever of two near shapes the player takes', () => {
-    const pools = [
-      MAJORS,
-      [combo(0), combo(5), combo(7)],
-      [combo(0), combo(2), combo(4)],
-      [combo(0), combo(2, 'min'), combo(4, 'min'), combo(5)],
-    ]
-    for (const pool of pools) {
-      for (const end of [0, -1]) {
-        const dealer = new Dealer({
-          stats: NO_HISTORY,
-          holdNewUnlocks: () => false,
-          rng: seeded(11),
-        })
-        let chain: SmoothChain | null = null
-        for (let i = 0; i < 200; i++) {
-          const { combo: at } = dealer.deal(
-            [pool],
-            false,
-            (c) => c,
-            (from, ahead) => smoothFollowers(from, ahead, chain),
-          )
-          const prompt = smoothly(createPrompt(at as ChordCombo), chain)
-          // Always the lower of the two, or always the higher.
-          const shape: readonly number[] =
-            [...prompt.smooth.shapes].sort((a, b) => a[0]! - b[0]!).at(end) ??
-            prompt.example
-          chain = smoothChain(chain, '', '', shape)
-          const middle = shape.reduce((a, b) => a + b) / shape.length
-          expect(Math.abs(middle - chain.home)).toBeLessThan(SMOOTH_WANDER + 2)
-        }
+  // The longest any chord goes without a change to it, and how far the hand gets,
+  // over a session played as the store plays it.
+  const session = (
+    pool: readonly ChordCombo[],
+    seed: number,
+    take: 'low' | 'high' | 'either',
+  ) => {
+    const random = seeded(seed)
+    const dealer = new Dealer({
+      stats: NO_HISTORY,
+      holdNewUnlocks: () => false,
+      rng: random,
+    })
+    const reached: string[] = []
+    const last = new Map(pool.map((c) => [comboKey(c), 0]))
+    let chain: SmoothChain | null = null
+    let gap = 0
+    let off = 0
+    for (let i = 1; i <= 150; i++) {
+      const { combo: at } = dealer.deal(
+        [pool],
+        false,
+        (c) => c,
+        (from, ahead) => smoothFollowers(from, ahead, chain, reached),
+      )
+      const prompt = smoothly(createPrompt(at as ChordCombo), chain)
+      const shapes = [...prompt.smooth.shapes].sort((a, b) => a[0]! - b[0]!)
+      const high = take === 'either' ? random() < 0.5 : take === 'high'
+      const shape = shapes.at(high ? -1 : 0) ?? prompt.example
+      chain = smoothChain(chain, comboKey(at), '', shape, prompt.smooth.shapes)
+      const middle = shape.reduce((a, b) => a + b) / shape.length
+      off = Math.max(off, Math.abs(middle - chain.home))
+      if (prompt.smooth.from !== null) {
+        reached.push(comboKey(at))
+        last.set(comboKey(at), i)
+      }
+      gap = Math.max(gap, ...[...last.values()].map((when) => i - when))
+    }
+    return { gap, off }
+  }
+
+  it.each<[string, ChordCombo[]]>([
+    ['C D E', [combo(0), combo(2), combo(4)]],
+    ['C F G', [combo(0), combo(5), combo(7)]],
+    [
+      'D min7 G7 C maj7',
+      [combo(2, 'min7'), combo(7, 'dom7'), combo(0, 'maj7')],
+    ],
+    ['F F min G G min', [5, 7].flatMap((r) => [combo(r), combo(r, 'min')])],
+    ['C D E F♯', [combo(0), combo(2), combo(4), combo(6)]],
+    ['C D E F G', [combo(0), combo(2), combo(4), combo(5), combo(7)]],
+    [
+      'eight major and minor',
+      [0, 1, 2, 3].flatMap((r) => [combo(r), combo(r, 'min')]),
+    ],
+  ])('keeps every chord coming, and the hand in place: %s', (_, pool) => {
+    for (let seed = 1; seed <= 10; seed++) {
+      for (const take of ['low', 'high', 'either'] as const) {
+        const { gap, off } = session(pool, seed, take)
+        expect(off).toBeLessThanOrEqual(SMOOTH_WANDER)
+        // The wait itself, the changes already in the queue, and another round
+        // where the chord first started the chain again.
+        expect(gap).toBeLessThanOrEqual(
+          2 * SMOOTH_WAIT_ROUNDS * pool.length + 8,
+        )
       }
     }
+  })
+
+  it('starts again on the shape nearest to where it began', () => {
+    // The hand a fifth below: C and its two near shapes of D.
+    const low = smoothChain(FROM_C, '0:maj', 'C maj', [55, 60, 64])
+    const lower = { ...low, notes: [52, 55, 60] }
+    const again = smoothly(createPrompt(combo(2)), lower)
+    expect(startsAgain(again.smooth)).toBe(true)
+    expect(again.smooth).toEqual({
+      from: null,
+      shapes: [[62, 66, 69]],
+      home: FROM_C.home,
+    })
+    expect(again.example).toEqual([62, 66, 69])
+    expect(smoothMatches(held(62, 66, 69), again, SETTINGS)).toBe(true)
+    expect(smoothMatches(held(50, 54, 57), again, SETTINGS)).toBe(false)
+    expect(smoothHint(1, held(50, 54, 57), again, SETTINGS)).toEqual({
+      kind: 'farther',
+      text: 'Right chord, but play it where it is shown',
+    })
   })
 
   it('deals on when every chord leads away', () => {

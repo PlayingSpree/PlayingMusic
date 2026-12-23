@@ -108,7 +108,7 @@ describe('the chain', () => {
     const before = JSON.stringify(storage.state)
     begin()
     expect(store.getState().awaitingReady).toBe(false)
-    expect(asked().smooth).toEqual({ from: null, shapes: [] })
+    expect(asked().smooth).toEqual({ from: null, shapes: [], home: null })
     const played = asked().example.map((note) => note - 12)
     const { displayName } = asked()
     play(played)
@@ -276,6 +276,30 @@ describe('the chain', () => {
     next()
     // The chain goes on from there, and stays there.
     expect(asked().smooth.from).toMatchObject({ notes: low, home: home - 12 })
+  })
+
+  it('starts again in the middle, uncounted, and goes on from there', () => {
+    const { store, asked, play, next, begin } = setup([0, 2, 4])
+    store.getState().setSessionLength({ unit: 'prompts', value: null })
+    begin()
+    play(asked().example)
+    next()
+    const { home } = asked().smooth.from!
+    for (let i = 0; i < 40 && asked().smooth.from !== null; i++) {
+      play(asked().example)
+      next()
+    }
+    const { done } = store.getState()
+    expect(asked().smooth).toMatchObject({ from: null, home })
+    const { example, displayName } = asked()
+    play(example)
+    expect(store.getState()).toMatchObject({ phase: 'advancing', done })
+    next()
+    expect(asked().smooth.from).toMatchObject({
+      name: displayName,
+      notes: example,
+      home,
+    })
   })
 
   it('starts over after a break, when the hand has left the keys', () => {

@@ -9,6 +9,12 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.19.1 — 2026-12-23 — Smooth asks every passed chord
+
+- **Smooth** keeps every passed chord coming up. With three or four chords it could settle
+  on two and never ask the rest. When a change would lead the hand too far, the chain now
+  starts again in the middle with a shown chord that isn't counted (PIANO.md §6.10).
+
 ## 1.19.0 — 2026-12-23 — Presets page and maker
 
 - **Change** on Home opens the new **Presets** page: every preset under what it teaches,

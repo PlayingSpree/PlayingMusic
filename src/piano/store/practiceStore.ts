@@ -870,7 +870,13 @@ export function createPracticeStore({
         byEar,
         (c) => (settings().randomRootNames ? naming.randomlyNamed(c, rng) : c),
         smooth
-          ? (from, ahead) => smoothFollowers(from, ahead, chain)
+          ? (from, ahead) =>
+              smoothFollowers(
+                from,
+                ahead,
+                chain,
+                run.events.map(({ key }) => key),
+              )
           : undefined,
       )
       currentCombo = combo
@@ -982,6 +988,7 @@ export function createPracticeStore({
             comboKey(currentCombo),
             change.displayName,
             shape,
+            change.smooth.shapes,
           )
         }
         // The chord that starts a chain is no change yet (§6.10).

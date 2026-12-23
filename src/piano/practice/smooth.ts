@@ -10,9 +10,10 @@ import {
   matches,
   MIDDLE_C,
   nearestShapes,
+  rankShapes,
   type Chord,
 } from '../theory'
-import { isScaleCombo, type ChordCombo, type Combo } from './combos'
+import { comboKey, isScaleCombo, type ChordCombo, type Combo } from './combos'
 import {
   computeHint,
   REVEAL_AFTER_MISSES,
@@ -28,8 +29,12 @@ export const SMOOTH_MIN_CHORDS = 3
 // More notes than this don't make an inversion one hand holds in an octave.
 const MAX_CHORD_NOTES = 4
 // How far the middle of the hand may wander from where the chain began, in
-// semitones: the next chords are picked to keep it there.
+// semitones. The next chords are picked to keep it there, and one that would
+// lead farther starts the chain again.
 export const SMOOTH_WANDER = 7
+// How many times round the chords one of them may be left out, before it is next
+// whether or not the chain has to start again for it.
+export const SMOOTH_WAIT_ROUNDS = 2
 
 // ---- which chords ---------------------------------------------------------
 
@@ -101,60 +106,100 @@ export interface SmoothChain {
 const middle = (notes: readonly number[]) =>
   notes.reduce((sum, note) => sum + note, 0) / notes.length
 
-// A shape taken in another octave (smoothMatches) moves the whole chain there;
-// no change to a nearest one goes half as far.
+// How many octaves one shape lies above another, or null where it is another
+// inversion.
+function octavesApart(
+  a: readonly number[],
+  b: readonly number[],
+): number | null {
+  const by = (a[0] ?? 0) - (b[0] ?? 0)
+  return by % 12 === 0 && a.every((note, i) => note - by === b[i])
+    ? by / 12
+    : null
+}
+
+// `asked` are the shapes that were right. One of them taken in another octave
+// (smoothMatches) moves the whole chain there.
 export function smoothChain(
   before: SmoothChain | null,
   key: string,
   name: string,
   notes: readonly number[],
+  asked: readonly (readonly number[])[] = [],
 ): SmoothChain {
   if (before === null) return { key, name, notes, home: middle(notes) }
-  const octaves = Math.round((middle(notes) - middle(before.notes)) / 12)
-  return { key, name, notes, home: before.home + 12 * octaves }
+  const octaves = asked.flatMap((shape) => octavesApart(notes, shape) ?? [])
+  return { key, name, notes, home: before.home + 12 * (octaves[0] ?? 0) }
 }
 
-// Everywhere the hand can be after this chord: where two shapes are as near,
-// the player takes either.
-function nextShapes(
-  hands: readonly (readonly number[])[],
-  combo: Combo,
-): (readonly number[])[] {
-  if (isScaleCombo(combo)) return [...hands]
-  const shapes = hands.flatMap((hand) => nearestShapes(hand, chordOf(combo)))
-  return [...new Map(shapes.map(({ notes }) => [notes[0], notes])).values()]
+// The shapes that answer a chord: the nearest to the hand, the very nearest
+// first. Where one of them would lead too far off, the chain starts again
+// (`back`), on the shape nearest to where it began.
+function moveTo(
+  hand: readonly number[],
+  chord: Chord,
+  home: number,
+): { back: boolean; shapes: (readonly number[])[] } {
+  const inReach = (notes: readonly number[]) =>
+    Math.abs(middle(notes) - home) <= SMOOTH_WANDER
+  const near = nearestShapes(hand, chord).map(({ notes }) => notes)
+  if (near.every(inReach)) return { back: false, shapes: near }
+  const [start] = rankShapes([Math.round(home)], chord)
+  return { back: true, shapes: start === undefined ? [] : [start.notes] }
 }
 
 // The combos that may follow the ones ahead of them, for the dealer: never
-// the notes already under the hand, and none that can carry it farther off than
-// it may wander, or where all of them can, those that carry it least far.
+// the notes already under the hand, and where there is a choice only those the
+// chain can go on to, whichever of two near shapes the player takes. `reached`
+// are the chords changed to so far, the last one last: one left out too long is
+// next. One that only started the chain again still waits for a change to it.
 export function smoothFollowers(
   pool: readonly Combo[],
   ahead: readonly Combo[],
   chain: SmoothChain | null,
+  reached: readonly string[] = [],
 ): readonly Combo[] {
   const last = ahead.at(-1)
   if (last === undefined) return pool
   // Before the first chord is played, the hand is taken to be at middle C.
   const { notes, home } = chain ?? { notes: [MIDDLE_C], home: MIDDLE_C }
-  const here = ahead.reduce(nextShapes, [notes])
   const moving = pool.filter((combo) => sound(combo) !== sound(last))
   if (moving.length === 0) return pool
-  const off = moving.map((combo) =>
-    Math.max(...nextShapes(here, combo).map((s) => Math.abs(middle(s) - home))),
-  )
-  const reach = Math.max(SMOOTH_WANDER, Math.min(...off))
-  return moving.filter((_, i) => (off[i] ?? 0) <= reach)
+
+  const order = [...reached, ...ahead.map(comboKey)]
+  const waited = (combo: Combo) =>
+    order.length - 1 - order.lastIndexOf(comboKey(combo))
+  const longest = Math.max(...moving.map(waited))
+  if (longest >= SMOOTH_WAIT_ROUNDS * pool.length) {
+    return moving.filter((combo) => waited(combo) === longest)
+  }
+
+  // Everywhere the hand can be by then.
+  let hands: (readonly number[])[] = [notes]
+  const moves = (combo: Combo) =>
+    isScaleCombo(combo)
+      ? []
+      : hands.map((hand) => moveTo(hand, chordOf(combo), home))
+  for (const combo of ahead) {
+    const shapes = moves(combo).flatMap((move) => move.shapes)
+    hands = [...new Map(shapes.map((shape) => [shape[0], shape])).values()]
+  }
+  const staying = moving.filter((combo) => moves(combo).every((m) => !m.back))
+  return staying.length > 0 ? staying : moving
 }
 
 // ---- the prompt -----------------------------------------------------------
 
 export interface SmoothPart {
-  // The shape to move from, or null for the chord that starts the chain: that
-  // one may be any close shape, and isn't a change, so nothing is recorded.
+  // The shape to move from, or null for a chord that starts the chain: that
+  // isn't a change, so nothing is recorded.
   from: SmoothChain | null
-  // The shapes that are right, the very nearest first; none for the first.
+  // The shapes that are right, the very nearest first. None for the first chord,
+  // which may be any close shape.
   shapes: readonly (readonly number[])[]
+  // The middle of the hand where the chain began; null for the first chord. With
+  // no `from`, the chain starts again there, and the shape is shown.
+  home: number | null
 }
 
 export type SmoothPrompt = ChordPrompt & { smooth: SmoothPart }
@@ -163,17 +208,25 @@ export function isSmoothPrompt(prompt: Prompt): prompt is SmoothPrompt {
   return prompt.kind === 'chord' && prompt.smooth !== undefined
 }
 
-// The same chord asked from the shape just played.
+// The same chord asked from the shape just played, or, where that would lead
+// too far off, back where the chain began.
 export function smoothly(
   prompt: ChordPrompt,
-  from: SmoothChain | null,
+  chain: SmoothChain | null,
 ): SmoothPrompt {
-  const shapes =
-    from === null
-      ? []
-      : nearestShapes(from.notes, prompt.chord).map(({ notes }) => notes)
+  if (chain === null) {
+    return { ...prompt, smooth: { from: null, shapes: [], home: null } }
+  }
+  const { home } = chain
+  const { back, shapes } = moveTo(chain.notes, prompt.chord, home)
   const example = [...(shapes[0] ?? prompt.example)]
-  return { ...prompt, example, smooth: { from, shapes } }
+  const from = back ? null : chain
+  return { ...prompt, example, smooth: { from, shapes, home } }
+}
+
+// Does the chain start again with this chord, back where it began?
+export function startsAgain({ from, home }: SmoothPart): boolean {
+  return from === null && home !== null
 }
 
 // "C maj → A min".
@@ -182,12 +235,6 @@ export function changeLabel(prompt: SmoothPrompt): string {
 }
 
 // ---- the answer -----------------------------------------------------------
-
-// How far one shape lies above another of the same inversion, or null.
-const apart = (a: readonly number[], b: readonly number[]): number | null => {
-  const by = (a[0] ?? 0) - (b[0] ?? 0)
-  return a.every((note, i) => note - by === b[i]) ? by : null
-}
 
 // Right is the chord in one of its nearest shapes; the global doubling and
 // strict-extra-notes settings say what may be held besides (§6.3). Once the
@@ -201,13 +248,13 @@ export function smoothMatches(
 ): boolean {
   if (!matches(held, prompt.chord, prompt.voicing, settings)) return false
   const shape = heldShape(held, prompt.chord)
-  const { from, shapes } = prompt.smooth
+  const { shapes, home } = prompt.smooth
   if (shape === null) return false
-  if (from === null) return true
+  if (home === null) return true
   const shown = missCount >= REVEAL_AFTER_MISSES
-  return shapes.some((near) => {
-    const by = apart(shape, near)
-    return by === 0 || (shown && by !== null && by % 12 === 0)
+  return shapes.some((asked) => {
+    const octaves = octavesApart(shape, asked)
+    return octaves === 0 || (shown && octaves !== null)
   })
 }
 
@@ -230,6 +277,13 @@ export function smoothHint(
 ): Hint {
   if (!matches(held, prompt.chord, prompt.voicing, settings)) {
     return computeHint(missCount, held, prompt, settings)
+  }
+  // Its shape is on the keyboard from the start.
+  if (startsAgain(prompt.smooth)) {
+    return {
+      kind: 'farther',
+      text: 'Right chord, but play it where it is shown',
+    }
   }
   if (missCount >= REVEAL_AFTER_MISSES) {
     return { kind: 'reveal', notes: [...prompt.example], farther: true }

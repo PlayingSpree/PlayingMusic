@@ -1,7 +1,7 @@
 import { useMidi } from '../store/midiStore'
 import { usePractice } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
-import { MODE_POLICY } from '../practice'
+import { MODE_POLICY, startsAgain } from '../practice'
 import { pitchClass, scaleThumbNotes } from '../theory'
 import {
   HAS_SHARP,
@@ -154,18 +154,21 @@ export function KeyboardView() {
 
   // A Smooth chain (§6.10) is drawn at one height from start to end, with the
   // place it began in the middle: it moves key by key, so nothing may jump an
-  // octave on its own.
-  const chain = prompt?.kind === 'chord' ? prompt.smooth?.from : null
-  if (chain) {
-    const offset = centring(chain.home, range)
+  // octave on its own. Where it starts again, the shape to start on is shown.
+  const smooth = prompt?.kind === 'chord' ? prompt.smooth : undefined
+  if (smooth !== undefined && smooth.home !== null) {
+    const offset = centring(smooth.home, range)
     const shifted = (notes: readonly number[]) => foldSet(notes, offset, range)
     const marks: Marks = {
       held: shifted([...heldNotes]),
       wrong: shifted(wrongNotes),
       next: NO_NOTES,
       done: NO_NOTES,
-      expected: hint?.kind === 'reveal' ? shifted(hint.notes) : NO_NOTES,
-      from: shifted(chain.notes),
+      expected:
+        hint?.kind === 'reveal' || startsAgain(smooth)
+          ? shifted(prompt?.example ?? [])
+          : NO_NOTES,
+      from: smooth.from === null ? NO_NOTES : shifted(smooth.from.notes),
     }
     return <Keys range={range} marks={marks} thumbs={NO_NOTES} />
   }

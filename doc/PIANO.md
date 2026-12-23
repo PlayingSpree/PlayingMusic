@@ -1674,10 +1674,17 @@ yet known by name can't be the easy half of the question. It needs three of them
 otherwise its chip is dimmed and the line under it says why, as for Ear.
 
 - Never the notes already under the hand, so C maj6 isn't followed by A min7.
-- Chords that could carry the middle of the hand more than a fifth from where the chain began
-  wait their turn, whichever of two near shapes the player takes. Where that is, is the
-  player's choice, so it works for either hand. With only three or four chords there may be
-  nothing else to turn to, and two of them take over for a while.
+- **The hand stays where the chain began**, its middle within a fifth: that is the player's
+  choice, so it works for either hand and on a short keyboard. The next chords are picked for
+  it, whichever of two near shapes the player takes.
+- **Every chord keeps coming up.** Left to that pick alone, a few passed chords shrink to the two
+  that keep the hand in place, and the others are silently never asked. So a chord without a
+  change to it for twice as many changes as there are chords is next.
+- **Where a change would lead too far, the chain starts again**: *back to the middle, in the shape
+  shown*. That chord is shown on the keyboard and only places the hand, like the first one,
+  so it isn't counted, and it still waits for a change to it. It has to be that shape: starting
+  again wherever the hand has got to would walk off the keyboard. With three chords it can be one
+  prompt in seven, with five or more one in fifty.
 - Not in Daily, not on the Scales side, and no *worst chords only*.
 
 **One change.** The first chord may be any shape. It only places the hand, so it isn't

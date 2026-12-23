@@ -8,6 +8,7 @@ import {
   handLabel,
   MODE_POLICY,
   PREVIEW_SHOWN,
+  startsAgain,
   type ChordNameSize,
   type Hint,
   type Prompt,
@@ -188,9 +189,11 @@ export function PromptCard() {
 
       {smooth !== null && (
         <p className="text-xl text-ink-muted">
-          {smooth.from === null
-            ? 'start in any shape, within an octave'
-            : `from ${smooth.from.name}, in the nearest shape`}
+          {smooth.from !== null
+            ? `from ${smooth.from.name}, in the nearest shape`
+            : startsAgain(smooth)
+              ? 'back to the middle, in the shape shown'
+              : 'start in any shape, within an octave'}
         </p>
       )}
 
