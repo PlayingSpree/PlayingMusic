@@ -1789,6 +1789,14 @@ and persistence logic lives there and is unit-tested directly; only `midi/`,
 `audio/`, `components/` and `store/` touch the platform, and MIDI input is simulated
 for development without hardware. `ls src/` is the authority on what modules exist.
 
+Progressions and songs are one list in `theory/`, as degrees in a key and free of any
+mode, so that everything that plays one plays the same ones. Course's content
+(`practice/course`) is data in the same way: a rhythm names chord parts on counts, never
+notes, so it fits any chord, and one function lays it over a progression. The
+repository is public, so the content is rhythm patterns, common or traditional
+progressions, traditional tunes and workbook page numbers. The course's own text,
+pictures, lyrics and song progressions stay out of it.
+
 The persisted shapes, which the sections above depend on:
 
 Per-combo stat record (keyed `(root, typeId, voicingId)`, §5): attempts, first-try

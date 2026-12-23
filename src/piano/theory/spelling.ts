@@ -78,6 +78,21 @@ export function formatSpelling(spelling: NoteSpelling): string {
   return `${letter}${mark}`
 }
 
+// The other way round, for data written with note names: 'E♭', 'F♯'.
+export function spellingOf(name: string): NoteSpelling {
+  const [, letter, marks] = /^([A-G])(♭*|♯*)$/.exec(name) ?? []
+  const naturalPc = LETTER_PCS[LETTERS.indexOf(letter as Letter)]
+  if (naturalPc === undefined || marks === undefined) {
+    throw new Error(`Not a note name: ${name}`)
+  }
+  const accidental = marks.startsWith('♭') ? -marks.length : marks.length
+  return {
+    letter: letter as Letter,
+    accidental,
+    pc: pitchClass(naturalPc + accidental),
+  }
+}
+
 // Major-key tonic policy: conventional key names preferring the smaller
 // signature — D♭ (5♭) over C♯ (7♯); F♯ kept over G♭ (6 accidentals either
 // way, matching the default root policy's sharp choice).
