@@ -7,7 +7,7 @@ import {
 } from '../../theory'
 import { courseChordLabel, notesToPlay } from './hands'
 import { TARGET_TEMPO } from './tempos'
-import { getRhythm, type RhythmId } from './patterns'
+import { getRhythm, playsChords, type RhythmId } from './patterns'
 import { PlayThrough } from './playThrough'
 import {
   addSolidDay,
@@ -79,6 +79,14 @@ describe('the player’s place', () => {
     expect(unwatch(two, 'left-note-right-chord').place).toBeNull()
   })
 
+  it('goes on from the blues to the inversions, up to the last lesson', () => {
+    expect(nextLesson(at('more-six-eight'))?.section).toBe(2)
+    expect(nextLesson(at('blues-brothers'))?.id).toBe('inversions')
+    expect(isWatched(at('inversions'), 'blues-brothers')).toBe(true)
+    expect(nextLesson(at('clusters'))).toBeUndefined()
+    expect(watchedLessons(at('clusters'))).toEqual(OPEN_LESSONS)
+  })
+
   it('has nothing watched before there is one', () => {
     expect(watchedLessons(EMPTY_COURSE)).toEqual([])
     expect(plan(EMPTY_COURSE)).toBeNull()
@@ -93,11 +101,13 @@ describe('the player’s place', () => {
     expect(addSolidDay(twice, id, '2026-12-28')).toBe(twice)
   })
 
-  it('lists sections 1 and 2, in the order of their pages', () => {
+  it('lists every lesson of sections 1 to 5, in the order of the pages', () => {
     const pages = OPEN_LESSONS.map(({ section, page }) => section * 1000 + page)
     expect(pages).toEqual([...pages].sort((a, b) => a - b))
-    expect(OPEN_LESSONS).toHaveLength(35)
-    expect(OPEN_LESSONS.at(-1)?.id).toBe('blues-brothers')
+    expect(OPEN_LESSONS).toHaveLength(45)
+    expect(new Set(OPEN_LESSONS.map(({ section }) => section)).size).toBe(5)
+    expect(OPEN_LESSONS.some(({ id }) => id === 'blues-brothers')).toBe(true)
+    expect(OPEN_LESSONS.at(-1)?.id).toBe('clusters')
   })
 })
 
@@ -120,6 +130,37 @@ describe('what there is to play', () => {
     expect(names('sevenths')).toContain('G7')
     expect(names('twist')).not.toContain('C/B')
     expect(names('slash-chords')).toContain('C/B')
+  })
+
+  it('opens a key once all of its chords were watched', () => {
+    const keysOf = (record: CourseRecord) =>
+      new Set(
+        piecesFor('straight-beat', watchedLessons(record), null)
+          .filter((piece) => piece.id === 'one-four-five')
+          .map(({ key }) => key),
+      )
+    const keys = (id: string) => keysOf(at(id))
+    expect(keys('inversions')).toEqual(new Set(['C', 'D', 'F', 'G', 'A']))
+    expect(keys('b-chords')).toEqual(new Set(['C', 'D', 'E', 'F', 'G', 'A']))
+    expect(keys('six-new-chords')).toContain('E♭')
+    expect(keys('six-new-chords')).not.toContain('B')
+    expect(keys('f-sharp-chords').size).toBe(12)
+    // And closes it when the lesson is taken back.
+    expect(keysOf(unwatch(at('last-minors'), 'six-new-chords'))).toEqual(
+      keys('b-chords'),
+    )
+  })
+
+  it('takes the shortcut wherever such a chord comes, once it was taught', () => {
+    const bars = (id: string) =>
+      piecesFor('straight-beat', watchedLessons(at(id)), null).flatMap(
+        (piece) => piece.bars.flat(),
+      )
+    const dims = (id: string) =>
+      bars(id).filter(({ chord }) => chord.type.id === 'dim')
+    expect(dims('six-new-chords').length).toBeGreaterThan(0)
+    expect(dims('six-new-chords').some((c) => c.alsoRight)).toBe(false)
+    expect(dims('diminished').every((c) => c.alsoRight)).toBe(true)
   })
 
   it('is about 16 bars, each chord as long as the rhythm takes', () => {
@@ -347,6 +388,64 @@ describe('a sitting', () => {
           `play ${own.id}`,
         ])
         if (id) expect(playOf(sitting)?.rhythm).toBe(id)
+      }
+    }
+  })
+
+  it('puts chords and shapes in rhythms of chords only, with all of them solid', () => {
+    const solid = OPEN_LESSONS.reduce(
+      (record, { id }) => solidOn(record, id, '2026-12-20', '2026-12-21'),
+      at('clusters'),
+    )
+    for (const own of OPEN_LESSONS) {
+      if (own.kind === 'rhythm') continue
+      const sitting = planLesson(solid, own, { random })
+      const rhythm = getRhythm(playOf(sitting)?.rhythm ?? 'straight-beat')
+      expect(rhythm.section, own.id).toBe(1)
+      expect(playsChords(rhythm), own.id).toBe(true)
+    }
+  })
+
+  it('keeps the course’s own pieces with every chord watched', () => {
+    const watched = watchedLessons(at('clusters'))
+    const keys = piecesOf(lesson('boogie-shuffle'), 'boogie-shuffle', watched)
+    expect(keys.map(({ id, key }) => `${id} ${key}`)).toEqual([
+      'twelve-bar-blues C',
+      'twelve-bar-blues G',
+    ])
+    // A shape is asked for in none of its bars.
+    expect(
+      keys.every(({ bars }) => bars.flat().every((c) => c.shape === undefined)),
+    ).toBe(true)
+  })
+
+  it('can be played clean, every lesson at the end of the list', () => {
+    const record = at('clusters')
+    for (const own of OPEN_LESSONS) {
+      const versions =
+        own.kind === 'rhythm' ? [own.rhythm, ...own.versions] : [undefined]
+      for (const id of versions) {
+        for (const chance of [0, 0.35, 0.7, 0.99]) {
+          const options = { random: () => chance }
+          const part = playOf(planLesson(record, own, options, id))
+          if (!part) throw new Error(own.id)
+          const { rhythm, piece } = part
+          const play = new PlayThrough(
+            rhythm,
+            piece.bars,
+            TARGET_TEMPO[rhythm],
+            0,
+            [],
+            piece.tuneNotes,
+          )
+          pressAll(
+            play.run,
+            play.run.bars.flatMap((bar) => keysFor(bar)),
+          )
+          play.advance(1e7)
+          const { clean, bars } = play.score
+          expect(clean, `${own.id} ${rhythm} ${piece.name}`).toBe(bars)
+        }
       }
     }
   })

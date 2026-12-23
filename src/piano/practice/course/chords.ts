@@ -1,5 +1,6 @@
 import {
   namedChord,
+  pitchClass,
   spellingOf,
   type ChordInterval,
   type ChordTypeId,
@@ -16,7 +17,14 @@ export interface CourseChord extends NamedChord {
   added?: readonly ChordInterval[]
   // Another set of notes the right hand may play instead, in any inversion.
   alsoRight?: readonly ChordInterval[]
+  // The right hand's shape that is asked for. Without one any will do.
+  shape?: Shape
+  // Where the app puts the right hand, where that isn't left to it.
+  hand?: readonly number[]
 }
+
+// The course's names for the inversions of a triad, by where the root lies.
+export type Shape = 'root' | 'middle' | 'backwards'
 
 const { second, fourth, flatSeventh } = FIXED_TONES
 
@@ -106,16 +114,24 @@ export const DIMINISHED_SHAPES: readonly (readonly CourseChord[])[] = [
   }),
 )
 
-// Four notes in one hand, two of them side by side.
+// Four notes in one hand, two of them side by side: the fifth at the bottom, and
+// the added note inside.
+const CLUSTER_FROM = 60
 export const CLUSTER_CHORDS: readonly CourseChord[] = [
   ...chords('maj6', 'C F'),
   ...chords('maj7', 'F'),
   ...chords('min', 'A', { added: [second] }),
   ...chords('maj', 'F', { added: [second] }),
-]
-
-// The course's names for the inversions of a triad, by where the root lies.
-export type Shape = 'root' | 'middle' | 'backwards'
+].map((chord) => {
+  const { intervals } = chord.chord.type
+  const pcs = [...intervals, ...(chord.added ?? [])].map(
+    ({ semitones }) => chord.root.pc + semitones,
+  )
+  const fifth = chord.root.pc + (intervals[2]?.semitones ?? 0)
+  const low = CLUSTER_FROM + pitchClass(fifth - CLUSTER_FROM)
+  const hand = pcs.map((pc) => low + pitchClass(pc - low))
+  return { ...chord, hand: hand.sort((a, b) => a - b) }
+})
 
 export const SHAPE_VOICINGS: Record<Shape, string> = {
   root: 'root-position',

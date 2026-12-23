@@ -1787,8 +1787,8 @@ is solid. A place is one spot in the list, not a mark per lesson, so taking a le
 back the ones after it, and a lesson the app gains later is on the right side of it by itself.
 What was played is never thrown away by it. No new lesson starts until its button is pressed.
 
-**The list is sections 1 and 2 for now**: the rhythms and chords, the melodic interludes between
-them, and the blues. The sections after them are in the data and not on the list.
+**The list is sections 1 to 5**: the rhythms and chords, the melodic interludes between them, the
+blues, then the inversions, the circle of fifths and the remaining chords.
 
 **Start plays a sitting in three parts**, planned beforehand and shown on Home
 (`practice/course/sitting.ts`): **New**, the lesson just watched; **Review**, older ones from
@@ -1803,6 +1803,8 @@ at all, since it can be listened to on purpose.
 
 It is **as long as the daily goal**, whatever was practiced today already. New gets half of it.
 When that is up it stops at a bar line, and the lesson stays new and goes on the next time.
+New chords stop after the one in hand and go on from there, or a long lesson would begin at
+its first chord every day and never end.
 Reviews take what is left beside Play, and there is always one when any is due, or a short
 goal would never get to them. When Play is over and there is time left, another one follows, on
 another lesson. With nothing new the sitting is Review and Play, and Play is on the latest lesson
@@ -1838,7 +1840,22 @@ rhythm played before starts 10 below where it had got to.
 
 **New, chords:** each one is shown on the keyboard with a letter for the hand that plays it,
 and waits until both hands hold it. Then they go round in a rhythm from an earlier lesson, at its
-first tempo: one new thing at a time. A solid rhythm is preferred.
+first tempo: one new thing at a time. A solid rhythm is preferred. Chords that are the same keys
+come once, with the names they share under them.
+
+**Shapes** (`practice/course/shapes.ts`). The course calls a triad with its root in the middle
+*middle* and one with its root on top *backwards*; the app shows those names, *F (middle)*, and
+beside them the usual ones, 2nd and 1st inversion. Only two kinds of lesson ask for a shape, and
+there it is the one that counts, with all three notes. Everywhere else in Course any inversion does.
+
+- **Inversions**: every chord in its three shapes. Then a progression on triads in the *nearest*
+  shapes (§6.10), beginning with a different one from time to time. Nearest shapes alone
+  carry the hand off along the keyboard, so as in Smooth it stays within a fifth of where it began.
+- **The circle of fifths**: the course's drills, two shapes in turn. These are the course's own,
+  often not the nearest. New is one round of a drill; Play and Review are a drill too, another one
+  each time. It has no key, so it is named by the chord it starts from.
+
+The right chord in another shape is said as just that, *another shape*, not as a missed chord.
 
 **Review** is a play from memory, on something else than the lesson was played on last. Two slipped
 bars in a row bring the beat grid back, for the rest of it. A bar left to a tune in between
@@ -1865,10 +1882,11 @@ taken only in its own meter. A lesson the course teaches on one piece is played 
 blues on the 12-bar blues in C and in G, the broken chord ballad round the circle of fifths,
 Greensleeves on itself, in three quarters or as six eighths, which are as long. The version in
 twelve would change chords inside its bar there, so it takes any other progression. Such a piece
-comes in Review too, there being no other, and each of its bars is played once. New chords go
-into a rhythm of section 1 that plays chords, never into single notes or a blues. Plain
+comes in Review too, there being no other, and each of its bars is played once. New chords, and
+shapes, go into a rhythm of section 1 that plays chords, never into single notes or a blues. Plain
 progressions have no sixths or added notes, so a lesson on those puts its own chords on the same
-roots.
+roots. That is also how keys open up: once B♭m, B and Bm are watched, so are E major and
+B minor, and after section 4 every key is. A lesson's own piece stays in the course's keys.
 
 **The change that held you back.** After Play the screen names the change of chords that was landed
 badly most often, and how: *The change to F held you back: late 3 of 4 times*
@@ -1899,9 +1917,15 @@ the course's own keeps to that one.
 - The right hand's chord counts in **any inversion, with or without its root**, since the left
   hand has it: a C7 is B♭ E G over a C. Over another bass the root is needed. The Chords side
   wants every tone (§6.3), which is why Course has a judge of its own.
+- **9, 11 and sus** are played as the course teaches them: the major chord two keys below the root,
+  over the root. C9, C11 and Csus4 are all B♭ over C. That shape is right for each of them, and so is
+  the full chord. A **diminished** chord is right as its three notes or as the four-note shape it lies
+  in, of which there are only three. Both are Course's own rules; the Chords side still
+  wants the chord it names.
 - The left hand's note counts in **any octave** below the right hand.
 - A **split chord** is the lowest note of the shape in hand and then the rest of it. After the
-  whole chord it has to be that chord's lowest note; otherwise any inversion may begin.
+  whole chord it has to be that chord's lowest note; otherwise any inversion may begin. Where a
+  shape is asked for, that says which note is the lowest.
 - **MIDI doesn't say which hand pressed a key**, so notes are judged by pitch and time alone. A
   chord that fits one hand and lacks its root without its lowest note is a right hand with no
   left, not the other way round.
@@ -2749,7 +2773,8 @@ and the right answers since. A fixed one is dropped, so it stays small. Absent r
 Course adds one more, without a migration: the place, the lessons watched since then and not
 yet learned, the tempo each rhythm was last played at, and per lesson the first two days it was
 played up to speed. Later came when each lesson is due again, how long it was left alone and what it
-was played on last, and the Tune switch. Absent, a lesson not yet solid is due, a solid one
+was played on last, the Tune switch, and how many of an unlearned lesson's new chords were
+played. Absent, a lesson not yet solid is due, a solid one
 counts from its second day, and tunes are on. **Lessons and rhythms are saved by id, so an id is never renamed.** An
 unknown one is dropped on load, and the rest is kept. Absent reads as never opened.
 

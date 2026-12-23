@@ -12,6 +12,7 @@ import {
   CLEAN_PASSES,
   cleanNeeded,
   courseChordLabel,
+  courseChordName,
   DAYS_FOR_SOLID,
   getRhythm,
   isSolid,
@@ -20,12 +21,15 @@ import {
   keysOf,
   leftHandNote,
   rightHandNotes,
+  sameHand,
+  SHAPE_RANGE,
   TARGET_TEMPO,
   type CourseChord,
+  type Shape,
   type Slip,
   type Part,
   type PlacedBar,
-  type RhythmId,
+  type SittingPart,
 } from '../practice/course'
 import {
   courseStore,
@@ -36,7 +40,13 @@ import {
 import { useMidi } from '../store/midiStore'
 import { BeatGrid, GridLegend } from './BeatGrid'
 import { ChordKeys } from './ChordKeys'
-import { heldBackText, lessonLabel, slipText, tempoLabel } from './courseText'
+import {
+  heldBackText,
+  lessonLabel,
+  pieceTitle,
+  slipText,
+  tempoLabel,
+} from './courseText'
 import { goalLine } from './goalLine'
 
 // Well within what the store gives the audio device ahead.
@@ -125,13 +135,15 @@ function Keys({ chord, wrong }: { chord: CourseChord; wrong?: number[] }) {
       right={rightHandNotes(chord)}
       held={held}
       wrong={new Set(wrong)}
+      {...(chord.shape && { range: SHAPE_RANGE })}
       label={`${name} on the keyboard, L for the left hand and R for the right`}
     />
   )
 }
 
 // The keys of a bar, on as many as the rhythm ever takes.
-function BarKeys({ bar, rhythm }: { bar: PlacedBar; rhythm: RhythmId }) {
+function BarKeys({ bar, part }: { bar: PlacedBar; part: SittingPart }) {
+  const { rhythm, piece } = part
   const held = useMidi((s) => s.heldNotes)
   const { lh, rh } = keysOf(bar.notes)
   return (
@@ -139,14 +151,54 @@ function BarKeys({ bar, rhythm }: { bar: PlacedBar; rhythm: RhythmId }) {
       left={lh}
       right={rh}
       held={held}
-      range={keyRange(getRhythm(rhythm))}
+      range={keyRange(
+        getRhythm(rhythm),
+        piece.bars.flat().some(({ shape }) => shape),
+      )}
       label="This bar on the keyboard, L for the left hand and R for the right"
     />
   )
 }
 
+const SHAPE_TEXT: Record<Shape, string> = {
+  root: 'The root at the bottom.',
+  middle: 'The root in the middle, 2nd inversion.',
+  backwards: 'The root on top, 1st inversion.',
+}
+
+const isLongName = (chord: CourseChord) => courseChordName(chord).length > 5
+
+// The chord, and under it the shape where one is asked for.
+function ChordName({ chord }: { chord: CourseChord }) {
+  return (
+    <span className="inline-flex flex-col items-center leading-none">
+      {courseChordName(chord)}
+      {chord.shape && (
+        <span className="mt-0.5 text-[max(0.4em,11px)] font-bold leading-none tracking-normal">
+          {chord.shape}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function SameHand({ session }: { session: Of<'chords'> }) {
+  const { lesson } = session.part
+  const chord = session.chords[session.index]
+  if (chord === undefined || lesson.kind !== 'chords') return null
+  const { names, sameBass } = sameHand(chord, lesson)
+  if (names.length === 0) return null
+  return (
+    <p className="text-center text-ink-soft">
+      {sameBass ? 'The same keys are' : 'The same right hand plays'}{' '}
+      <b>{names.join(', ')}</b>
+      {sameBass ? '.' : ', each over its own root.'}
+    </p>
+  )
+}
+
 function NewChords({ session }: { session: Of<'chords'> }) {
-  const { chords, index, wrong } = session
+  const { chords, index, wrong, otherShape } = session
   const chord = chords[index]
   if (chord === undefined) return null
   return (
@@ -155,12 +207,17 @@ function NewChords({ session }: { session: Of<'chords'> }) {
         New chord {index + 1} of {chords.length}
       </span>
       <span className="text-7xl font-extrabold tracking-tight">
-        {courseChordLabel(chord)}
+        <ChordName chord={chord} />
       </span>
       <Keys chord={chord} wrong={[...wrong]} />
+      <SameHand session={session} />
       <p role="status" className="min-h-12 text-center text-ink-soft">
         {wrong.length > 0 ? (
           <b className="text-danger">✕ Not in this chord</b>
+        ) : otherShape ? (
+          <b className="text-warn">The right chord, but in another shape</b>
+        ) : chord.shape ? (
+          `${SHAPE_TEXT[chord.shape]} Both hands together, in any octave.`
         ) : (
           'Play both hands together. Any inversion is right, and any octave.'
         )}
@@ -207,7 +264,7 @@ function Learning({ session }: { session: Of<'learning'> }) {
         </div>
         <div className="text-right">
           <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">
-            {chord && courseChordLabel(chord)}
+            {chord && <ChordName chord={chord} />}
           </span>
           <p className="min-h-6 text-ink-soft">
             {isNew && `next ${courseChordLabel(after)}`}
@@ -245,7 +302,7 @@ function Learning({ session }: { session: Of<'learning'> }) {
           />
         )}
       </div>
-      <BarKeys bar={bar} rhythm={rhythm} />
+      <BarKeys bar={bar} part={session.part} />
       <GoOn>Go on</GoOn>
     </>
   )
@@ -321,7 +378,7 @@ function PieceTitle({
     <div className="flex w-full items-end justify-between gap-4">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-          {piece.name} in {piece.key}
+          {pieceTitle(piece)}
         </h1>
         <p className="text-ink-soft">{getRhythm(rhythm).name}</p>
         {piece.tune && <Tune />}
@@ -444,7 +501,7 @@ function Change({ session }: { session: Of<'change'> }) {
         </div>
         <div className="text-right">
           <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">
-            {now}
+            {chord && <ChordName chord={chord} />}
           </span>
           <p className="min-h-6 text-ink-soft">
             {then !== undefined && then !== now && `next ${then}`}
@@ -464,7 +521,7 @@ function Change({ session }: { session: Of<'change'> }) {
           <LastBar clean={lastBar.both} slips={lastBar.slips} />
         )}
       </div>
-      <BarKeys bar={position.bar} rhythm={part.rhythm} />
+      <BarKeys bar={position.bar} part={part} />
       <GoOn>Back to the song</GoOn>
     </>
   )
@@ -511,10 +568,14 @@ function Chart({
             aria-current={here || undefined}
             className={cx(
               'relative flex h-16 flex-wrap content-center items-center justify-around rounded-xl border-2 px-1 font-extrabold sm:h-20',
-              // Long names go under one another on a phone.
+              // On a phone, long names are smaller, and two go under one another.
               chords.length > 1
                 ? 'gap-x-1 text-base leading-tight sm:text-2xl'
-                : cx('text-xl sm:text-3xl', long && 'lg:text-2xl'),
+                : cx(
+                    chords.some(isLongName) ? 'text-base' : 'text-xl',
+                    'sm:text-3xl',
+                    long && 'lg:text-2xl',
+                  ),
               here
                 ? 'border-ink bg-ink text-surface'
                 : result === false
@@ -523,7 +584,7 @@ function Chart({
             )}
           >
             {chords.map((chord, c) => (
-              <span key={c}>{courseChordLabel(chord)}</span>
+              <ChordName key={c} chord={chord} />
             ))}
             {result !== null && (
               <span
@@ -591,7 +652,7 @@ function Done({
       </div>
       {upNext && goesOnIn !== null && (
         <p className="text-center text-ink-soft">
-          Next, in {goesOnIn} s: {upNext.piece.name} in {upNext.piece.key}
+          Next, in {goesOnIn} s: {pieceTitle(upNext.piece)}
           {heldBack ? '.' : ', or any key goes on.'}
         </p>
       )}

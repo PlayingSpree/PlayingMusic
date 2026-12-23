@@ -65,6 +65,15 @@ describe('the course record', () => {
     expect(migrateState({ version: 1 }).course).toEqual(EMPTY_COURSE)
   })
 
+  it('keeps how many chords of a lesson were met, where that is a count', () => {
+    const met = { inversions: 12, sevenths: 0, sixths: 'x', nowhere: 3 }
+    expect(sanitizeCourse({ ...played, met })).toEqual({
+      ...played,
+      met: { inversions: 12 },
+    })
+    expect(sanitizeCourse({ ...played, met: 5 })).toEqual(played)
+  })
+
   it('has no reviews, and tunes on, in a save from before them', () => {
     const { reviews: _, tune: __, ...before } = played
     const state = { ...defaultState(), course: before }

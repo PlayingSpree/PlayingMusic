@@ -15,6 +15,7 @@ import {
   ChangeLoop,
   chordLoop,
   chordsToLearnOn,
+  FIRST_CHORDS,
   getLesson,
   HandByHand,
   isClean,
@@ -22,6 +23,7 @@ import {
   isUpToSpeed,
   LISTEN_BARS,
   minutesOf,
+  newChords,
   nextTempo,
   planLesson,
   planSitting,
@@ -112,6 +114,7 @@ export type CourseSession = {
       chords: readonly CourseChord[]
       index: number
       wrong: readonly number[]
+      otherShape: boolean // the chord, but not in the shape asked for
     }
   | {
       phase: 'learning'
@@ -159,6 +162,9 @@ export type CourseSession = {
     }
 )
 
+const chordsIn = ({ lesson, piece }: SittingPart) =>
+  newChords(lesson, FIRST_CHORDS, piece.round ?? [])
+
 export interface CourseStoreState {
   record: CourseRecord
   today: string // as the plan has it
@@ -193,6 +199,7 @@ export interface CourseStoreDeps {
     | 'watch'
     | 'unwatch'
     | 'learned'
+    | 'meet'
     | 'setTempo'
     | 'addSolidDay'
     | 'reviewed'
@@ -313,20 +320,32 @@ export function createCourseStore({
       const part = sitting?.parts[index]
       if (part === undefined) return
       if (part.kind !== 'new') showChart(part, { before })
-      else if (part.lesson.kind === 'chords') {
+      else if (part.lesson.kind === 'rhythm') learn(part)
+      else {
+        const { chords } = chordsIn(part)
+        const met = saved.record.met?.[part.lesson.id] ?? 0
+        if (met >= chords.length) {
+          learn(part)
+          return
+        }
         stop()
         armed = held.size === 0
         set({
           session: {
             ...about(part),
             phase: 'chords',
-            chords: part.lesson.chords,
-            index: 0,
+            chords,
+            index: met,
             wrong: [],
+            otherShape: false,
           },
         })
-      } else learn(part)
+      }
     }
+
+    // Whether the new lesson has had its share of the sitting.
+    const isTimeUp = (at: number) =>
+      at >= startedAt + (sitting?.newMinutes ?? Infinity) * 60_000
 
     const nextPart = (before: Before | null) => {
       index++
@@ -354,13 +373,13 @@ export function createCourseStore({
       const [first, ...others] = chordsToLearnOn(rhythm)
       if (first === undefined) return
       const steps =
-        part.lesson.kind === 'chords'
-          ? chordLoop(rhythm, part.lesson.chords)
-          : rhythmLoop(
+        part.lesson.kind === 'rhythm'
+          ? rhythmLoop(
               rhythm,
               [first, ...others],
               saved.record.tempos[rhythm] ?? null,
             )
+          : chordLoop(rhythm, chordsIn(part).loop)
       lesson = new HandByHand(
         { ...steps, from: from ?? steps.from, tune: LEARNING_TUNE },
         firstBeat(LEAD_MS),
@@ -617,8 +636,7 @@ export function createCourseStore({
       }
       const at = hands.run.positionAt(now)
       const bar = at?.bar.index ?? 0
-      const timeUp = startedAt + (sitting?.newMinutes ?? Infinity) * 60_000
-      if ((at?.bar.at ?? 0) >= timeUp && bar >= LEAST_NEW_BARS) {
+      if (isTimeUp(at?.bar.at ?? 0) && bar >= LEAST_NEW_BARS) {
         keepTempo()
         nextPart({ kind: 'paused', name })
         return
@@ -789,15 +807,28 @@ export function createCourseStore({
         const { chords, index: place, part } = session
         const chord = chords[place]
         if (chord === undefined) return
-        const { right, wrong } = readChord(next, chord)
+        const { right, wrong, otherShape } = readChord(next, chord)
         if (!right) {
-          set({ session: { ...session, wrong } })
+          set({ session: { ...session, wrong, otherShape } })
           return
         }
-        if (place + 1 < chords.length) {
+        // A circle drill is another one the next time, so it isn't gone on with.
+        const { id, name, kind } = part.lesson
+        if (kind === 'chords') saved.meet(id, place + 1)
+        if (place + 1 === chords.length) learn(part)
+        else if (kind === 'chords' && isTimeUp(clock.now())) {
+          nextPart({ kind: 'paused', name })
+        } else {
           armed = false
-          set({ session: { ...session, index: place + 1, wrong: [] } })
-        } else learn(part)
+          set({
+            session: {
+              ...session,
+              index: place + 1,
+              wrong: [],
+              otherShape: false,
+            },
+          })
+        }
       },
 
       tick() {

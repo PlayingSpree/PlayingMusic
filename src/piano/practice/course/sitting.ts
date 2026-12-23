@@ -18,8 +18,10 @@ import {
   type TuneNote,
 } from '../../theory'
 import type { CourseChord } from './chords'
-import type { ChordLesson, Lesson, RhythmLesson } from './lessons'
+import { courseChordName } from './hands'
+import type { ChordLesson, CircleLesson, Lesson, RhythmLesson } from './lessons'
 import { getRhythm, playsChords, type Rhythm, type RhythmId } from './patterns'
+import { ALL_SHAPES, inNearestShapes, inShapes } from './shapes'
 import {
   isSolid,
   OPEN_LESSONS,
@@ -35,11 +37,12 @@ import { msPerCount, startTempo } from './tempos'
 export interface Piece {
   id: string
   name: string
-  key: string // 'C', 'Am'
+  key: string // 'C', 'Am', or empty where the name says it
   bars: readonly (readonly CourseChord[])[]
   isSong: boolean // somebody's, or the player's own
   tune?: readonly TuneNote[] // counted from the first bar
   tuneNotes: ReadonlySet<PitchClass> // what a free hand may play over it
+  round?: readonly CourseChord[] // of a drill, once through
 }
 
 export interface SittingPart {
@@ -82,15 +85,22 @@ const nameOf = ({ root, chord, added }: CourseChord) =>
 
 function chordsOf(watched: readonly Lesson[]) {
   const names = new Set(FIRST_CHORDS.map(nameOf))
+  // What else is right for a chord, once that was taught.
+  const alsoRight = new Map<string, CourseChord['alsoRight']>()
   let slashes = false
   for (const lesson of watched) {
     if (lesson.kind !== 'chords') continue
     for (const chord of lesson.chords) {
       if (isSlash(chord)) slashes = true
       else names.add(nameOf(chord))
+      if (chord.alsoRight) alsoRight.set(nameOf(chord), chord.alsoRight)
     }
   }
   return {
+    asTaught: (chord: CourseChord): CourseChord => {
+      const also = alsoRight.get(nameOf(chord))
+      return also ? { ...chord, alsoRight: also } : chord
+    },
     slashes,
     knows: (chord: CourseChord) =>
       names.has(nameOf(chord)) && (slashes || !isSlash(chord)),
@@ -109,26 +119,38 @@ const FAMILY: Partial<Record<string, 'major' | 'minor'>> = {
   min6: 'minor',
 }
 
+const isAlike = (a: string, b: string) =>
+  a === b || (FAMILY[a] !== undefined && FAMILY[a] === FAMILY[b])
+
+// Those of the shortcut: where a seventh or the fifth degree stands, they all do.
+const NINTHS = ['dom9', 'dom11', 'sus4', 'sus2']
+
 // Plain progressions have no sixths or added notes, so a lesson on them puts
 // its own chords in the place of the plain ones on the same roots.
 function dress(
   { chords }: ChordLesson,
   chord: CourseChord,
   tonic: PitchClass,
+  turn: number, // which of several
 ): CourseChord {
   if (isSlash(chord)) return chord
+  const { type } = chord.chord
+  const onFifth = (chord.root.pc - tonic + 12) % 12 === 7
+  const isDominant = type.id === 'dom7' || (type.id === 'maj' && onFifth)
   const options = chords.filter(
     (own) =>
       !isSlash(own) &&
       own.root.pc === chord.root.pc &&
-      FAMILY[own.chord.type.id] === FAMILY[chord.chord.type.id],
+      (isAlike(own.chord.type.id, type.id) ||
+        (isDominant && NINTHS.includes(own.chord.type.id))),
   )
   // Of the two sevenths the fifth degree's is the plain one.
-  const onFifth = (chord.root.pc - tonic + 12) % 12 === 7
-  const wanted = options.find(
-    ({ chord: { type } }) => (type.id === 'dom7') === onFifth,
+  const wanted = options.filter(
+    (own) => (own.chord.type.id === 'dom7') === onFifth,
   )
-  const own = wanted ?? options[0]
+  const list = wanted.length > 0 ? wanted : options
+  // By its root too, so that one progression has several of them.
+  const own = list[(turn + chord.root.pc) % list.length]
   return own ? { ...own, root: chord.root, bass: chord.bass } : chord
 }
 
@@ -209,7 +231,9 @@ export function piecesFor(
   named?: RhythmLesson['plays'],
 ): Piece[] {
   const rhythm = getRhythm(rhythmId)
-  const { knows, slashes } = chordsOf(focus ? [...watched, focus] : watched)
+  const { knows, slashes, asTaught } = chordsOf(
+    focus ? [...watched, focus] : watched,
+  )
   const focusNames = new Set(focus?.chords.map(nameOf))
   const slashFocus = focus?.chords.every(isSlash) === true
   const isFocus = (chord: CourseChord) =>
@@ -222,7 +246,7 @@ export function piecesFor(
       ].filter(({ id }) => id === named.id)
     : [...PROGRESSIONS, ...SONGS, ...own]
   const namedKeys = named?.keys.map((name) => spellingOf(name).pc)
-  for (const source of all) {
+  for (const [turn, source] of all.entries()) {
     if (!carries(rhythm, source)) continue
     // The player's own in its own key, or the first that has only known chords.
     const mine = isOwnSong(source)
@@ -233,7 +257,7 @@ export function piecesFor(
       const plain = !mine && !isSong(source)
       const bars = progressionInKey(source, key).map((bar) =>
         bar.map((chord): CourseChord => {
-          if (focus && plain) return dress(focus, chord, key)
+          if (focus && plain) return dress(focus, chord, key, turn)
           // Until slash chords are watched, one is played over its root.
           return mine && !slashes ? { ...chord, bass: chord.root } : chord
         }),
@@ -244,7 +268,7 @@ export function piecesFor(
         piece: pieceOf(
           source,
           key,
-          bars,
+          bars.map((bar) => bar.map(asTaught)),
           rhythm,
           !plain || named !== undefined,
         ),
@@ -262,6 +286,30 @@ export function piecesFor(
         .filter(({ focused }) => focused >= most * 0.75)
         .map(({ piece }) => piece)
 }
+
+// The drills round the circle of fifths, each a piece of its own.
+export function drillsOf(lesson: CircleLesson, rhythmId: RhythmId): Piece[] {
+  const rhythm = getRhythm(rhythmId)
+  return lesson.drills.map(({ chords, shapes }, i) => {
+    const round = inShapes(chords, shapes)
+    const bars = round.flatMap((chord) => repeat([[chord]], rhythm.bars))
+    const [first] = chords
+    const from = first ? courseChordName(first) : ''
+    return {
+      id: `${lesson.id}-${i + 1}`,
+      name: `Circle from ${from}, ${shapes.join(' and ')}`,
+      key: '',
+      bars: repeat(bars, roundsOf(bars.length)),
+      isSong: false,
+      // No key, and no free hand: the rhythms it goes into play chords.
+      tuneNotes: new Set(),
+      round,
+    }
+  })
+}
+
+const isTriad = ({ chord, root, bass, added }: CourseChord) =>
+  chord.type.intervals.length === 3 && root.pc === bass.pc && !added
 
 export type Rng = () => number
 
@@ -287,18 +335,24 @@ function pickPiece(
 const isRhythm = (lesson: Lesson): lesson is RhythmLesson =>
   lesson.kind === 'rhythm'
 
-// The course's own piece for the lesson, where the version can carry it, or else
-// anything it can.
+// What a lesson can be played on: the course's own piece or drills, where the
+// version can carry them, or else anything it can.
 export function piecesOf(
   lesson: Lesson,
   rhythm: RhythmId,
   watched: readonly Lesson[],
   own: readonly OwnProgression[] = [],
 ): Piece[] {
+  if (lesson.kind === 'circle') return drillsOf(lesson, rhythm)
   const plays = isRhythm(lesson) ? lesson.plays : undefined
   const named = plays ? piecesFor(rhythm, watched, null, [], plays) : []
+  if (named.length > 0) return named
   const focus = lesson.kind === 'chords' ? lesson : null
-  return named.length > 0 ? named : piecesFor(rhythm, watched, focus, own)
+  const pieces = piecesFor(rhythm, watched, focus, own)
+  // Only triads have the three shapes.
+  return focus?.inversions
+    ? pieces.filter(({ bars }) => bars.flat().every(isTriad))
+    : pieces
 }
 
 // The rhythms chords can go into, out of the lessons before theirs: solid ones
@@ -333,7 +387,6 @@ function deal(
   { random, own }: Pick<SittingOptions, 'random' | 'own'>,
   { version, not = [] }: { version?: RhythmId; not?: readonly string[] } = {},
 ): SittingPart | null {
-  if (lesson.kind === 'circle') return null
   const watched = watchedLessons(record)
   const rhythms =
     lesson.kind === 'rhythm'
@@ -345,6 +398,11 @@ function deal(
     const songs = all.filter(({ id, isSong }) => isSong && !taken.has(id))
     const aSong = kind === 'play' && songs.length > 0 && random() < 0.5
     const piece = pickPiece(aSong ? songs : all, random, taken)
+    if (piece && lesson.kind === 'chords' && lesson.inversions) {
+      const shape = pick(ALL_SHAPES, random) ?? 'root'
+      const bars = inNearestShapes(piece.bars, shape)
+      return { kind, lesson, rhythm, piece: { ...piece, bars } }
+    }
     if (piece) return { kind, lesson, rhythm, piece }
   }
   return null

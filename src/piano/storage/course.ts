@@ -8,6 +8,7 @@ import {
   getLesson,
   learned,
   MAX_TEMPO,
+  meet,
   reviewed,
   RHYTHMS,
   startTempo,
@@ -71,7 +72,7 @@ function sanitizePlayed(
   for (const [id, value] of Object.entries(asRecord(raw.reviews))) {
     const { due, days, slipped, piece } = asRecord(value)
     if (!isLesson(id) || typeof due !== 'string') continue
-    if (!DATE_KEY_PATTERN.test(due) || !isDayCount(days)) continue
+    if (!DATE_KEY_PATTERN.test(due) || !isCount(days)) continue
     reviews[id] = {
       due,
       days,
@@ -79,10 +80,22 @@ function sanitizePlayed(
       ...(typeof piece === 'string' && { piece }),
     }
   }
-  return { tempos, solidDays, reviews, tune: raw.tune !== false }
+  const met = Object.fromEntries(
+    Object.entries(asRecord(raw.met)).filter(
+      (entry): entry is [string, number] =>
+        isLesson(entry[0]) && isCount(entry[1]),
+    ),
+  )
+  return {
+    ...(Object.keys(met).length > 0 && { met }),
+    tempos,
+    solidDays,
+    reviews,
+    tune: raw.tune !== false,
+  }
 }
 
-const isDayCount = (value: unknown): value is number =>
+const isCount = (value: unknown): value is number =>
   Number.isInteger(value) && Number(value) >= 1
 
 export const emptyCourse = (): CourseRecord => EMPTY_COURSE
@@ -114,6 +127,10 @@ export class PersistedCourse {
 
   learned(id: string): void {
     this.update((course) => learned(course, id))
+  }
+
+  meet(id: string, chords: number): void {
+    this.update((course) => meet(course, id, chords))
   }
 
   setTempo(rhythm: RhythmId, beatsPerMinute: number): void {

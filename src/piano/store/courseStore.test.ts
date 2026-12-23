@@ -348,6 +348,117 @@ describe('learning chords', () => {
   })
 })
 
+describe('learning shapes', () => {
+  it('asks for each of the three, and says when it was another', () => {
+    const { state, session, hold, playLesson, phase } = at('inversions')
+    state().start()
+    const first = session()
+    if (first.phase !== 'chords') throw new Error(first.phase)
+    expect(first.chords.slice(0, 3).map(({ shape }) => shape)).toEqual([
+      'root',
+      'middle',
+      'backwards',
+    ])
+    hold(48, 64, 67, 72)
+    expect(session()).toMatchObject({ index: 0, otherShape: true, wrong: [] })
+    hold()
+    for (const chord of first.chords) {
+      hold(leftHandNote(chord), ...rightHandNotes(chord))
+      hold()
+    }
+    playLesson(asAsked)
+    expect(phase()).toBe('ready')
+    // What it leads to.
+    expect(first.part.piece.bars.flat().every(({ shape }) => shape)).toBe(true)
+  })
+
+  // One chord after the other, each found in some seconds, until New is over.
+  const findAll = ({ session, wait, hold }: ReturnType<typeof at>) => {
+    const met: number[] = []
+    for (let now = session(); now.phase === 'chords'; now = session()) {
+      const chord = now.chords[now.index]
+      if (!chord) throw new Error('no chord')
+      met.push(now.index)
+      wait(10_000)
+      hold(leftHandNote(chord), ...rightHandNotes(chord))
+      hold()
+    }
+    return met
+  }
+
+  it('stops when its time is up, and goes on there the next day', () => {
+    const { browser, ...first } = at('inversions', { goal: 5 })
+    first.state().start()
+    const met = findAll({ browser, ...first })
+    // Half of five minutes.
+    expect(met).toHaveLength(15)
+    expect(first.session()).toMatchObject({
+      phase: 'ready',
+      part: { kind: 'review' },
+      before: { kind: 'paused', name: 'Inversions' },
+    })
+    first.state().end()
+    expect(first.state().record.fresh).toEqual(['inversions'])
+
+    const days = ['2026-12-24', '2026-12-25'].map((today) => {
+      const day = setup({ browser, today, goal: 5 })
+      day.state().start()
+      return { ...day, met: findAll(day) }
+    })
+    expect(days.map((day) => [day.met[0], day.met.at(-1)])).toEqual([
+      [15, 29],
+      [30, 32],
+    ])
+    // All of them met, and with time left they go into the rhythm.
+    const last = days[1]
+    if (!last) throw new Error('no day')
+    last.playLesson(asAsked)
+    expect(last.saved.record).toMatchObject({ fresh: [], met: {} })
+    // Learned, so from the list it begins at the first again.
+    last.state().practice('inversions')
+    expect(last.session()).toMatchObject({ phase: 'chords', index: 0 })
+  })
+
+  it('goes straight into the rhythm where all of the chords were met', () => {
+    const { state, session, hold, saved, phase } = at('d-e-a-b-flat')
+    state().practice('d-e-a-b-flat')
+    const now = session()
+    if (now.phase !== 'chords') throw new Error(now.phase)
+    for (const chord of now.chords) {
+      hold(leftHandNote(chord), ...rightHandNotes(chord))
+      hold()
+    }
+    state().end()
+    expect(saved.record.met).toEqual({ 'd-e-a-b-flat': 4 })
+    state().start()
+    expect(phase()).toBe('learning')
+  })
+
+  it('goes round the circle, and is solid like any lesson', () => {
+    const course = at('circle-of-fifths')
+    const { state, session, hold, playLesson, playChart, saved } = course
+    state().start()
+    const first = session()
+    if (first.phase !== 'chords') throw new Error(first.phase)
+    expect(first.chords).toBe(first.part.piece.round)
+    for (const chord of first.chords) {
+      hold(leftHandNote(chord), ...rightHandNotes(chord))
+      hold()
+    }
+    playLesson(asAsked)
+    // The reviews before it, and then the drill itself.
+    while (session().part.kind !== 'play') playChart()
+    playChart()
+    const now = session()
+    if (now.phase !== 'done') throw new Error(now.phase)
+    expect(now.results.every(Boolean)).toBe(true)
+    expect(saved.record.fresh).toEqual([])
+    expect(saved.record.reviews['circle-of-fifths']?.piece).toBe(
+      now.part.piece.id,
+    )
+  })
+})
+
 describe('playing a progression', () => {
   const ready = (options?: Parameters<typeof setup>[0]) => {
     const course = at('straight-beat', options)

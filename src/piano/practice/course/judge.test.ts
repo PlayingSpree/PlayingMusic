@@ -19,6 +19,7 @@ import type { HandState, Verdict } from './judge'
 import type { LaidNote } from './layOut'
 import { getRhythm, RHYTHMS, type RhythmId } from './patterns'
 import { BarRun, layLoop, type Part, type PlacedBar } from './run'
+import { ALL_SHAPES, inShapes } from './shapes'
 import { startTempo, TARGET_TEMPO, TEMPO_STEP } from './tempos'
 import { keysFor, pressAll, type KeyPress, type Playing } from './testing'
 import { DELIVERY_MS, ON_TIME_MS, ON_TIME_SHARE, REACH_MS } from './timing'
@@ -78,6 +79,11 @@ const states = (run: BarRun, bar = 0): (HandState | null)[] =>
     .flatMap(({ rh, lh }) => [rh?.state, lh?.state].map((s) => s ?? null))
 
 const PLAYABLE = Object.keys(RHYTHMS) as RhythmId[]
+
+// Those with a right hand that plays chords.
+const CHORD_RHYTHMS = PLAYABLE.filter((id) =>
+  RHYTHMS[id].notes.some(({ play }) => typeof play === 'string'),
+)
 
 function temposOf(id: RhythmId): number[] {
   const tempos: number[] = []
@@ -394,6 +400,68 @@ describe('the split chord', () => {
       return note !== Math.min(...laid.map((k) => k.note))
     })
     expect(slipsOf(judged(run, keys))).toEqual([])
+  })
+})
+
+describe('a shape that is asked for', () => {
+  const drill = inShapes(
+    [chord('F'), chord('B♭'), chord('E♭')],
+    ['middle', 'root'],
+  )
+  // Its lowest note on top instead.
+  const inAnother = (note: LaidNote) =>
+    notesToPlay(note).map((key, i) =>
+      note.hand === 'rh' && i === 0 ? key + 12 : key,
+    )
+
+  it.each(CHORD_RHYTHMS)('is clean in %s, from each shape', (id) => {
+    for (const shape of ALL_SHAPES) {
+      const run = runOf(id, [...drill, ...inShapes([chord('A')], [shape])])
+      expect(slipsOf(judged(run, play(run))), shape).toEqual([])
+    }
+  })
+
+  it('is a slip of its own when the chord is right', () => {
+    const run = runOf('straight-beat', drill)
+    const verdicts = judged(run, play(run, { as: inAnother }))
+    expect(verdicts.every(({ both }) => !both)).toBe(true)
+    expect(slipsOf(verdicts)[0]).toBe('0:0 rh shape')
+  })
+
+  it('isn’t made by the left hand’s root below another shape', () => {
+    const run = runOf('straight-beat', inShapes([chord('C')], ['root']))
+    const slips = slipsOf(judged(run, play(run, { as: inAnother })))
+    expect(slips).toEqual([0, 1, 2, 3].map((count) => `0:${count} rh shape`))
+  })
+
+  it.each(CHORD_RHYTHMS)('is all that is said of another one in %s', (id) => {
+    const chords = [chord('F'), chord('B♭'), chord('A', 'min')]
+    for (const asked of ALL_SHAPES) {
+      for (const played of ALL_SHAPES.filter((shape) => shape !== asked)) {
+        const as = (note: LaidNote) => {
+          const [other = note.chord] = inShapes([note.chord], [played])
+          return notesToPlay({ ...note, chord: other })
+        }
+        for (const tempo of [startTempo(id), TARGET_TEMPO[id]]) {
+          const run = runOf(id, inShapes(chords, [asked]), tempo)
+          const verdicts = judged(run, play(run, { as }))
+          expect(verdicts.some(({ both }) => both)).toBe(false)
+          const kinds = verdicts.flatMap(({ slips }) =>
+            slips.map((s) => s.kind),
+          )
+          expect(new Set(kinds), `${played} for ${asked}`).toEqual(
+            new Set(['shape']),
+          )
+        }
+      }
+    }
+  })
+
+  it('is missed, and no shape, when nothing was played', () => {
+    const run = runOf('straight-beat', drill)
+    const slips = slipsOf(judged(run, play(run, { hands: ['lh'] })))
+    expect(slips.some((slip) => slip.endsWith('shape'))).toBe(false)
+    expect(slips[0]).toBe('0:0 rh missed')
   })
 })
 

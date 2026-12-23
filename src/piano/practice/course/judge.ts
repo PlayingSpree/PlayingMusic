@@ -2,6 +2,7 @@ import { pitchClass, type Hand, type PitchClass } from '../../theory'
 import type { CourseChord } from './chords'
 import { toneSpelling, type LaidNote } from './layOut'
 import type { Play, ShapePart } from './patterns'
+import { askedBottom } from './shapes'
 import { allowanceFor, DELIVERY_MS, ROLL_MS } from './timing'
 
 // Judges playing to a rhythm (PIANO.md §6.11). A bar is a list of moments, each
@@ -27,7 +28,8 @@ export interface MomentMark {
 }
 
 export interface Slip {
-  kind: 'early' | 'late' | 'missed' | 'wrong' | 'extra'
+  // 'shape' is the right chord in another shape than the one asked for.
+  kind: 'early' | 'late' | 'missed' | 'shape' | 'wrong' | 'extra'
   hand: Hand | null // null for a key that belongs to neither
   count: number
 }
@@ -66,6 +68,7 @@ interface Tones {
   // Any one of these sets is the whole chord. The root is left out where the
   // left hand has it.
   whole: readonly (readonly PitchClass[])[]
+  bottom: PitchClass | null // the right hand's lowest, where a shape is asked
 }
 
 interface Moment {
@@ -101,9 +104,17 @@ interface Reading {
   shape: Shape
 }
 
+// A key that went to no moment.
+interface Stray {
+  count: number
+  kind: 'wrong' | 'extra'
+  note: number
+  at: number
+}
+
 interface Bar extends JudgedBar {
   index: number
-  strays: { count: number; kind: 'wrong' | 'extra' }[]
+  strays: Stray[]
 }
 
 const NO_SHAPE: Shape = { chord: null, low: null, high: null, sure: false }
@@ -118,11 +129,14 @@ function tonesOf(chord: CourseChord): Tones {
   const own = pcs([...chord.chord.type.intervals, ...(chord.added ?? [])])
   const also = pcs(chord.alsoRight ?? [])
   const rootBelow = chord.bass.pc === chord.root.pc
-  const needed = rootBelow ? own.filter((pc) => pc !== chord.root.pc) : own
+  // A shape is only a shape with all of its notes.
+  const needed =
+    rootBelow && !chord.shape ? own.filter((pc) => pc !== chord.root.pc) : own
   return {
     all: new Set([...own, ...also, chord.bass.pc]),
     size: own.length,
     whole: also.length > 0 ? [needed, also] : [needed],
+    bottom: askedBottom(chord),
   }
 }
 
@@ -204,7 +218,7 @@ export class CourseJudge {
     if (target !== null) {
       const first = target.notes.get(note)
       if (first !== undefined && !this.isInTune(target, note)) {
-        this.stray(target.at + first, 'extra')
+        this.stray(note, target.at + first, 'extra')
       }
       target.notes.set(note, at - target.at)
       this.readings.length = Math.min(
@@ -225,14 +239,20 @@ export class CourseJudge {
     const bar = meant ? this.bars[meant.bar] : this.barAt(at)
     if (bar === undefined) return
     const inChord = (nearest.rh ?? nearest.lh)?.tones.all.has(pc) === true
-    this.stray(at, inChord || this.askedNear(pc, at) ? 'extra' : 'wrong', bar)
+    const kind = inChord || this.askedNear(pc, at) ? 'extra' : 'wrong'
+    this.stray(note, at, kind, bar)
   }
 
-  private stray(at: number, kind: 'wrong' | 'extra', bar = this.barAt(at)) {
+  private stray(
+    note: number,
+    at: number,
+    kind: Stray['kind'],
+    bar = this.barAt(at),
+  ) {
     if (bar === undefined) return
     // To the quarter of a count, to be read out.
     const count = Math.round((4 * (at - bar.at)) / bar.countMs) / 4
-    bar.strays.push({ count: Math.max(0, count), kind })
+    bar.strays.push({ count: Math.max(0, count), kind, note, at })
     this.version++
   }
 
@@ -317,15 +337,23 @@ export class CourseJudge {
 
   private verdictOf(bar: Bar): Verdict {
     const marks = this.marks(bar.index)
-    const slips: Slip[] = bar.strays.map((stray) => ({ ...stray, hand: null }))
+    const slips: Slip[] = []
+    let { strays } = bar
     for (const { count, ...hands } of marks) {
       for (const hand of ['rh', 'lh'] as const) {
         const mark = hands[hand]
         if (mark === null || mark.state === 'on') continue
         if (mark.state === 'waiting') continue
-        slips.push({ kind: mark.state, hand, count })
+        const missed = hand === 'rh' && mark.state === 'missed'
+        const other = missed ? this.otherShape(bar, count) : null
+        if (other) strays = strays.filter((stray) => !other.includes(stray))
+        slips.push({ kind: other ? 'shape' : mark.state, hand, count })
       }
     }
+    // On one count, a wrong key is said before what it was played for.
+    slips.unshift(
+      ...strays.map(({ kind, count }) => ({ kind, hand: null, count })),
+    )
     slips.sort((a, b) => a.count - b.count)
     return {
       bar: bar.index,
@@ -334,6 +362,24 @@ export class CourseJudge {
       both: slips.length === 0,
       slips,
     }
+  }
+
+  // Where the right hand had the chord, but in another shape than was asked: the
+  // keys that went astray for that alone. Null where it hadn't.
+  private otherShape({ index, strays }: Bar, count: number): Stray[] | null {
+    const moment = this.moments.find(
+      (m) => m.bar === index && m.count === count,
+    )
+    if (!moment?.rh || moment.rh.tones.bottom === null) return null
+    const own = strays.filter(
+      ({ kind, at }) => kind === 'extra' && inReach(moment, at),
+    )
+    const notes = new Map(moment.notes)
+    for (const { note, at } of own) notes.set(note, at - moment.at)
+    const any = { ...moment.rh, tones: { ...moment.rh.tones, bottom: null } }
+    return this.read({ ...moment, rh: any, notes }, NO_SHAPE).rh.done
+      ? own
+      : null
   }
 
   private stateOf(
@@ -444,6 +490,10 @@ export class CourseJudge {
     if (rh === null || !askedPcs(rh, 'rh').includes(pc)) return null
     const parts = partsOf(rh)
     if (parts.length === 0 || parts.includes('chord')) return 'expected'
+    const { bottom } = rh.tones
+    if (bottom !== null) {
+      return parts.includes('lowest') === (pc === bottom) ? 'expected' : null
+    }
     const known = sameChord(shape.chord, rh.chord) ? shape : NO_SHAPE
     const taken = [...moment.notes.keys()].filter(
       (n) => !(lh && askedPcs(lh, 'lh').includes(pitchClass(n))),
@@ -558,25 +608,27 @@ export class CourseJudge {
 }
 
 // The keys held against one chord in both hands, with no clock: whether they are
-// it, and which of them aren't in it.
+// it, which of them aren't in it, and whether only the shape is another.
 export function readChord(
   held: Iterable<number>,
   chord: CourseChord,
-): { right: boolean; wrong: readonly number[] } {
+): { right: boolean; wrong: readonly number[]; otherShape: boolean } {
   const notes = [...held].sort((a, b) => a - b)
   const tones = tonesOf(chord)
   const wrong = notes.filter((note) => !tones.all.has(pitchClass(note)))
   const rh: Ask = { play: 'chord', chord, tones }
   const lh: Ask = { play: [{ tone: 'root', octave: 0 }], chord, tones }
   const left = leftNotes(lh, notes)
-  if (left === null || wrong.length > 0) return { right: false, wrong }
-  const rest = notes.filter((note) => !left.includes(note))
-  return {
-    right:
-      readRight(rh, rest, NO_SHAPE) !== null &&
-      standsApart(notes, rest, left, rh),
-    wrong,
+  if (left === null || wrong.length > 0) {
+    return { right: false, wrong, otherShape: false }
   }
+  const rest = notes.filter((note) => !left.includes(note))
+  const isIt = (ask: Ask) =>
+    readRight(ask, rest, NO_SHAPE) !== null &&
+    standsApart(notes, rest, left, ask)
+  const right = isIt(rh)
+  const any = { ...rh, tones: { ...tones, bottom: null } }
+  return { right, wrong, otherShape: !right && isIt(any) }
 }
 
 const inReach = (moment: Moment, at: number) =>
@@ -589,7 +641,8 @@ function sameChord(a: CourseChord | null, b: CourseChord | null): boolean {
       b !== null &&
       a.root.pc === b.root.pc &&
       a.bass.pc === b.bass.pc &&
-      a.chord.type === b.chord.type)
+      a.chord.type === b.chord.type &&
+      a.shape === b.shape)
   )
 }
 
@@ -624,15 +677,26 @@ function standsApart(
   })
 }
 
+// A shape is what one hand holds: a bass far below is no bottom of it. A note just
+// an octave below the top can be either hand's, so it is taken as is right.
+function inOneHand(notes: readonly number[], { tones }: Ask): number[] {
+  const high = notes.at(-1) ?? 0
+  const hand = notes.filter((note) => high - note <= HAND_SPAN)
+  const low = hand[0] ?? high
+  const isLeft = high - low === HAND_SPAN && pitchClass(low) !== tones.bottom
+  return isLeft ? hand.slice(1) : hand
+}
+
 // The shape once this part of it is played, or null when it isn't.
 function readRight(
   ask: Ask,
   notes: readonly number[],
   shape: Shape,
 ): Shape | null {
-  const pcs = new Set(notes.map(pitchClass))
-  const low = notes[0]
   const high = notes.at(-1)
+  const own = ask.tones.bottom === null ? notes : inOneHand(notes, ask)
+  const pcs = new Set(own.map(pitchClass))
+  const low = own[0]
   if (low === undefined || high === undefined) return null
   if (typeof ask.play !== 'string') {
     const asked = askedPcs(ask, 'rh')
@@ -642,7 +706,7 @@ function readRight(
       : asked.every((pc) => pcs.has(pc))
     return right ? shape : null
   }
-  const { whole, size } = ask.tones
+  const { whole, size, bottom } = ask.tones
   const missing = (extra?: PitchClass) =>
     Math.min(
       ...whole.map(
@@ -654,14 +718,22 @@ function readRight(
   const parts = partsOf(ask)
   const upperToo = parts.includes('upper') && pcs.size < size
   for (const part of parts) {
+    if (
+      bottom !== null &&
+      (pitchClass(low) === bottom) === (part === 'upper')
+    ) {
+      continue
+    }
     if (part === 'chord' && missing() === 0 && !upperToo) {
       // A left hand's note come late isn't the bottom of this hand's shape.
-      const lowest = notes.find((note) => high - note <= HAND_SPAN) ?? low
+      const lowest = own.find((note) => high - note <= HAND_SPAN) ?? low
       return { chord, low: lowest, high, sure: true }
     }
     if (part === 'lowest' && pcs.size === 1) {
       const isLow =
-        shape.low === null || pitchClass(shape.low) === pitchClass(low)
+        shape.low === null ||
+        bottom !== null ||
+        pitchClass(shape.low) === pitchClass(low)
       if (isLow || !shape.sure) {
         return {
           chord,
@@ -674,9 +746,11 @@ function readRight(
     if (part === 'upper') {
       const known = shape.low
       const fits =
-        known === null
-          ? missing() <= 1 && pcs.size < size
-          : low > known && missing(pitchClass(known)) === 0
+        bottom !== null
+          ? !pcs.has(bottom) && missing(bottom) === 0
+          : known === null
+            ? missing() <= 1 && pcs.size < size
+            : low > known && missing(pitchClass(known)) === 0
       if (fits) return { chord, low: known, high, sure: false }
     }
   }

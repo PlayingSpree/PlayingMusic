@@ -14,6 +14,8 @@ import {
   OPEN_LESSONS,
   startTempo,
   TARGET_TEMPO,
+  type ChordLesson,
+  type CircleLesson,
   type CourseRecord,
   type Lesson,
   type RhythmId,
@@ -21,7 +23,7 @@ import {
   type Sitting,
 } from '../practice/course'
 import { courseStore, useCourse } from '../store/courseStore'
-import { pageLabel, tempoLabel } from './courseText'
+import { pageLabel, pieceTitle, tempoLabel } from './courseText'
 
 // Home's Course tab (PIANO.md §7.1): Start with what it will play, and the
 // lessons in the course's order with how each one stands.
@@ -111,9 +113,7 @@ function Today({ plan, onStart }: { plan: Sitting; onStart: () => void }) {
           <>
             <dt className="font-semibold text-ink-muted">Play</dt>
             <dd>
-              <span className="font-extrabold">
-                {play.piece.name} in {play.piece.key}
-              </span>
+              <span className="font-extrabold">{pieceTitle(play.piece)}</span>
               {about !== '' && (
                 <span className="block text-[15px] text-ink-soft">{about}</span>
               )}
@@ -248,10 +248,8 @@ function Details({
       {lesson.kind === 'rhythm' && lesson.versions.length > 0 && (
         <Versions lesson={lesson} value={rhythm} onChange={setVersion} />
       )}
-      {lesson.kind === 'chords' && (
-        <p className="text-ink-soft">
-          {lesson.chords.map(courseChordLabel).join('  ')}
-        </p>
+      {lesson.kind !== 'rhythm' && (
+        <p className="text-ink-soft">{chordsText(lesson)}</p>
       )}
       {watched ? (
         <>
@@ -292,6 +290,17 @@ function Details({
       )}
     </div>
   )
+}
+
+function chordsText(lesson: ChordLesson | CircleLesson): string {
+  if (lesson.kind === 'circle') {
+    const rounds = lesson.drills.map(({ chords }) =>
+      chords.map(courseChordLabel).join('  '),
+    )
+    return `${[...new Set(rounds)].join(', or ')}, in two shapes in turn`
+  }
+  const names = lesson.chords.map(courseChordLabel).join('  ')
+  return lesson.inversions ? `${names}, each in three shapes` : names
 }
 
 function nextReview(record: CourseRecord, id: string, today: string): string {

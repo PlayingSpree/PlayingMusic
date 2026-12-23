@@ -26,11 +26,15 @@ interface Span {
   end: number
 }
 
-export function sameChord(a: NamedChord, b: NamedChord): boolean {
+// The same chord in another shape is another one to play.
+type Shaped = NamedChord & { shape?: string }
+
+export function sameChord(a: Shaped, b: Shaped): boolean {
   return (
     a.chord.root === b.chord.root &&
     a.chord.type === b.chord.type &&
-    a.bass.pc === b.bass.pc
+    a.bass.pc === b.bass.pc &&
+    a.shape === b.shape
   )
 }
 

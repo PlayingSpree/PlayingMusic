@@ -9,6 +9,20 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.24.0 — 2026-12-23 — Course: inversions and the remaining chords
+
+- **Course** goes on to sections 3, 4 and 5: ten more lessons (PIANO.md §6.11).
+- **Inversions**: each chord in its three shapes, by the course's names root, middle and
+  backwards. Then a progression in the nearest shapes. The shape asked for is the one that
+  counts, and the right chord in another shape is said as that. A long lesson stops when its
+  time is up and goes on there the next day.
+- **Circle of fifths**: the course's drills, two shapes in turn, first with seven chords and
+  later with all twelve.
+- The last chords of section 4. New keys open for Play as their chords are watched, until all
+  twelve are.
+- **9, 11 and sus** as the course plays them: B♭ over C is C9, C11 and Csus4. The full chord
+  is right too. **Diminished** chords in the three shapes that cover all twelve. **Clusters**.
+
 ## 1.23.0 — 2026-12-23 — Course: ballad patterns and blues
 
 - **Course has section 1's melodic interludes and section 2's blues**, 14 more lessons in the

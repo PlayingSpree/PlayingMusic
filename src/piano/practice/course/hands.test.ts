@@ -3,6 +3,8 @@ import { getProgression, progressionInKey } from '../../theory'
 import { keyRange, keysOf } from './hands'
 import { getRhythm, RHYTHMS, type RhythmId } from './patterns'
 import { layLoop } from './run'
+import { ALL_TWELVE_DRILLS, FAMILY_DRILLS, SEVEN_MAJORS_DRILLS } from './chords'
+import { inShapes } from './shapes'
 
 const circle = progressionInKey(getProgression('circle-of-fifths'), 0).flat()
 
@@ -38,4 +40,23 @@ it('has room on the keyboard for every bar of every rhythm', () => {
   expect(keyRange(getRhythm('straight-beat'))).toEqual([41, 76])
   expect(keyRange(getRhythm('oom-pah'))).toEqual([29, 76])
   expect(keyRange(getRhythm('broken-chord-ballad'))).toEqual([41, 96])
+})
+
+it('has room for every shape of the drills, in every rhythm', () => {
+  const drills = [
+    ...FAMILY_DRILLS,
+    ...SEVEN_MAJORS_DRILLS,
+    ...ALL_TWELVE_DRILLS,
+  ]
+  for (const id of Object.keys(RHYTHMS) as RhythmId[]) {
+    const rhythm = getRhythm(id)
+    const [low, high] = keyRange(rhythm, true)
+    for (const { chords, shapes } of drills) {
+      for (const { notes } of layLoop(rhythm, inShapes(chords, shapes))) {
+        const keys = Object.values(keysOf(notes)).flat()
+        expect(Math.min(...keys), id).toBeGreaterThanOrEqual(low)
+        expect(Math.max(...keys), id).toBeLessThanOrEqual(high)
+      }
+    }
+  }
 })

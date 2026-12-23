@@ -4,6 +4,7 @@ import { ChangeLoop, CLEAN_PASSES } from './changeLoop'
 import { courseChordLabel, notesToPlay } from './hands'
 import type { RhythmId } from './patterns'
 import { PlayThrough } from './playThrough'
+import { inNearestShapes } from './shapes'
 import { keysFor, pressAll, type Playing } from './testing'
 
 const chart = (text: string) =>
@@ -67,6 +68,31 @@ describe('the change that held a play back', () => {
       kind: 'missed',
       times: 4,
       slips: 1,
+    })
+  })
+
+  it('knows the right chord in another shape than was asked', () => {
+    const bars = inNearestShapes(chart(FOUR), 'root')
+    const play = new PlayThrough('straight-beat', bars, 60, 0)
+    const another: Playing = {
+      as: (note) =>
+        notesToPlay(note).map((key, i) =>
+          note.hand === 'rh' && i === 0 ? key + 12 : key,
+        ),
+    }
+    pressAll(
+      play.run,
+      play.run.bars.flatMap((bar) =>
+        keysFor(bar, [3, 11].includes(bar.index) ? another : {}),
+      ),
+    )
+    play.advance(1e6)
+    expect(play.heldBack).toMatchObject({
+      from: { shape: 'backwards' },
+      to: { shape: 'middle' },
+      kind: 'shape',
+      slips: 2,
+      times: 4,
     })
   })
 

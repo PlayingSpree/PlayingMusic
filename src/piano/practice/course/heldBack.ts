@@ -20,6 +20,7 @@ export interface HeldBack {
 // What says most about a landing where the hands differ.
 const WORST_FIRST: readonly SlipKind[] = [
   'missed',
+  'shape',
   'wrong',
   'late',
   'early',

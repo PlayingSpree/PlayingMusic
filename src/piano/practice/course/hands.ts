@@ -18,14 +18,23 @@ import type { Play, Rhythm } from './patterns'
 const LEFT_FROM = 41
 const RIGHT_FROM = 60
 const HIGHEST = 76
+// With a shape asked, the right hand moves about more.
+const HIGHEST_SHAPE = 88
+
+// The keys to show for one chord in a shape of its own.
+export const SHAPE_RANGE = [LEFT_FROM, HIGHEST_SHAPE] as const
 
 const from = (low: number, pc: PitchClass) => low + pitchClass(pc - low)
 
-// The right hand's tones, from the chord's root. A chord of four notes leaves
-// the root to the left hand, as the course plays it, unless a note was added to
-// it or another one is in the bass.
+// The right hand's tones, from the chord's root. A chord with a shape of its own
+// to teach is shown in that. A chord of four notes leaves the root to the left
+// hand, as the course plays it, unless a note was added to it or another one is in
+// the bass.
 export function rightHandTones(chord: CourseChord): PitchClass[] {
   const { type, root } = chord.chord
+  if (chord.alsoRight) {
+    return chord.alsoRight.map(({ semitones }) => pitchClass(root + semitones))
+  }
   const intervals = [...type.intervals, ...(chord.added ?? [])]
   const rootless = type.intervals.length > 3 && chord.bass.pc === root
   return (rootless ? intervals.slice(1) : intervals).map(({ semitones }) =>
@@ -34,6 +43,7 @@ export function rightHandTones(chord: CourseChord): PitchClass[] {
 }
 
 export function rightHandNotes(chord: CourseChord): number[] {
+  if (chord.hand) return [...chord.hand]
   return rightHandTones(chord)
     .map((pc) => from(RIGHT_FROM, pc))
     .sort((a, b) => a - b)
@@ -72,14 +82,21 @@ export function keysOf(notes: readonly LaidNote[]): Record<Hand, number[]> {
   return { lh: of('lh'), rh: of('rh') }
 }
 
-// The lowest and the highest key to show for a rhythm, whatever the chord.
-export function keyRange({ notes }: Rhythm): readonly [number, number] {
+// The lowest and the highest key to show for a rhythm, whatever the chord, or
+// whatever its shape where one is asked.
+export function keyRange(
+  { notes }: Rhythm,
+  inShapes = false,
+): readonly [number, number] {
   const octaves = notes.flatMap(({ play }) =>
     typeof play === 'string' ? [] : play.map(({ octave }) => octave),
   )
   return [
     LEFT_FROM + 12 * Math.min(0, ...octaves),
-    Math.max(HIGHEST, RIGHT_FROM + 12 * Math.max(0, ...octaves)),
+    Math.max(
+      inShapes ? HIGHEST_SHAPE : HIGHEST,
+      RIGHT_FROM + 12 * Math.max(0, ...octaves),
+    ),
   ]
 }
 
@@ -87,6 +104,12 @@ const slash = ({ root, bass }: CourseChord) =>
   bass.pc === root.pc ? '' : `/${formatSpelling(bass)}`
 
 export function courseChordLabel(chord: CourseChord): string {
+  const { shape } = chord
+  return `${courseChordName(chord)}${shape ? ` (${shape})` : ''}`
+}
+
+// Without the shape that is asked for.
+export function courseChordName(chord: CourseChord): string {
   const added = (chord.added ?? []).map(({ degree }) => `add${degree}`).join('')
   const name = songChordLabel(chord.root, chord.chord.type.id)
   return `${name}${added}${slash(chord)}`

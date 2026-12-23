@@ -9,6 +9,9 @@ export interface CourseRecord {
   place: string | null
   // Watched since the player began here and not yet learned, in course order.
   fresh: readonly string[]
+  // How many of a lesson's new chords were played, until it is learned: a long one
+  // goes on from there.
+  met?: Readonly<Record<string, number>>
   // The tempo each rhythm was last played at with both hands.
   tempos: Readonly<Partial<Record<RhythmId, number>>>
   // The first days each lesson was played whole, clean and up to speed.
@@ -38,10 +41,8 @@ export const EMPTY_COURSE: CourseRecord = {
 // One good day can be luck, so solid takes two.
 export const DAYS_FOR_SOLID = 2
 
-// The lessons the app can practice so far: sections 1 and 2.
-export const OPEN_LESSONS: readonly Lesson[] = LESSONS.filter(
-  ({ section }) => section <= 2,
-)
+// The lessons the app can practice: all of sections 1 to 5.
+export const OPEN_LESSONS: readonly Lesson[] = LESSONS
 
 export function getLesson(id: string): Lesson | undefined {
   return LESSONS.find((lesson) => lesson.id === id)
@@ -84,10 +85,20 @@ export function unwatch(record: CourseRecord, id: string): CourseRecord {
   }
 }
 
-export const learned = (record: CourseRecord, id: string): CourseRecord => ({
-  ...record,
-  fresh: record.fresh.filter((fresh) => fresh !== id),
-})
+export function learned(record: CourseRecord, id: string): CourseRecord {
+  const { [id]: _, ...met } = record.met ?? {}
+  return {
+    ...record,
+    fresh: record.fresh.filter((fresh) => fresh !== id),
+    ...(record.met && { met }),
+  }
+}
+
+export const meet = (
+  record: CourseRecord,
+  id: string,
+  chords: number,
+): CourseRecord => ({ ...record, met: { ...record.met, [id]: chords } })
 
 export function addSolidDay(
   record: CourseRecord,
