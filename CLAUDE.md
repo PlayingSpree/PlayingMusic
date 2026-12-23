@@ -5,16 +5,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 PlayingMusic: a client-side-only web app for learning music. React + TypeScript +
-Vite + Zustand + Tailwind; no backend, everything persists to `localStorage`. It is
-two apps merged with their git histories, now two sides of one:
+Vite + Zustand + Tailwind; no backend. Progress persists to `localStorage`, the files of
+the player's own scores to IndexedDB. It is two apps merged with their git histories, now
+two sides of one:
 
-- **piano** (`src/piano`, was PlayingChord) — Chords, Scales and Reading on a MIDI keyboard.
-  Needs Web MIDI (Chrome/Edge/Opera; no Safari); deliberately no mouse/QWERTY
-  fallback.
+- **piano** (`src/piano`, was PlayingChord) — on a MIDI keyboard: Chords, Scales, Reading
+  (sight-reading), Course (the practice side of a piano course watched elsewhere) and
+  Pieces (the player's own MusicXML scores). Needs Web MIDI (Chrome/Edge/Opera; no
+  Safari); deliberately no mouse/QWERTY fallback.
 - **melodies** (`src/melodies`, was PlayingMelodies) — relative-pitch ear training on
   a tap pad over a drone. Phone browsers, **iPhone Safari first-class**.
 
 They share one Home, one Settings, one daily goal and streak, and one backup file.
+
+**The repo and the site are public.** Never commit the player's own scores, or the piano
+course's text, lyrics, diagrams or its set of song progressions: only rhythm patterns,
+common or traditional progressions, and page numbers.
+
 Players hold real saved state, so a schema change old data can't load needs a version
 bump and a migration (each side's `storage/migrate.ts`).
 
@@ -23,7 +30,7 @@ bump and a migration (each side's `storage/migrate.ts`).
 | File | Covers | Cited from |
 |---|---|---|
 | [doc/DESIGN.md](doc/DESIGN.md) | what the whole app shares; wins where they disagree | `src/app`, `src/shared` |
-| [doc/PIANO.md](doc/PIANO.md) | Chords, Scales and Reading | `src/piano` |
+| [doc/PIANO.md](doc/PIANO.md) | Chords, Scales, Reading, Course and Pieces | `src/piano` |
 | [doc/MELODIES.md](doc/MELODIES.md) | Melodies | `src/melodies` |
 
 **A bare `§6.2` in a comment means the spec of the folder it's in.** Name the file when
@@ -75,7 +82,8 @@ committing.
   audio dependencies, on both sides, and unit-tested directly. Only `midi/`, `audio/`,
   `components/` and `store/` touch the platform.
 - `src/shared` — days/goal/streak arithmetic, the app store (goal, open side), the
-  `localStorage` wrapper, the audio context, the UI kit, the service worker.
+  `localStorage` wrapper, the file store (IndexedDB), the audio context, the UI kit, the
+  service worker.
 - `src/app` — the shell: which screen shows, Home's frame, Settings' frame, backup.
 - Same-named files on the two sides (`dealer`, `progress`, `stats`, `session`) solve
   different problems. Share something when both sides need it to *be* the same, not
@@ -85,7 +93,15 @@ Piano: a **Chord** is root pitch-class + `ChordType` (interval data); a **Voicin
 is data — composable constraints (bass / span / doubling) or a two-hand degree pattern
 — and matching held MIDI notes is always against the *rule*, never against the example
 voicing drawn on the staff; stats and weighted generation are keyed per **combo**
-`(root, typeId, voicingId)`.
+`(root, typeId, voicingId)`, with a prefix for one asked by ear, of one hand or in Smooth.
+What a mode does differently is a row in `MODE_POLICY` (`practice/session.ts`).
+
+Reading, Pieces and Course each have a folder in `practice/` (`reading/`, `pieces/`,
+`course/`) and a store. In Pieces and Course, music and clicks are set on the audio clock;
+don't let paint frames alone drive them, since a browser can stop painting for seconds.
+Timing allowances sit together: `practice/tolerances.ts` for Reading and Pieces,
+`practice/course/timing.ts` for Course. VexFlow draws the staff; OpenSheetMusicDisplay
+draws Pieces, and is loaded only there.
 
 Melodies: the session runner (`practice/session.ts`) is a pure state machine that emits
 audio and timer effects, which the store carries out. Audio sits behind one interface
@@ -97,8 +113,8 @@ audio and timer effects, which the store carries out. Audio sits behind one inte
   from array indexing.
 - Prettier: no semicolons, single quotes; `*.md` is ignored (docs stay
   hand-formatted). Line endings are LF, enforced via `.gitattributes`.
-- New chord types and voicing rules, and Melodies' presets and unlock orders, are
-  *data*, not logic changes.
+- New chord types and voicing rules, Course's patterns and lessons, and Melodies' presets
+  and unlock orders, are *data*, not logic changes.
 - Degrees are always numbers with ♭/♯ (1, ♭2, 2 … 7), never note names.
 - Never write the old apps' keys (`playingchord:state`, `playingmelodies:state`): they
   are read once and stay theirs.
@@ -129,14 +145,24 @@ https://playingspree.github.io/PlayingMusic/.
 
 ## Task tracker (TickTick)
 
-Open tasks live in TickTick (`ticktick` MCP server): list **🤖Claude Projects** (project
-id `6abf47718f088b3af757530f`), columns **PlayingChord** (id `6abf477c8f089f3768f08dd7`)
-for the piano side and **PlayingMelodies** (id `6ac1c9068f084dbfa89e41c5`). The user
-edits it from the phone app, so re-read it instead of relying on what the session saw
-earlier.
+Open tasks live in TickTick (`ticktick` MCP server), in the list **🎹PlayingMusic** (project
+id `6b2b77848f089cbd0b87c9c5`). The user edits it from the phone app, so re-read it instead
+of relying on what the session saw earlier.
 
-- "Add a todo" / "remind me to …" → create a task there. Keep the title short; put the detail in `content`.
-- "What's left?" / "my tasks" → list both columns' open tasks.
-- When you're confident the work a task covers is done, mark it complete and tell the user you did. At the end of a session, offer to log feature or idea follow-ups only; don't add tasks unasked.
+| Column | id | Holds |
+|---|---|---|
+| Inbox | `6b2b77928f089cbd0b87ccdb` | what the user adds from the phone, notes from playing |
+| To play | `6b2b77938f089cbd0b87cce5` | built, waiting for the user to play it |
+| Ready | `6b2b77938f081393044b5357` | briefed, built top down |
+| Quick wins | `6b2b77948f0803c1c78ae2c8` | small, no design needed |
+| Design first | `6b2b77958f0803c1c78ae2e7` | needs the `design-feature` skill |
+| Later | `6b2b77958f089cbd0b87cd24` | not now |
+
+- "Add a todo" / "remind me to …" → create a task there. Keep the title short; put the detail in `content`. Tag it `piano` or `melodies`.
+- "What's left?" / "my tasks" → list the open tasks by column.
+- One task per part of a feature (`Reading 2/3: …`). A part that waits opens with `After: [title](url) · played`; build the top Ready task whose `After:` holds. One part at a time: the user plays each before the next is built.
+- Tag a task `building` while a session works on it. When it is built, move it to To play, drop `building`, and put a play card above the brief: `PLAY CARD`, then Where, Try, Wrong if, Built, Played.
+- The user's verdict closes a feature: keep = complete it; trim or scrap = back to Ready with their words on it. Other tasks: when you're confident the work is done, mark it complete and tell the user you did.
+- At the end of a session, offer to log feature or idea follow-ups only; don't add tasks unasked.
 - Don't write `#` followed by a word or number in titles or content: TickTick turns it into a tag. Write "item 3", not "#3".
 - Keep secrets, credentials and vulnerability details out of task text; point to the local file instead.
