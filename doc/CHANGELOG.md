@@ -9,6 +9,13 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.7.0 — 2026-12-23 — Sharp or flat names at random
+
+- **Random sharp or flat names**, a setting, off by default: a chord on a black key is
+  asked as *D♯ min* one time and *E♭ min* another. Both are one record, grade and unlock
+  (PIANO.md §3.5).
+- The staff, the preview and the Report's lists use the name the chord was asked by.
+
 ## 1.6.0 — 2026-12-23 — Real progressions in Song
 
 - **Song** plays real progressions: I V vi IV, ii V I, their minor counterparts, the

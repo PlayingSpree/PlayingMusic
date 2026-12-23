@@ -47,36 +47,36 @@ export class Dealer {
   // the learn set, daily's pool) ahead of the whole in-play pool. If held
   // chords empty every one of them, the last is dealt from as it stands: a
   // prompt is always dealt. The last candidate must not be empty.
-  // With `repeats` the same combo may come twice running (§6.7).
-  deal(candidates: readonly (readonly Combo[])[], repeats = false): Deal {
+  // With `repeats` the same combo may come twice running (§6.7). `name` draws
+  // the name a chord is asked by (§3.5) as it joins the queue, so the preview
+  // and the prompt after it say the same one.
+  deal(
+    candidates: readonly (readonly Combo[])[],
+    repeats = false,
+    name: (combo: Combo) => Combo = (combo) => combo,
+  ): Deal {
     const source = this.#pick(candidates)
-    const { stats, rng } = this.#deps
-    if (this.#queue.length === 0) {
+    const fill = (count: number) => {
+      const { stats, rng } = this.#deps
+      const queued = this.#queue.length
       this.#queue = fillQueue(
-        [],
-        1,
+        this.#queue,
+        count,
         source,
         this.#recentKeys,
         stats,
         rng,
         repeats,
-      )
+      ).map((combo, i) => (i < queued ? combo : name(combo)))
     }
+    if (this.#queue.length === 0) fill(1)
     const combo = this.#queue.shift()
     // Unreachable: fillQueue(_, 1, ...) returns exactly one combo for a
     // non-empty pool, and pickWeightedCombo throws on an empty one.
     if (combo === undefined) throw new Error('Upcoming queue was empty')
     this.#recentKeys.push(comboKey(combo))
     if (this.#recentKeys.length > RECENT_WINDOW) this.#recentKeys.shift()
-    this.#queue = fillQueue(
-      this.#queue,
-      UPCOMING_COUNT,
-      source,
-      this.#recentKeys,
-      stats,
-      rng,
-      repeats,
-    )
+    fill(UPCOMING_COUNT)
     return { combo, upcoming: [...this.#queue] }
   }
 

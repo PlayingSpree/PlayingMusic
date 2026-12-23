@@ -6,6 +6,7 @@ import {
   isScaleTypeId,
   type ChordTypeId,
   type Hand,
+  type NoteSpelling,
   type PitchClass,
   type ScaleShapeId,
   type ScaleTypeId,
@@ -22,12 +23,16 @@ import {
 //
 // `ear` marks a chord dealt by ear (§6.7): heard rather than named, so it is
 // a combo of its own beside the one played by name, as a hand is for a scale.
+//
+// `rootName` is the name one deal asks the chord by, where it was drawn
+// (§3.5). No part of the key: D♯ min and E♭ min are one record.
 export interface ChordCombo {
   kind?: 'chord'
   root: PitchClass
   typeId: ChordTypeId
   voicingId: string
   ear?: true
+  rootName?: NoteSpelling
 }
 
 // `hand` is the hand the player declared for a run (§3.6) — declared, never

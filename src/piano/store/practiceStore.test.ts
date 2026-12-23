@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   chordPitchClasses,
+  formatSpelling,
   voicingLibrary,
   type PitchClass,
   type VoicingRule,
@@ -1217,6 +1218,100 @@ describe('practiceStore — preset selection (§4)', () => {
       true,
     )
     expect(store.getState().diatonicKey).toBe(7)
+  })
+})
+
+describe('practiceStore — random root names (§3.5)', () => {
+  const EB_MIN: ChordPool = {
+    kind: 'explicit',
+    chords: [{ root: 3, typeId: 'min' }],
+  }
+  const random = { ...DEFAULT_PRACTICE_SETTINGS, randomRootNames: true }
+
+  it('asks by both names, as previewed, and records one chord', () => {
+    const stats = new InMemoryComboStats()
+    const progress = new InMemoryPresetProgress()
+    const s = setup({
+      presets: presetsOf(EB_MIN),
+      settings: () => random,
+      stats,
+      progress,
+    })
+    const asked = new Set<string>()
+    for (let i = 0; i < 40; i++) {
+      const prompt = chordOf(s.store.getState().prompt)
+      asked.add(prompt.displayName)
+      expect(formatSpelling(prompt.rootSpelling)).toBe(
+        prompt.displayName.split(' ')[0],
+      )
+      const next = s.store.getState().upcoming[0]!.name
+      s.press(...correctNotes(prompt))
+      expect(s.store.getState().prompt).toBe(prompt)
+      s.releaseAll()
+      vi.advanceTimersByTime(ADVANCE)
+      expect(chordOf(s.store.getState().prompt).displayName).toBe(next)
+    }
+    expect([...asked].sort()).toEqual(['D♯ min', 'E♭ min'])
+    expect(stats.get('3:min:any')?.attempts).toBe(40)
+    expect(progress.get('test')?.masteredIndices).toEqual([0])
+  })
+
+  it('reports a chord under the name it was asked by', () => {
+    const s = setup({
+      presets: presetsOf(EB_MIN),
+      settings: () => random,
+      rng: () => 0, // always the sharp one
+    })
+    const prompt = chordOf(s.store.getState().prompt)
+    s.press(60)
+    s.releaseAll()
+    for (let i = 0; i < 4; i++) playCorrectAndAdvance(s, prompt)
+    s.store.getState().endSession()
+    const report = s.store.getState().report!
+    expect(report.shaky).toEqual([{ label: 'D♯ min', misses: 1 }])
+    expect(report.passedLabels).toEqual(['D♯m'])
+  })
+
+  it('asks Daily the same way, and Song and Ear by the usual name', () => {
+    let settings = { ...random, songProgression: null as string | null }
+    const progress = new InMemoryPresetProgress()
+    progress.set('test', {
+      unlockedCount: 2,
+      masteredIndices: [0, 1],
+      setAsideIndices: [],
+    })
+    const s = setup(
+      {
+        presets: presetsOf({
+          kind: 'explicit',
+          chords: [
+            { root: 3, typeId: 'min' },
+            { root: 3, typeId: 'sus4' },
+          ],
+        }),
+        progress,
+        settings: () => settings,
+        rng: () => 0,
+      },
+      false,
+    )
+    const rootIn = (mode: 'daily' | 'song' | 'ear') => {
+      s.store.getState().setMode(mode)
+      enterStage(s)
+      const { rootSpelling } = chordOf(s.store.getState().prompt)
+      s.store.getState().discardSession()
+      return formatSpelling(rootSpelling)
+    }
+    expect(rootIn('daily')).toBe('D♯')
+    expect(rootIn('song')).toBe('E♭')
+    expect(rootIn('ear')).toBe('E♭')
+    // A real progression goes by its key instead: E♭ minor.
+    settings = {
+      ...settings,
+      songProgression: 'minor-one-four-five',
+      songKey: 3,
+    }
+    expect(rootIn('song')).toBe('E♭')
   })
 })
 

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { getChordType, type Chord, type ChordTypeId } from './chordTypes'
+import {
+  CHORD_TYPES,
+  getChordType,
+  type Chord,
+  type ChordTypeId,
+} from './chordTypes'
 import { ALL_PITCH_CLASSES } from './notes'
 import { SCALE_TYPES, getScaleType, type ScaleTypeId } from './scaleTypes'
 import {
   chordDisplayName,
+  chordRootNames,
   formatSpelling,
   keyDisplayName,
   keySignatureAlteration,
@@ -84,6 +90,36 @@ describe('chord-tone spelling from degrees (§3.5)', () => {
       'F',
       'A',
     ])
+  })
+})
+
+describe('chordRootNames (§3.5)', () => {
+  const namesOf = (root: number, typeId: ChordTypeId) =>
+    chordRootNames({ root, type: getChordType(typeId) }).map(formatSpelling)
+
+  it('gives a black key its sharp and its flat name', () => {
+    expect(namesOf(3, 'min')).toEqual(['D♯', 'E♭'])
+    expect(namesOf(6, 'maj')).toEqual(['F♯', 'G♭'])
+    expect(namesOf(10, 'min7')).toEqual(['A♯', 'B♭'])
+  })
+
+  it('leaves out a name that would write a double sharp or flat', () => {
+    expect(namesOf(3, 'maj')).toEqual(['E♭']) // D♯ maj has F𝄪
+    expect(namesOf(6, 'min')).toEqual(['F♯']) // G♭ min has B𝄫
+    expect(namesOf(3, 'dim')).toEqual(['D♯']) // E♭ dim has B𝄫
+  })
+
+  it('keeps a white key to its usual name', () => {
+    expect(namesOf(0, 'maj')).toEqual(['C'])
+    expect(namesOf(5, 'min')).toEqual(['F'])
+  })
+
+  it('finds a clean name for every chord on a black key', () => {
+    for (const type of CHORD_TYPES) {
+      for (const root of [1, 3, 6, 8, 10]) {
+        expect(chordRootNames({ root, type })).not.toEqual([])
+      }
+    }
   })
 })
 

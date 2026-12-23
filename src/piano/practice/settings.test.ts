@@ -71,6 +71,7 @@ describe('sanitizeSettings', () => {
       dailyChordShare: 0.25,
       staffEnabled: false,
       staffKeyEnabled: true,
+      randomRootNames: true,
       chimeEnabled: false,
       pianoSoundEnabled: false,
       chordNameSize: 'sm',
@@ -87,6 +88,11 @@ describe('sanitizeSettings', () => {
       scaleFingeringShown: false,
     }
     expect(sanitizeSettings(valid)).toEqual(valid)
+  })
+
+  it('keeps the usual names in settings from before they could be random', () => {
+    expect(sanitizeSettings({ staffEnabled: true }).randomRootNames).toBe(false)
+    expect(sanitizeSettings({ randomRootNames: 1 }).randomRootNames).toBe(false)
   })
 
   it('defaults the staff and chime toggles on and coerces junk', () => {

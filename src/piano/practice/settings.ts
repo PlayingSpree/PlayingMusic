@@ -43,6 +43,9 @@ export interface PracticeSettings extends MatchSettings {
   // Renders the staff in the chord root's major key — key signature plus
   // diatonic respelling (§3.5) — instead of the default fixed spelling.
   staffKeyEnabled: boolean
+  // Asks a chord on a black key by its sharp or its flat name, at random
+  // (§3.5) — off, always by the usual one.
+  randomRootNames: boolean
   // Correct chime (§9): on ✔, independent of the piano sound below.
   chimeEnabled: boolean
   // Piano tone on each key press (§9): voices the user's own playing,
@@ -87,6 +90,7 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
   dailyChordShare: 0.5,
   staffEnabled: true,
   staffKeyEnabled: false,
+  randomRootNames: false,
   chimeEnabled: true,
   pianoSoundEnabled: true,
   chordNameSize: 'lg',
@@ -232,6 +236,7 @@ export function sanitizeSettings(value: unknown): PracticeSettings {
     dailyChordShare: sanitizeDailyChordShare(raw.dailyChordShare),
     staffEnabled: asBoolean(raw.staffEnabled, defaults.staffEnabled),
     staffKeyEnabled: asBoolean(raw.staffKeyEnabled, defaults.staffKeyEnabled),
+    randomRootNames: asBoolean(raw.randomRootNames, defaults.randomRootNames),
     chimeEnabled: asBoolean(raw.chimeEnabled, defaults.chimeEnabled),
     pianoSoundEnabled: asBoolean(
       raw.pianoSoundEnabled,

@@ -72,6 +72,22 @@ export function spellChord(
   return chord.type.intervals.map((interval) => spellChordTone(root, interval))
 }
 
+// The names a chord on a black key may be asked by, sharp and flat (§3.5) —
+// only those that write every note of it with at most one accidental: D♯ maj
+// would need F𝄪, so it is E♭ maj alone. A white key has just its usual name.
+export function chordRootNames(chord: Chord): NoteSpelling[] {
+  const usual = spellRoot(chord.root)
+  if (usual.accidental === 0) return [usual]
+  return LETTERS.flatMap((letter, i): NoteSpelling[] => {
+    const accidental = signedPcDelta(usual.pc - (LETTER_PCS[i] ?? 0))
+    return Math.abs(accidental) === 1
+      ? [{ letter, accidental, pc: usual.pc }]
+      : []
+  }).filter((name) =>
+    spellChord(chord, name).every((tone) => Math.abs(tone.accidental) <= 1),
+  )
+}
+
 export function formatSpelling(spelling: NoteSpelling): string {
   const { letter, accidental } = spelling
   const mark = accidental > 0 ? '♯'.repeat(accidental) : '♭'.repeat(-accidental)

@@ -5,6 +5,7 @@ import {
   asDealt,
   builtInPresets,
   builtInScalePresets,
+  isScaleCombo,
   isScalePreset,
   presetSide,
   type Side,
@@ -721,7 +722,13 @@ export function createPracticeStore({
     // (holdNewUnlocks, §5.1).
     const applyRepProgress = ({ pool: next, passed, opened }: RepProgress) => {
       // Collected for the Report (§7.4).
-      run.notePassed(pool.label(passed))
+      const asked = currentCombo
+      run.notePassed(
+        pool.label(
+          passed,
+          asked !== null && !isScaleCombo(asked) ? asked.rootName : undefined,
+        ),
+      )
       pool = next
       progressStore.set(pool.presetId, pool.progressRecord)
       invalidateDaily() // a chord just passed — it joins the daily pool (§5.3)
@@ -771,9 +778,11 @@ export function createPracticeStore({
 
     const nextPrompt = () => {
       const { byEar } = MODE_POLICY[get().mode]
-      const { combo, upcoming } = dealer.deal(candidates(), byEar)
-      currentCombo = combo
       const naming = namingPool()
+      const { combo, upcoming } = dealer.deal(candidates(), byEar, (c) =>
+        settings().randomRootNames ? naming.randomlyNamed(c, rng) : c,
+      )
+      currentCombo = combo
       const prompt = naming.promptFor(combo)
       set({
         prompt,

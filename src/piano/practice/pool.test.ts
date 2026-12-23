@@ -6,6 +6,7 @@ import {
   type PoolResolver,
   type PoolSources,
 } from './pool'
+import { comboKey, type ChordCombo } from './combos'
 import { builtInPresets, builtInScalePresets, type Preset } from './presets'
 import {
   initialProgress,
@@ -239,6 +240,46 @@ describe('pool labels (§7)', () => {
 
   it('gives back a key it does not contain, so a stale selection survives', () => {
     expect(setup().resolve('triads', 0).label('11:dim7')).toBe('11:dim7')
+  })
+})
+
+describe('random root names (§3.5)', () => {
+  const { resolve } = setup({ presets: (key) => builtInPresets(key) })
+  const low = () => 0
+  const high = () => 0.99
+  const ebMin = { root: 3, typeId: 'min', voicingId: 'any' } as const
+
+  it('asks one chord by either name, spelled to match, on one record', () => {
+    const pool = resolve('minor-triads', 0)
+    const sharp = pool.randomlyNamed(ebMin, low)
+    const flat = pool.randomlyNamed(ebMin, high)
+    expect(pool.promptFor(sharp as ChordCombo)).toMatchObject({
+      displayName: 'D♯ min',
+      rootSpelling: { letter: 'D', accidental: 1 },
+    })
+    expect(pool.promptFor(flat as ChordCombo)).toMatchObject({
+      displayName: 'E♭ min',
+      rootSpelling: { letter: 'E', accidental: -1 },
+    })
+    expect(pool.comboLabel(sharp)).toBe('D♯ min')
+    expect(comboKey(sharp)).toBe(comboKey(ebMin))
+    expect(comboKey(flat)).toBe(comboKey(ebMin))
+  })
+
+  it('leaves alone what has a name of its own', () => {
+    // A key's chord, a chord by ear, a scale.
+    expect(resolve('diatonic', 11).randomlyNamed(ebMin, high)).toBe(ebMin)
+    const pool = resolve('minor-triads', 0)
+    const heard = { ...ebMin, ear: true } as const
+    expect(pool.randomlyNamed(heard, low)).toBe(heard)
+    const scale = {
+      kind: 'scale',
+      root: 3,
+      scaleTypeId: 'natural-minor',
+      shapeId: 'up-1',
+      hand: 'rh',
+    } as const
+    expect(pool.randomlyNamed(scale, low)).toBe(scale)
   })
 })
 

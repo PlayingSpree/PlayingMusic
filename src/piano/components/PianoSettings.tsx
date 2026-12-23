@@ -166,6 +166,17 @@ function NotationSection() {
           aria-label="Key signature"
         />
       </Row>
+      <Row label="Random sharp or flat names">
+        <Toggle
+          checked={settings.randomRootNames}
+          onChange={(v) => update({ randomRootNames: v })}
+          aria-label="Random sharp or flat names"
+        />
+      </Row>
+      <p className="text-xs text-ink-muted">
+        Asks a chord on a black key as D♯ min one time and E♭ min another — one
+        record either way
+      </p>
       <Row label="Chord name size">
         <div className="flex gap-1.5">
           {CHORD_NAME_SIZES.map((size) => (

@@ -222,6 +222,28 @@ describe('buildSessionReport (§7.4)', () => {
     ])
   })
 
+  it('counts a chord missed under both its names as one (§3.5)', () => {
+    const missed = (key: string, label: string) => ({
+      ...timed(label, 'missed', 3000),
+      key,
+    })
+    const report = buildSessionReport(
+      input({
+        events: [
+          missed('9:min:any', 'A min'),
+          missed('3:min:any', 'E♭ min'),
+          missed('9:min:any', 'A min'),
+          missed('3:min:any', 'D♯ min'),
+          missed('3:min:any', 'D♯ min'),
+        ],
+      }),
+    )
+    expect(report.shaky).toEqual([
+      { label: 'E♭ min', misses: 3 },
+      { label: 'A min', misses: 2 },
+    ])
+  })
+
   it('passes through lifetime, increment, passed and unlock data', () => {
     const report = buildSessionReport(
       input({

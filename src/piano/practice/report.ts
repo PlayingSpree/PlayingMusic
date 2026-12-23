@@ -270,15 +270,20 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
       : comboGrade(sessionScore(accuracy, summary.avgGradedTimeMs))
 
   // Still shaky: chords with ≥ 1 missed prompt this session, most misses first.
-  const missesByLabel = new Map<string, number>()
-  for (const event of input.events) {
-    if (event.outcome === 'missed') {
-      missesByLabel.set(event.label, (missesByLabel.get(event.label) ?? 0) + 1)
-    }
+  // Counted by record, since one chord may be asked by two names (§3.5); its
+  // line takes the first it was missed by.
+  const missesByKey = new Map<string, ShakyChord>()
+  for (const { key, label, outcome } of input.events) {
+    if (outcome !== 'missed') continue
+    const misses = (missesByKey.get(key)?.misses ?? 0) + 1
+    missesByKey.set(key, {
+      label: missesByKey.get(key)?.label ?? label,
+      misses,
+    })
   }
-  const shaky = [...missesByLabel.entries()]
-    .map(([label, misses]) => ({ label, misses }))
-    .sort((a, b) => b.misses - a.misses || a.label.localeCompare(b.label))
+  const shaky = [...missesByKey.values()].sort(
+    (a, b) => b.misses - a.misses || a.label.localeCompare(b.label),
+  )
 
   return {
     mode: input.mode,

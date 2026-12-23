@@ -13,7 +13,6 @@ What's next, in order. Open tasks live in TickTick; this is the shape of the roa
 
 ## Small, any time
 
-- Random sharp/flat chord names, both counting to one record
 - More scale types: pentatonics, blues, modes, seventh-chord arpeggios
 - "What you play instead": name the wrong notes that keep coming back
 - Preset calibration: unlock known chords quickly on a preset's first use

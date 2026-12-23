@@ -268,6 +268,24 @@ carry (the third of B major is D♯, not E♭). A small spelling module in `theo
   own sessions only: Daily mixes every preset's chords (§5.3), so it names them all by
   the default policy, whichever preset is active. A real progression (§6.5) is spelled
   by its key whatever any setting says: in E♭ the IV is A♭, never G♯.
+- **Random sharp or flat names** (a setting, off by default): a chord on a black key is
+  asked by its sharp name one time and its flat name another, *D♯ min* or *E♭ min*, at
+  even odds. Music uses both, and a chord known by one name alone is only half known.
+  Both are the same combo, so one record, grade and unlock.
+  - A name counts only if every note of the chord can be written with **at most one
+    sharp or flat**. D♯ maj would need F𝄪, so it is always E♭ maj; E♭ dim would need
+    B𝄫, so it is always D♯ dim. Every chord on a black key has at least one such name.
+    White keys keep theirs: E♯ and C♭ are chords of a key, not second names to learn.
+  - The name is drawn as the chord joins the preview (§7.3) and **stays with that deal**:
+    preview, prompt, staff, grade-up notice, and the Report's *passed* and *Still shaky*
+    lists, where a chord missed under both names has one line, by the first. Anywhere a chord is
+    listed as an item rather than asked (In play, unlocks, the learn set, stats), it has
+    its usual name.
+  - It holds where chords are asked one at a time by name: Learn, free practice and Daily.
+    A **diatonic** preset's own sessions keep the key's names, and **scales** theirs
+    (§3.6), since there the key decides. **Song** keeps the usual names, as neighbours in
+    one progression shouldn't be spelled from different keys. **Ear** does too: the name is
+    the answer there, and its bass note must be spelled one way (§6.7).
 - **Chord-tone spelling:** derived from the root's letter plus the interval's degree
   (each `ChordType` interval carries a degree so a ♯5 spells as ♯5, not ♭6). The root
   is the one in the prompt's name, so the staff always agrees with the name above it.
@@ -1825,7 +1843,7 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   doubling toggle, strict-extra-notes
   toggle, chord name size (small/medium/large/extra-large, default large), staff
   on/off, staff key signature on/off (chord root as key, §3.5; a scale's own key,
-  §3.6), correct-chime on/off, piano sound on key press on/off (§9; Ear's chords play
+  §3.6), random sharp or flat names on/off (§3.5, default off), correct-chime on/off, piano sound on key press on/off (§9; Ear's chords play
   either way, at the app's Note volume, §6.7), judgment delay, auto-advance delay,
   daily practice length 5 / 10 / 15 / 20 min (§5.3's cap) and the
   daily split between its chord and scale legs,

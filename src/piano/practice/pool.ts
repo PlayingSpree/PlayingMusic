@@ -71,9 +71,12 @@ import {
   type DisplayGrade,
   type KeyedRecord,
 } from './stats'
+import type { Rng } from './generator'
 import type { ReportChord } from './report'
 import type { SessionEvent } from './session'
 import {
+  chordRootNames,
+  getChordType,
   spellRoot,
   type Hand,
   type NoteSpelling,
@@ -281,6 +284,26 @@ export class Pool {
     return this.#rootSpellings.get(root) ?? spellRoot(root)
   }
 
+  // The combo to be asked by one of its root's names, drawn at random (§3.5).
+  // Itself where the name isn't free: a scale is named by its key, as is a
+  // chord of a diatonic pool, and by ear the name is the answer.
+  randomlyNamed(combo: Combo, rng: Rng): Combo {
+    if (isScaleCombo(combo) || combo.ear || this.#rootSpellings.size > 0) {
+      return combo
+    }
+    const names = chordRootNames({
+      root: combo.root,
+      type: getChordType(combo.typeId),
+    })
+    const rootName = names[Math.floor(rng() * names.length)]
+    return rootName === undefined ? combo : { ...combo, rootName }
+  }
+
+  #nameOf(combo: Combo): NoteSpelling | undefined {
+    const drawn = isScaleCombo(combo) ? undefined : combo.rootName
+    return drawn ?? this.#rootSpellings.get(combo.root)
+  }
+
   // The same pool naming its chords by the default policy — for Daily, whose
   // chords come from every preset, so the active one's key says nothing about
   // them (§5.3).
@@ -301,31 +324,19 @@ export class Pool {
 
   // A combo's full display name, voicing included (§7 prompt area).
   comboLabel(combo: Combo): string {
-    return comboLabel(
-      combo,
-      this.#rootSpellings.get(combo.root),
-      this.#voicings,
-    )
+    return comboLabel(combo, this.#nameOf(combo), this.#voicings)
   }
 
   // The same label split into name and voicing/shape (§7.3 preview).
   comboLabelParts(combo: Combo): { name: string; variant: string | null } {
-    return comboLabelParts(
-      combo,
-      this.#rootSpellings.get(combo.root),
-      this.#voicings,
-    )
+    return comboLabelParts(combo, this.#nameOf(combo), this.#voicings)
   }
 
   promptFor(combo: ChordCombo): ChordPrompt
   promptFor(combo: ScaleCombo): ScalePrompt
   promptFor(combo: Combo): Prompt
   promptFor(combo: Combo): Prompt {
-    const prompt = createPrompt(
-      combo,
-      this.#rootSpellings.get(combo.root),
-      this.#voicings,
-    )
+    const prompt = createPrompt(combo, this.#nameOf(combo), this.#voicings)
     return prompt.kind === 'chord' && !isScaleCombo(combo) && combo.ear
       ? byEar(prompt, (pc) => this.rootSpelling(pc))
       : prompt
@@ -335,12 +346,15 @@ export class Pool {
   // learn set, the Report's chord lines; a scale reads as its name ("E♭
   // major"), shapes aside, as its chord-order key is. Falls back to the key
   // itself for a chord this pool doesn't contain, which a stale selection can
-  // still name.
-  label(chordKey: string): string {
+  // still name. `rootName` is the name it was just asked by, if drawn (§3.5).
+  label(chordKey: string, rootName?: NoteSpelling): string {
     const combo = this.combos.find((c) => poolChordKey(c) === chordKey)
     if (combo === undefined) return chordKey
     if (isScaleCombo(combo)) return this.promptFor(combo).displayName
-    return songChordLabel(this.rootSpelling(combo.root), combo.typeId)
+    return songChordLabel(
+      rootName ?? this.rootSpelling(combo.root),
+      combo.typeId,
+    )
   }
 
   // ---- grades -------------------------------------------------------------

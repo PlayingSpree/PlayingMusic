@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_PITCH_CLASSES } from '../theory'
-import { comboKey, type Combo } from './combos'
+import { comboKey, isScaleCombo, type Combo } from './combos'
 import { Dealer } from './dealer'
 import { PREVIEW_SHOWN, RECENT_WINDOW, UPCOMING_COUNT } from './generator'
 import { poolChordKey } from './progress'
@@ -55,6 +55,20 @@ describe('Dealer — dealing (§5)', () => {
       expect(recent.slice(-RECENT_WINDOW)).not.toContain(comboKey(combo))
       recent.push(comboKey(combo))
     }
+  })
+
+  it('draws a name once per deal, as it joins the preview (§3.5)', () => {
+    const { dealer } = dealerWith()
+    let drawn = 0
+    const name = (combo: Combo): Combo =>
+      isScaleCombo(combo)
+        ? combo
+        : { ...combo, rootName: { letter: 'A', accidental: drawn++, pc: 0 } }
+    const first = dealer.deal([poolOf(12)], false, name)
+    expect(drawn).toBe(1 + UPCOMING_COUNT)
+    const second = dealer.deal([poolOf(12)], false, name)
+    expect(second.combo).toEqual(first.upcoming[0])
+    expect(second.upcoming.slice(0, -1)).toEqual(first.upcoming.slice(1))
   })
 
   it('may deal the same combo twice running when repeats are allowed', () => {
