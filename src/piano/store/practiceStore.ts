@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import { useStore } from 'zustand'
 import {
   ActiveTimeTracker,
+  asDealt,
   builtInPresets,
   builtInScalePresets,
   isScalePreset,
@@ -40,6 +41,10 @@ import {
   type GradeUpFlash,
   type Combo,
   type DailyPlan,
+  EAR_PREVIEW_LEAD_MS,
+  EAR_PREVIEW_STEP_MS,
+  heardInSession,
+  type EarSample,
   type EarSound,
   type ComboStatsSource,
   type ComboGrade,
@@ -161,6 +166,12 @@ export interface SongSummaryEntry {
   loops: number
 }
 
+// Ear's Ready? panel (§7.3): the session's sounds, and the one playing now.
+export interface EarPreview {
+  samples: readonly EarSample[]
+  playing: number | null
+}
+
 // Today's progress toward the §7 daily goal, mirrored into reactive state
 // whenever buffered active time flushes (appStorage itself isn't reactive).
 export interface GoalProgress {
@@ -253,6 +264,8 @@ export interface PracticeStoreState {
   // The hidden chord to play now (§6.7), a new object each time it sounds;
   // null cuts it off.
   earSound: EarSound | null
+  // The sounds played while Ear's ready gate is up (§7.3); null otherwise.
+  earPreview: EarPreview | null
   // A scale run's progress (§6.6); null for chords and block scales.
   run: RunProgress | null
   mode: SessionMode
@@ -769,6 +782,35 @@ export function createPracticeStore({
       machine.promptShown(prompt)
     }
 
+    // Ear's ready gate plays the session's sounds once (§7.3), until it is
+    // answered or the Stage is left.
+    let previewTimer: ReturnType<typeof setTimeout> | null = null
+    const stopPreview = () => {
+      if (previewTimer !== null) clearTimeout(previewTimer)
+      previewTimer = null
+      if (get().earPreview !== null) set({ earPreview: null, earSound: null })
+    }
+
+    const startPreview = () => {
+      const samples = pool.earSamples
+      if (samples.length === 0) return
+      const play = (index: number) => {
+        const sample = samples[index]
+        if (sample === undefined) {
+          previewTimer = null
+          set({ earPreview: { samples, playing: null } })
+          return
+        }
+        set({
+          earPreview: { samples, playing: index },
+          earSound: { notes: sample.notes, bassFirst: false },
+        })
+        previewTimer = setTimeout(() => play(index + 1), EAR_PREVIEW_STEP_MS)
+      }
+      set({ earPreview: { samples, playing: null } })
+      previewTimer = setTimeout(() => play(0), EAR_PREVIEW_LEAD_MS)
+    }
+
     // Deal the next prompt, or raise the §7.3 ready gate instead when a
     // practice session has nothing on screen yet: entering the Stage, and
     // every pool change that lands while the gate is still up (a preset
@@ -778,8 +820,10 @@ export function createPracticeStore({
     // Paused, neither happens: start() comes back through here.
     const dealOrGate = () => {
       if (paused) return
+      stopPreview()
       if (MODE_POLICY[get().mode].gatesOnReady && get().prompt === null) {
         set({ awaitingReady: true })
+        if (MODE_POLICY[get().mode].byEar) startPreview()
         return
       }
       set({ awaitingReady: false })
@@ -862,6 +906,8 @@ export function createPracticeStore({
         set(state)
       },
       onSound: (earSound) => set({ earSound }),
+      onMixUp: (mixUp) =>
+        run.noteMixUp(asDealt(mixUp, pool.ear.combos, voicings())),
       onAdvance: () => {
         // The learn loop ends on its set, not on a length (§5.4) — checked
         // here, between prompts, for the same reason the length is.
@@ -1069,6 +1115,7 @@ export function createPracticeStore({
         learnRemaining: get()
           .learnProgress.chords.filter((chord) => !chord.rehearsed)
           .map((chord) => chord.label),
+        heard: heardInSession(run.events, voicings()),
       }
     }
 
@@ -1078,6 +1125,7 @@ export function createPracticeStore({
     // with a Report (concludeSession) or without one (discardSession).
     const haltSession = () => {
       if (get().mode === 'song') leaveSong()
+      stopPreview()
       machine.stop()
       flushActivity()
       sessionLive = false
@@ -1150,6 +1198,7 @@ export function createPracticeStore({
       missCount: 0,
       hint: null,
       earSound: null,
+      earPreview: null,
       run: null,
       mode: 'free',
       song: null,
@@ -1202,6 +1251,7 @@ export function createPracticeStore({
 
       ready() {
         if (!sessionLive || paused || !get().awaitingReady) return
+        stopPreview()
         set({ awaitingReady: false })
         nextPrompt() // stamps shownAt (§6.2) — the gate's whole purpose
       },
@@ -1279,6 +1329,7 @@ export function createPracticeStore({
           return
         }
         if (mode === 'song') {
+          stopPreview()
           machine.stop() // clears phase/hint/reactionMs via onState
           set({ mode, upcoming: [] })
           publishLearnProgress()
@@ -1343,6 +1394,7 @@ export function createPracticeStore({
 
       pause() {
         paused = sessionLive
+        stopPreview()
         if (get().prompt === null) return
         if (get().mode === 'song') {
           // Halt the clock; the in-flight bar is abandoned silently and a

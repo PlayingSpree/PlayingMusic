@@ -60,6 +60,7 @@ import {
 } from './prompts'
 import { passedChordKeys } from './daily'
 import { byEar, earOffer, type EarOffer } from './ear'
+import { inversionName, soundsOnOneBass, type EarSample } from './earSounds'
 import { songChordLabel } from './song'
 import {
   rankWorstCombos,
@@ -241,6 +242,21 @@ export class Pool {
       this.#voicings,
     )
     return this.#ear
+  }
+
+  // What Ear would deal, each sound once on one bass note: the Ready? panel's
+  // chords (§7.3).
+  get earSamples(): readonly EarSample[] {
+    return soundsOnOneBass(this.ear.combos, this.#voicings).map(
+      ({ combo, kind }) => {
+        const { displayName, example } = this.promptFor(combo)
+        return {
+          name: displayName,
+          inversion: inversionName(kind.inversion),
+          notes: example,
+        }
+      },
+    )
   }
 
   get progress(): PoolProgress {

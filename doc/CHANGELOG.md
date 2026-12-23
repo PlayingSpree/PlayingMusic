@@ -9,6 +9,16 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.5.0 — 2026-12-23 — Learning the sounds
+
+- **Ear** names the sounds it asks for: the *Ready?* panel plays each chord type of the
+  session once, by name, all on one bass note. Any note or tap starts the session
+  (PIANO.md §6.7, §7.3).
+- After an Ear session the Report shows **Heard first try** by chord type and the three
+  pairs most **Mixed up**, in place of Chords passed and Still shaky (PIANO.md §7.4).
+- Progress has a **By ear** card with each chord type's recent first-try share (PIANO.md
+  §7.5).
+
 ## 1.4.0 — 2026-12-23 — Reading
 
 - **Reading**, a new tab: endless new pages of sheet music at one of ten levels, followed

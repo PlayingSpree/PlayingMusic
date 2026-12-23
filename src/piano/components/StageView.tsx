@@ -3,7 +3,11 @@ import { useApp } from '../../shared/appStore'
 import { cx } from '../../shared/ui/cx'
 import { Chip, RaisedButton } from '../../shared/ui/ui'
 import { effectiveLength, MODE_POLICY, type Side } from '../practice'
-import { practiceStore, usePractice } from '../store/practiceStore'
+import {
+  practiceStore,
+  usePractice,
+  type EarPreview,
+} from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
 import { formatMinutes } from './daily'
 import { KeyboardView } from './KeyboardView'
@@ -37,6 +41,7 @@ export function StageView({
   const mode = usePractice((s) => s.mode)
   const awaitingReady = usePractice((s) => s.awaitingReady)
   const ready = usePractice((s) => s.ready)
+  const earPreview = usePractice((s) => s.earPreview)
   const done = usePractice((s) => s.done)
   const sessionLength = usePractice((s) => s.sessionLength)
   const sessionActiveMs = usePractice((s) => s.sessionActiveMs)
@@ -175,6 +180,7 @@ export function StageView({
           <ReadyPanel
             side={side}
             byEar={MODE_POLICY[mode].byEar}
+            preview={earPreview}
             onReady={ready}
           />
         ) : (
@@ -196,10 +202,12 @@ export function StageView({
 function ReadyPanel({
   side,
   byEar,
+  preview,
   onReady,
 }: {
   side: Side
   byEar: boolean
+  preview: EarPreview | null
   onReady: () => void
 }) {
   return (
@@ -213,9 +221,40 @@ function ReadyPanel({
       </span>
       <span className="text-lg text-ink-muted">
         {byEar
-          ? 'Tap here or play any note. You hear the bass, then the chord: play it back on that bass.'
+          ? 'Tap here or play any note to start. You hear the bass, then the chord: play it back on that bass.'
           : `Tap here or play any note — the timer starts with the first ${noun(side, 1)}.`}
       </span>
+      {preview !== null && <EarSamples preview={preview} />}
     </button>
+  )
+}
+
+// What Ear is about to deal, played once by name while the gate is up (§7.3),
+// the one sounding now lit.
+function EarSamples({
+  preview: { samples, playing },
+}: {
+  preview: EarPreview
+}) {
+  return (
+    <span className="mt-4 flex flex-wrap justify-center gap-2.5">
+      {samples.map(({ name, inversion }, index) => (
+        <span
+          key={`${name} ${inversion}`}
+          aria-current={index === playing}
+          className={cx(
+            'flex flex-col justify-center rounded-[14px] border-2 px-4 py-2 text-xl font-bold transition-colors',
+            index === playing
+              ? 'border-info bg-info-tint text-info-light'
+              : 'border-card-border text-ink-muted',
+          )}
+        >
+          {name}
+          {inversion !== null && (
+            <span className="text-xs font-semibold">{inversion}</span>
+          )}
+        </span>
+      ))}
+    </span>
   )
 }

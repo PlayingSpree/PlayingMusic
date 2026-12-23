@@ -55,7 +55,7 @@ export interface EarOffer {
   blocked: 'one-per-bass' | 'not-passed' | null
 }
 
-interface Heard {
+export interface Heard {
   combo: ChordCombo
   bass: PitchClass
   // The pitch classes heard, order aside. Two chords with the same ones on
@@ -63,7 +63,8 @@ interface Heard {
   sound: string
 }
 
-function hear(combo: ChordCombo, voicings: VoicingLibrary): Heard[] {
+// How a combo sounds, or nothing when it can't be voiced.
+export function hear(combo: ChordCombo, voicings: VoicingLibrary): Heard[] {
   const rule = voicings.get(combo.voicingId)
   if (rule === undefined) return []
   const notes = realizeVoicing(

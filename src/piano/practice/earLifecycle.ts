@@ -6,8 +6,10 @@ import {
   EAR_SETTLE_MS,
   earHint,
   earMatches,
+  earNameShown,
   type EarPrompt,
 } from './ear'
+import { mixUpOf } from './earSounds'
 import type { Hint } from './hints'
 import type { AttemptPhase, LifecycleHost, LifecycleState } from './lifecycle'
 
@@ -130,6 +132,11 @@ export class EarLifecycle {
 
   private miss(): void {
     if (!this.prompt) return
+    // Past the reveal the name is on screen, so a wrong chord is a slip.
+    if (!earNameShown(this.phase, this.missCount)) {
+      const mixUp = mixUpOf(this.held, this.prompt)
+      if (mixUp !== null) this.host.onMixUp?.(mixUp)
+    }
     this.missCount += 1
     this.hint = earHint(
       this.missCount,

@@ -9,6 +9,7 @@ import {
   type EarSound,
 } from './ear'
 import { EarLifecycle } from './earLifecycle'
+import type { MixUp } from './earSounds'
 import { createPrompt } from './prompts'
 import { DEFAULT_PRACTICE_SETTINGS } from './settings'
 
@@ -23,6 +24,7 @@ const DOM7 = [48, 52, 55, 58]
 
 function setup() {
   const sounds: (EarSound | null)[] = []
+  const mixUps: MixUp[] = []
   let advances = 0
   const machine = new EarLifecycle({
     settings: () => DEFAULT_PRACTICE_SETTINGS,
@@ -30,6 +32,7 @@ function setup() {
     onState: () => {},
     onAdvance: () => advances++,
     onSound: (sound) => sounds.push(sound),
+    onMixUp: (mixUp) => mixUps.push(mixUp),
   })
   let held = new Set<number>()
   // One key at a time, as MIDI delivers them.
@@ -51,6 +54,7 @@ function setup() {
   return {
     machine,
     sounds,
+    mixUps,
     advances: () => advances,
     press,
     releaseAll,
@@ -214,5 +218,18 @@ describe('a wrong answer (§6.7)', () => {
     press(...MAJ7)
     vi.advanceTimersByTime(EAR_SETTLE_MS)
     expect(machine.state).toMatchObject({ phase: 'advancing', missCount: 2 })
+  })
+})
+
+describe('mix-ups (§7.4)', () => {
+  it('are told until the name is on screen', () => {
+    const { machine, mixUps, wrong } = setup()
+    machine.promptShown(heard('maj7'))
+    wrong()
+    wrong()
+    wrong()
+    const kind = (typeId: ChordTypeId) => ({ typeId, inversion: 0 })
+    const mixUp = { hidden: kind('maj7'), played: kind('dom7') }
+    expect(mixUps).toEqual([mixUp, mixUp])
   })
 })

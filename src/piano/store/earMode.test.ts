@@ -7,8 +7,11 @@ import {
   builtInScalePresets,
   DEFAULT_PRACTICE_SETTINGS,
   EAR_BASS_MS,
+  EAR_PREVIEW_LEAD_MS,
+  EAR_PREVIEW_STEP_MS,
   EAR_SETTLE_MS,
   isEarPrompt,
+  type ChordPreset,
   type EarPrompt,
   type EarSound,
 } from '../practice'
@@ -34,6 +37,20 @@ function seededRng(seed: number) {
   }
 }
 
+// C dom7, and A min7 over the same C.
+const INVERTED: ChordPreset = {
+  id: 'inverted',
+  name: 'Inverted',
+  pool: {
+    kind: 'explicit',
+    chords: [
+      { root: 0, typeId: 'dom7' },
+      { root: 9, typeId: 'min7' },
+    ],
+  },
+  voicingIds: ['any', 'first-inversion'],
+}
+
 // Seventh chords with C maj7, C min7 and C7 passed.
 function setup(passed: number[] = [0, 1, 2], rng = seededRng(1)) {
   const storage = new AppStorage(fakeBrowser().open())
@@ -44,7 +61,11 @@ function setup(passed: number[] = [0, 1, 2], rng = seededRng(1)) {
     setAsideIndices: [],
   })
   const store = createPracticeStore({
-    presets: (key) => [...builtInPresets(key), ...builtInScalePresets()],
+    presets: (key) => [
+      ...builtInPresets(key),
+      INVERTED,
+      ...builtInScalePresets(),
+    ],
     stats: new PersistedComboStats(storage),
     activity: new PersistedDailyActivity(storage),
     bestStreak: new PersistedBestStreak(storage),
@@ -162,6 +183,77 @@ describe('dealing by ear', () => {
   })
 })
 
+describe('Ear’s ready gate (§7.3)', () => {
+  const wait = () => {
+    const all = setup()
+    all.store.getState().setMode('ear')
+    all.store.getState().start()
+    vi.advanceTimersByTime(EAR_PREVIEW_LEAD_MS)
+    return all
+  }
+
+  it('plays each chord type once, by name, and then goes quiet', () => {
+    const { store, sounds } = wait()
+    const { samples } = store.getState().earPreview!
+    expect(samples.map(({ name }) => name)).toEqual([
+      'C maj7',
+      'C min7',
+      'C dom7',
+    ])
+    expect(store.getState().earPreview?.playing).toBe(0)
+    vi.advanceTimersByTime(EAR_PREVIEW_STEP_MS)
+    expect(store.getState().earPreview?.playing).toBe(1)
+    vi.advanceTimersByTime(60_000)
+    expect(sounds).toEqual(
+      samples.map(({ notes }) => ({ notes, bassFirst: false })),
+    )
+    expect(store.getState()).toMatchObject({
+      awaitingReady: true,
+      earPreview: { samples, playing: null },
+    })
+  })
+
+  it('stops at any note, and the first chord waits for its key', () => {
+    const { store, sounds, ear, play, lift } = wait()
+    play([60])
+    expect(store.getState()).toMatchObject({
+      awaitingReady: false,
+      earPreview: null,
+    })
+    expect(sounds.at(-1)).toBeNull()
+    vi.advanceTimersByTime(EAR_PREVIEW_STEP_MS)
+    expect(sounds).toHaveLength(2)
+    lift()
+    expect(sounds.at(-1)).toEqual({ notes: ear().example, bassFirst: true })
+  })
+
+  it('stops as the Stage is left, and plays again on the way back', () => {
+    const { store, sounds } = wait()
+    store.getState().pause()
+    vi.advanceTimersByTime(60_000)
+    expect(sounds).toHaveLength(2)
+    expect(sounds.at(-1)).toBeNull()
+    store.getState().start()
+    vi.advanceTimersByTime(EAR_PREVIEW_LEAD_MS)
+    expect(sounds).toHaveLength(3)
+    store.getState().endSession()
+    vi.advanceTimersByTime(60_000)
+    expect(sounds).toHaveLength(4)
+    expect(sounds.at(-1)).toBeNull()
+  })
+
+  it('has nothing to play in the other modes', () => {
+    const { store, sounds } = setup()
+    store.getState().start()
+    vi.advanceTimersByTime(60_000)
+    expect(store.getState()).toMatchObject({
+      awaitingReady: true,
+      earPreview: null,
+    })
+    expect(sounds).toEqual([])
+  })
+})
+
 describe('an ear session’s results', () => {
   it('are kept apart from the grades, passes and unlocks by name', () => {
     const { store, storage, ear, answer, next, begin } = setup()
@@ -267,5 +359,92 @@ describe('an ear session’s results', () => {
     })
     expect(report.grade).not.toBeNull()
     expect(report.shaky).toHaveLength(1)
+  })
+
+  it('name what was heard and what was mixed up, for the Report alone', () => {
+    const { store, storage, ear, play, lift, answer, next, begin } = setup()
+    const wrongFor = { maj7: 'dom7', min7: 'dom7', dom7: 'min7' } as const
+    const shape = { min7: [48, 51, 55, 58], dom7: [48, 52, 55, 58] }
+    const total: Record<string, number> = {}
+    const first: Record<string, number> = {}
+    begin()
+    let mixed = 0
+    for (let i = 0; i < 12; i++) {
+      const id = ear().chord.type.id as keyof typeof wrongFor
+      const miss = id !== 'maj7'
+      if (miss) {
+        mixed++
+        play(shape[wrongFor[id]])
+        vi.advanceTimersByTime(STALL)
+        lift()
+      }
+      total[id] = (total[id] ?? 0) + 1
+      first[id] = (first[id] ?? 0) + (miss ? 0 : 1)
+      answer()
+      next()
+    }
+    store.getState().endSession()
+    const { heard, mixedUp } = store.getState().report!.ear!
+    expect(heard).toEqual(
+      ['maj7', 'min7', 'dom7'].map((typeId) => ({
+        kind: { typeId, inversion: 0 },
+        firstTry: first[typeId],
+        total: total[typeId],
+      })),
+    )
+    expect(mixedUp).toEqual([
+      {
+        a: { typeId: 'min7', inversion: 0 },
+        b: { typeId: 'dom7', inversion: 0 },
+        count: mixed,
+      },
+    ])
+    expect(JSON.stringify(storage.state)).not.toMatch(/mixedUp|inversion/)
+    // The next session starts with none.
+    store.getState().dismissReport()
+    begin()
+    answer()
+    next()
+    store.getState().endSession()
+    expect(store.getState().report!.ear!.mixedUp).toEqual([])
+  })
+
+  it('name a chord with two names as the session does', () => {
+    const { store, storage, play, lift, ear, next, answer } = setup()
+    new PersistedPresetProgress(storage).set('inverted', {
+      unlockedCount: 2,
+      masteredIndices: [0, 1],
+      setAsideIndices: [],
+    })
+    store.getState().setPreset('inverted')
+    store.getState().setMode('ear')
+    store.getState().start()
+    store.getState().ready()
+    // Until C dom7 is the hidden one.
+    while (ear().chord.type.id !== 'dom7') {
+      answer()
+      next()
+    }
+    play([48, 52, 55, 57]) // A min7 over C, or C maj6
+    vi.advanceTimersByTime(STALL)
+    lift()
+    answer()
+    store.getState().endSession()
+    expect(store.getState().report!.ear!.mixedUp).toEqual([
+      {
+        a: { typeId: 'min7', inversion: 1 },
+        b: { typeId: 'dom7', inversion: 0 },
+        count: 1,
+      },
+    ])
+  })
+
+  it('are no part of a Report by name', () => {
+    const { store, play } = setup()
+    store.getState().start()
+    store.getState().ready()
+    play(store.getState().prompt!.example)
+    store.getState().endSession()
+    expect(store.getState().report).toMatchObject({ mode: 'free', ear: null })
   })
 })

@@ -4,7 +4,9 @@ import { useApp } from '../../shared/appStore'
 import {
   MODE_POLICY,
   dueDailyLeg,
+  soundLabel,
   type ComboGrade,
+  type ReportEar,
   type SessionReport,
   type Side,
 } from '../practice'
@@ -159,7 +161,9 @@ export function ReportView({
           </div>
         )}
 
-        {!learn && (
+        {report.ear !== null && <EarResults ear={report.ear} />}
+
+        {!learn && report.ear === null && (
           <div className="grid grid-cols-2 gap-3 text-[15px]">
             <div>
               <SectionLabel>{Noun(side)} passed</SectionLabel>
@@ -218,6 +222,43 @@ export function ReportView({
         </div>
       </div>
     </main>
+  )
+}
+
+// How each chord type was heard, and what it was taken for (§7.4): in place of
+// passed and shaky, as Ear passes nothing and what it trains is the type.
+function EarResults({ ear: { heard, mixedUp } }: { ear: ReportEar }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 text-[15px]">
+      <div>
+        <SectionLabel>Heard first try</SectionLabel>
+        <ul className="mt-1 flex flex-col gap-1 font-semibold text-ink-soft">
+          {heard.map(({ kind, firstTry, total }) => (
+            <li key={soundLabel(kind)}>
+              {soundLabel(kind)}{' '}
+              <span className="whitespace-nowrap text-ink-muted">
+                {firstTry} of {total}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <SectionLabel>Mixed up</SectionLabel>
+        {mixedUp.length === 0 ? (
+          <div className="mt-1 font-semibold text-ink-soft">— none</div>
+        ) : (
+          <ul className="mt-1 flex flex-col gap-1 font-semibold text-ink-soft">
+            {mixedUp.map(({ a, b, count }) => (
+              <li key={`${soundLabel(a)} ${soundLabel(b)}`}>
+                {soundLabel(a)} ↔ {soundLabel(b)}
+                <span className="text-ink-muted"> ×{count}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   )
 }
 

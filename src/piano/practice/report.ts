@@ -13,6 +13,7 @@ import {
   type ComboGrade,
   type DisplayGrade,
 } from './stats'
+import type { HeardSound, MixedUpPair } from './earSounds'
 import {
   MODE_POLICY,
   summarizeSession,
@@ -63,6 +64,14 @@ export interface ReportGoal {
 export interface ReportLearn {
   rehearsed: string[]
   remaining: string[]
+}
+
+// How an Ear session went (§6.7), null in every other mode: first tries by
+// chord type, and the types taken for each other most. For this Report only;
+// neither is saved.
+export interface ReportEar {
+  heard: readonly HeardSound[]
+  mixedUp: readonly MixedUpPair[]
 }
 
 export interface ShakyChord {
@@ -157,6 +166,7 @@ export interface SessionReport {
   shaky: ShakyChord[]
   unlocked: ReportUnlock | null
   learn: ReportLearn | null
+  ear: ReportEar | null
   suggestion: ReportSuggestion | null
   goal: ReportGoal
 }
@@ -173,6 +183,8 @@ export interface SessionReportInput {
   unlocked: ReportUnlock | null
   // Learn only (§5.4); ignored — and expected null — in every other mode.
   learn?: ReportLearn | null
+  // Ear only, likewise.
+  ear?: ReportEar | null
   // The session's chords and the preset's benched ones, for the §5.2 offer.
   chords: readonly ReportChord[]
   setAside: readonly { chordKey: string; label: string }[]
@@ -251,6 +263,7 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
     shaky,
     unlocked: input.unlocked,
     learn: MODE_POLICY[input.mode].hasLearnLoop ? (input.learn ?? null) : null,
+    ear: MODE_POLICY[input.mode].byEar ? (input.ear ?? null) : null,
     suggestion: pickSuggestion(input.mode, grade, input.chords, input.setAside),
     goal: input.goal,
   }

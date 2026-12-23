@@ -11,6 +11,7 @@
 // live is the store's business: these tallies deliberately outlive it, because
 // the Report is assembled after practice has already halted.
 
+import { topMixUps, type HeardSound, type MixUp } from './earSounds'
 import {
   buildSessionReport,
   type DailyStatsForBaseline,
@@ -59,6 +60,8 @@ export interface SessionRunContext {
   // Selected chords the learn loop didn't bring up (§5.4); read only in a mode
   // that runs the loop.
   learnRemaining: readonly string[]
+  // First tries by chord type (§6.7); read only by ear.
+  heard?: readonly HeardSound[]
 }
 
 export class SessionRun {
@@ -66,6 +69,7 @@ export class SessionRun {
   #passedLabels: string[] = []
   #unlockedLabels: string[] = []
   #rehearsedLabels: string[] = []
+  #mixUps: MixUp[] = []
   #activeMs = 0
   // `${comboKey}:${grade}` for every climb already announced (§7.3): a grade
   // rides a moving window, so a combo hovering on a cut point re-crosses it
@@ -98,6 +102,11 @@ export class SessionRun {
     if (!this.#rehearsedLabels.includes(label)) {
       this.#rehearsedLabels.push(label)
     }
+  }
+
+  // The hidden chord was taken for another (§6.7), oldest first.
+  noteMixUp(mixUp: MixUp): void {
+    this.#mixUps.push(mixUp)
   }
 
   // This session's share of active time (§7.2): what a timed length runs
@@ -164,6 +173,9 @@ export class SessionRun {
             rehearsed: [...this.#rehearsedLabels],
             remaining: [...ctx.learnRemaining],
           }
+        : null,
+      ear: MODE_POLICY[ctx.mode].byEar
+        ? { heard: ctx.heard ?? [], mixedUp: topMixUps(this.#mixUps) }
         : null,
       chords: ctx.chords,
       setAside: ctx.setAside,

@@ -1121,8 +1121,22 @@ sound, and half a chord isn't an answer yet.
   since there are no marks to work from. The chord is still played to go on.
 - On the ✔ the name appears.
 
+**Learning the sounds.** Dealing chords tests an ear without telling it what to listen for,
+so the sounds are also named, before a session and after it:
+
+- Before, the **Ready? panel** plays each chord type of the session once, by name, all on
+  one bass note (*C maj7, C min7, C dom7*). On one bass, only the type changes.
+- After, the **Report** says how often each type was heard first try and which were taken for
+  each other (§7.4), and **Progress** keeps the first-try share (§7.5).
+- **An inversion is a sound of its own** in all three: over a given E, *maj 1st inversion* and
+  *maj 2nd inversion* are different chords to tell apart. Spread and doubling aren't.
+- A **mix-up** is a wrong whole chord that the app knows, on the given bass. A slip onto
+  another bass, or the right notes voiced against the rule, says nothing about hearing, and
+  neither does a wrong chord once the name is shown. Where the chord played has two names over
+  that bass (C maj6 is A min7's 1st inversion), it goes by the one the session deals.
+
 **Results are kept apart** (§8), because knowing a chord by name and by sound are two
-skills: Home's letters, the chord stats and Progress stay for chords by name. Every
+skills: Home's letters, the chord stats and the rest of Progress stay for chords by name. Every
 grade second counts **double** (§7.5) — S within 2 s, D within 10 s, a ceiling of 20 s —
 as the chord has to be found before it is played. Ear passes and unlocks nothing, and
 neither adds to nor breaks the combo streak (§7.3). Its minutes count toward the daily
@@ -1413,6 +1427,11 @@ counts a new progression in).
   first prompt waits for the sheet to close. Learn is stats-neutral
   (§5) and Song counts itself in (§6.5), so neither gates. The on-screen
   keyboard stays live behind the panel for warming up.
+  - **By ear** the panel names the session's chord types and plays each once, lighting the
+    one that sounds (§6.7), then waits in silence. They are on the bass note most of them
+    share in the session; a type never dealt on it is moved there. The same note or tap
+    that starts the session stops them, so nobody has to sit through it, and every Stage entry
+    plays them again.
 - **Top bar, per mode**: the session label (preset + mode) opening the sheet —
   Daily has no preset, so it names its leg's pool instead: `Passed chords · ☀ Daily` —
   an
@@ -1635,6 +1654,12 @@ count as prompts, a hit being a first-try success (§6.5).
   free practice as where these chords actually unlock. The headline follows the
   same split: `Set rehearsed!` when the loop finished, `Learning paused` when it
   was ended early, since a finished loop and an abandoned one are different news.
+- **Heard first try** and **Mixed up** take those two places after an **Ear** session, which
+  passes nothing and trains the type rather than the chord. The first counts each chord type's
+  prompts and first tries over all its bass notes. The second names the three pairs most often
+  taken for each other (*min7 ↔ dom7 ×3*), as Melodies draws it, counting both ways round:
+  min7 heard as dom7 and dom7 heard as min7 are one thing to learn. Neither is saved: a pair is
+  news about this session, and the lasting figure is Progress's.
 - **Set-aside offer** (§5.2): a card in the flow — not a modal over it — when
   the session graded **F** *and* some chord it played is **currently** graded F
   too, naming the one missed most and offering to set it aside. Both halves
@@ -1680,6 +1705,10 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   point: the gap between the hands is what a player can't see from one list of
   combos, and what the Scale hand setting's *Both* is there to close (§3.6).
   `block` has no hand and isn't counted.
+- **By ear** (Chords only, once an Ear prompt has been played): the first-try share of each
+  chord type's recent reps, over all its bass notes (§6.7). The one place on the page for
+  chords by ear: the header's Total prompts, the charts, the lists and the chord stats
+  below stay for chords by name, as the two would blur each other's trend.
 - Accuracy over time and time-to-correct trend (30 days), the goal/streak
   calendar (12 weeks), most-improved / needs-work chords, goal history, and the
   lifetime **best combo streak** (the longest run of consecutive first-try

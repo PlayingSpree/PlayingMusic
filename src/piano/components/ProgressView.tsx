@@ -18,9 +18,12 @@ import {
   comboLabel,
   handLabel,
   handStandings,
+  heardLately,
   rankMostImproved,
   rankWorstCombos,
+  soundLabel,
   type HandStanding,
+  type HeardSound,
 } from '../practice'
 import { voicingLibrary } from '../theory'
 import { allDays, useApp } from '../../shared/appStore'
@@ -98,9 +101,8 @@ export function ProgressView({
       })
     }
 
-    const rows = allComboRows(comboStats, library).filter(
-      (row) => comboKeyBucket(row.key) === side,
-    )
+    const allRows = allComboRows(comboStats, library)
+    const rows = allRows.filter((row) => comboKeyBucket(row.key) === side)
     const combos = rows.map((row) => row.combo)
     // The two hands side by side (§7.5) — scales only, and only once a run
     // has been played, so a page with no runs doesn't show two empty cards.
@@ -144,6 +146,7 @@ export function ProgressView({
         metric: `${Math.round((100 * record.firstTrySuccesses) / record.attempts)}% first-try`,
       })),
       hands: standings.some((s) => s.played > 0) ? standings : null,
+      heard: side === 'chords' ? heardLately(allRows, library) : [],
       empty: allRecords.length === 0 && combos.length === 0,
     }
   }, [goalMinutes, customRules, side])
@@ -198,6 +201,8 @@ export function ProgressView({
                 ))}
               </div>
             )}
+
+            {data.heard.length > 0 && <ByEarCard heard={data.heard} />}
 
             <div className="grid gap-3 lg:grid-cols-2">
               <TrendChart
@@ -289,6 +294,32 @@ function HandCard({ standing }: { standing: HandStanding }) {
           </div>
         </>
       )}
+    </Card>
+  )
+}
+
+// The recent first-try share of each chord type by ear (§7.5). Ear's only place
+// on this page: everything else on it is chords by name.
+function ByEarCard({ heard }: { heard: readonly HeardSound[] }) {
+  return (
+    <Card
+      className="flex flex-wrap items-center gap-x-7 gap-y-3 px-4 py-3"
+      aria-label="By ear"
+    >
+      <div className="flex flex-col">
+        <b className="text-base">By ear</b>
+        <SectionLabel className="text-xs">Recent first-try</SectionLabel>
+      </div>
+      {heard.map(({ kind, firstTry, total }) => (
+        <div key={soundLabel(kind)}>
+          <div className="text-sm font-semibold text-ink-soft">
+            {soundLabel(kind)}
+          </div>
+          <div className="text-[22px] font-extrabold">
+            {Math.round((100 * firstTry) / total)}%
+          </div>
+        </div>
+      ))}
     </Card>
   )
 }

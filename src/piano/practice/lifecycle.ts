@@ -7,6 +7,7 @@ import {
   scaleBlockNoteCount,
 } from '../theory'
 import type { EarSound } from './ear'
+import type { MixUp } from './earSounds'
 import { computeHint, REVEAL_AFTER_MISSES, type Hint } from './hints'
 import type { Prompt } from './prompts'
 import type { PracticeSettings } from './settings'
@@ -62,6 +63,8 @@ export interface LifecycleHost {
   revealOnMisses?(): boolean
   // By ear (§6.7): play the hidden chord, or null to cut it off.
   onSound?(sound: EarSound | null): void
+  // By ear: the hidden chord was taken for another one (§6.7).
+  onMixUp?(mixUp: MixUp): void
 }
 
 export class AttemptLifecycle {
