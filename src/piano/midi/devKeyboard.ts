@@ -76,10 +76,15 @@ export class QwertyKeyboard {
   }
 }
 
+// Letters typed into a field are text, not notes.
+const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLTextAreaElement ||
+  (target instanceof HTMLInputElement && target.type === 'text')
+
 export function attachQwertyKeys(sim: SimulatedMidiSource): () => void {
   const keyboard = new QwertyKeyboard(sim)
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.repeat) return
+    if (event.repeat || isTyping(event.target)) return
     keyboard.keyDown(event.key)
   }
   const onKeyUp = (event: KeyboardEvent) => keyboard.keyUp(event.key)

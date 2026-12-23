@@ -1,52 +1,63 @@
 import { createStore } from 'zustand/vanilla'
 import { useStore } from 'zustand'
 import { isScalePreset, type Preset } from '../practice'
-import type { VoicingRule } from '../theory'
+import type { OwnProgression, VoicingRule } from '../theory'
 import {
   appStorage,
   exportLibraryJson,
   planImport,
   sanitizeCustomPresets,
+  sanitizeCustomProgressions,
   sanitizeCustomVoicingRules,
   type ImportResult,
 } from '../storage'
 
-// The custom library (PIANO.md §4): user-built voicing rules and presets,
-// persisted in the versioned schema. The practice store folds these into
+// The custom library (PIANO.md §4): user-built voicing rules and presets, and
+// the player's own progressions (§6.5), persisted in the versioned schema. The practice store folds these into
 // its preset list / rule lookup and re-resolves on every change here.
 
 export interface LibraryMemory {
   load(): {
     rules: readonly VoicingRule[]
     presets: readonly Preset[]
+    progressions: readonly OwnProgression[]
   }
-  save(rules: readonly VoicingRule[], presets: readonly Preset[]): void
+  save(
+    rules: readonly VoicingRule[],
+    presets: readonly Preset[],
+    progressions: readonly OwnProgression[],
+  ): void
 }
 
 export const persistedLibraryMemory: LibraryMemory = {
   load: () => ({
     rules: appStorage.state.customVoicingRules,
     presets: appStorage.state.customPresets,
+    progressions: appStorage.state.customProgressions,
   }),
-  save: (rules, presets) =>
+  save: (rules, presets, progressions) =>
     appStorage.update((state) => ({
       ...state,
       customVoicingRules: [...rules],
       customPresets: [...presets],
+      customProgressions: [...progressions],
     })),
 }
 
 export interface LibraryStoreState {
   customRules: readonly VoicingRule[]
   customPresets: readonly Preset[]
+  customProgressions: readonly OwnProgression[]
   // Add or replace (by id). False when the item didn't survive
   // sanitizing — the editors validate first, so that's a bug guard.
   saveRule(rule: VoicingRule): boolean
   savePreset(preset: Preset): boolean
+  saveProgression(progression: OwnProgression): boolean
   // False when the rule is still referenced by a custom preset: deletion is
   // blocked (§4 presets reference rules by id), edit the presets first.
   deleteRule(id: string): boolean
   deletePreset(id: string): void
+  deleteProgression(id: string): void
   importJson(json: string): ImportResult
   exportJson(): string
   // Re-reads the saved library, after another window changed it. A no-op when
@@ -62,8 +73,14 @@ export function createLibraryStore(
       rules: readonly VoicingRule[],
       presets: readonly Preset[],
     ) => {
-      memory.save(rules, presets)
+      memory.save(rules, presets, get().customProgressions)
       set({ customRules: rules, customPresets: presets })
+    }
+
+    const commitProgressions = (progressions: readonly OwnProgression[]) => {
+      const { customRules, customPresets } = get()
+      memory.save(customRules, customPresets, progressions)
+      set({ customProgressions: progressions })
     }
 
     // Replace-or-append keyed by id, preserving list order for stable UI.
@@ -79,6 +96,7 @@ export function createLibraryStore(
     return {
       customRules: initial.rules,
       customPresets: initial.presets,
+      customProgressions: initial.progressions,
 
       saveRule(rule: VoicingRule): boolean {
         // Sanitizing keeps persisted data canonical (trimmed names, valid
@@ -119,6 +137,19 @@ export function createLibraryStore(
         )
       },
 
+      saveProgression(progression: OwnProgression): boolean {
+        const [clean] = sanitizeCustomProgressions([progression])
+        if (!clean) return false
+        commitProgressions(upsert(get().customProgressions, clean))
+        return true
+      },
+
+      deleteProgression(id: string) {
+        commitProgressions(
+          get().customProgressions.filter((own) => own.id !== id),
+        )
+      },
+
       importJson(json: string): ImportResult {
         const result = planImport(json, get().customRules, get().customPresets)
         if (result.ok) {
@@ -138,7 +169,13 @@ export function createLibraryStore(
       },
 
       reload() {
-        const { rules, presets } = memory.load()
+        const { rules, presets, progressions } = memory.load()
+        if (
+          JSON.stringify(progressions) !==
+          JSON.stringify(get().customProgressions)
+        ) {
+          set({ customProgressions: progressions })
+        }
         const saved = JSON.stringify([rules, presets])
         const { customRules, customPresets } = get()
         if (saved === JSON.stringify([customRules, customPresets])) return

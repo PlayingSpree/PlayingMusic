@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { spellRoot } from '../theory'
+import { parseBars, spellRoot, type OwnProgression } from '../theory'
 import type { ChordPool } from './presets'
 import { DEFAULT_PRACTICE_SETTINGS, type PracticeSettings } from './settings'
 import {
   buildProgression,
+  loopsPerPhrase,
   romanNumeral,
   SONG_BEATS_PER_BAR,
   SONG_LOOPS_PER_PHRASE,
@@ -13,9 +14,11 @@ import {
   type SongState,
 } from './song'
 import {
+  DEFAULT_SONG_PROGRESSION,
   nextSongKey,
   SONG_PROGRESSIONS,
   songChordsInKey,
+  songInKey,
   type SongInKey,
 } from './songProgressions'
 
@@ -115,6 +118,44 @@ describe('the real progressions (§6.5)', () => {
     const keys = new Set<number>()
     for (let key = 0; !keys.has(key); key = nextSongKey(key)) keys.add(key)
     expect(keys.size).toBe(12)
+  })
+})
+
+describe('a progression of the player’s own (§6.5)', () => {
+  // As typed: | Am | F C/E | A7 |
+  const own: OwnProgression = {
+    id: 'progression-abc123',
+    name: 'Mine',
+    mode: 'minor',
+    key: 9,
+    bars: parseBars('i | ♭VI ♭III/5 | I7'),
+  }
+
+  it('gives every chord a bar and leaves the bass out', () => {
+    const chords = songChordsInKey({ progression: own, key: 9 })
+    expect(chords.map((c) => c.named?.numeral)).toEqual([
+      'i',
+      '♭VI',
+      '♭III',
+      'I7',
+    ])
+    expect(chords.map((c) => songChordLabel(c.named!.root, c.typeId))).toEqual([
+      'Am',
+      'F',
+      'C',
+      'A7',
+    ])
+  })
+
+  it('is what the settings name, and the default once it is gone', () => {
+    const picked = { songProgression: own.id, songKey: 4 }
+    expect(songInKey(picked, [own])).toEqual({ progression: own, key: 4 })
+    expect(songInKey(picked, [])?.progression.id).toBe(DEFAULT_SONG_PROGRESSION)
+    expect(songInKey({ ...picked, songProgression: null }, [own])).toBeNull()
+  })
+
+  it('goes round once when it is as long as a song', () => {
+    expect([4, 5, 16, 17, 64].map(loopsPerPhrase)).toEqual([4, 2, 2, 1, 1])
   })
 })
 

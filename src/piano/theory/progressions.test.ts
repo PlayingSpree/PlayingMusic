@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_PITCH_CLASSES } from './notes'
-import { chordPitchClasses } from './chordTypes'
+import { CHORD_TYPES, chordPitchClasses } from './chordTypes'
 import {
   chordNumeral,
   getProgression,
@@ -58,6 +58,23 @@ describe('progressions', () => {
     const text = 'I ii iii° ♭VI7 | Imaj7 iv6 V6/7 ♭III/♭7 | ii7 vii°'
     const numerals = parseBars(text).map((bar) => bar.map(chordNumeral))
     expect(numerals.map((bar) => bar.join(' ')).join(' | ')).toBe(text)
+  })
+
+  it('has a numeral for every chord type', () => {
+    for (const { id: typeId } of CHORD_TYPES) {
+      const chord = { root: { semitones: 6, degree: 4 }, typeId }
+      expect(parseBars(chordNumeral(chord))).toEqual([[chord]])
+    }
+  })
+
+  it('spares a chord outside the key a double sharp or flat', () => {
+    const roots = (bars: string, key: number) =>
+      progressionInKey({ bars: parseBars(bars), mode: 'major' }, key)
+        .flat()
+        .map(({ root }) => formatSpelling(root))
+    expect(roots('♯V ♭II', 0)).toEqual(['G♯', 'D♭'])
+    expect(roots('♯V', 11)).toEqual(['G'])
+    expect(roots('♭II', 1)).toEqual(['D'])
   })
 
   it('names a key and its signature', () => {

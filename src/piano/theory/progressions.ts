@@ -4,14 +4,16 @@ import {
   type ChordInterval,
   type ChordTypeId,
 } from './chordTypes'
-import type { PitchClass } from './notes'
+import { pitchClass, type PitchClass } from './notes'
 import { getScaleType } from './scaleTypes'
 import {
   formatSpelling,
+  LETTERS,
   MAJOR_SCALE_SEMITONES,
   scaleKeySignatureTonic,
   spellChordTone,
   spellMajorKeyTonic,
+  spellRoot,
   spellScaleTonic,
   type NoteSpelling,
 } from './spelling'
@@ -22,8 +24,8 @@ import {
 // Written as Roman numerals, bars split by |, chords in a bar sharing it
 // equally. Numerals always count from the tonic's MAJOR scale, in minor too, so
 // A minor's F is ♭VI and never a VI that means something else per mode. Upper
-// case is major, lower case minor, ° diminished; 7, maj7 and 6 as on a chart;
-// a degree after a slash is the bass note.
+// case is major, lower case minor, ° diminished; 7, maj7, sus4 and the rest as
+// on a chart; a degree after a slash is the bass note.
 
 export interface ProgressionChord {
   root: ChordInterval // above the key's tonic
@@ -41,6 +43,11 @@ export interface Progression {
   bars: readonly ProgressionBar[]
 }
 
+// One the player wrote (PIANO.md §6.5), with the key it was written in.
+export interface OwnProgression extends Progression {
+  key: PitchClass
+}
+
 const NUMERALS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii']
 
 const UPPER_TYPES: Record<string, ChordTypeId> = {
@@ -48,6 +55,14 @@ const UPPER_TYPES: Record<string, ChordTypeId> = {
   '7': 'dom7',
   maj7: 'maj7',
   '6': 'maj6',
+  '+': 'aug',
+  sus2: 'sus2',
+  sus4: 'sus4',
+  add9: 'add9',
+  maj9: 'maj9',
+  '9': 'dom9',
+  '11': 'dom11',
+  '13': 'dom13',
 }
 
 const LOWER_TYPES: Record<string, ChordTypeId> = {
@@ -55,6 +70,9 @@ const LOWER_TYPES: Record<string, ChordTypeId> = {
   '7': 'min7',
   '6': 'min6',
   '°': 'dim',
+  '°7': 'dim7',
+  ø7: 'm7b5',
+  '9': 'min9',
 }
 
 function scaleDegree(mark: string, degree: number): ChordInterval {
@@ -66,7 +84,9 @@ function scaleDegree(mark: string, degree: number): ChordInterval {
 
 function parseChord(text: string): ProgressionChord {
   const [, mark = '', numeral = '', suffix = '', bassMark = '', bass] =
-    /^([♭♯]?)([IViv]+)(maj7|7|6|°)?(?:\/([♭♯]?)([1-7]))?$/.exec(text) ?? []
+    /^([♭♯]?)([IViv]+)(maj[79]|sus[24]|add9|[°ø]7|1[13]|[679°+])?(?:\/([♭♯]?)([1-7]))?$/.exec(
+      text,
+    ) ?? []
   const degree = NUMERALS.indexOf(numeral.toLowerCase()) + 1
   const types = numeral === numeral.toUpperCase() ? UPPER_TYPES : LOWER_TYPES
   const typeId = types[suffix]
@@ -214,6 +234,16 @@ export function keySignatureTonic(key: PitchClass, mode: Mode): NoteSpelling {
     : scaleKeySignatureTonic(minorScale(key))
 }
 
+// A sharp or flat on a letter that has one already is a name nobody reads, so
+// such a root goes by its plain one.
+function spellRootInKey(
+  tonic: NoteSpelling,
+  root: ChordInterval,
+): NoteSpelling {
+  const spelling = spellChordTone(tonic, root)
+  return Math.abs(spelling.accidental) > 1 ? spellRoot(spelling.pc) : spelling
+}
+
 export function progressionInKey(
   { bars, mode }: Pick<Progression, 'bars' | 'mode'>,
   key: PitchClass,
@@ -222,10 +252,48 @@ export function progressionInKey(
   return bars.map((bar) =>
     bar.map(({ root, typeId, bass }) =>
       namedChord(
-        spellChordTone(tonic, root),
+        spellRootInKey(tonic, root),
         typeId,
-        bass && spellChordTone(tonic, bass),
+        bass && spellRootInKey(tonic, bass),
       ),
     ),
   )
+}
+
+// What a degree outside the key is called when the way it was written doesn't
+// say: ♭II, ♭III, ♯IV, ♭VI, ♭VII.
+const OUTSIDE_DEGREES: Record<number, number> = {
+  1: 2,
+  3: 3,
+  6: 4,
+  8: 6,
+  10: 7,
+}
+
+// A written note as a degree of a key, progressionInKey's other way round. A
+// note of the key gets its degree however it was written (G♯ in C minor is ♭6);
+// any other keeps its letter, so F♯ in C is ♯4 and G♭ is ♭5.
+export function degreeInKey(
+  note: NoteSpelling,
+  key: PitchClass,
+  mode: Mode,
+): ChordInterval {
+  const semitones = pitchClass(note.pc - key)
+  const inKey = (scale: readonly number[]) => scale.indexOf(semitones) + 1
+  const own =
+    (mode === 'minor' &&
+      inKey(minorScale(key).type.intervals.map((i) => i.semitones))) ||
+    inKey(MAJOR_SCALE_SEMITONES)
+  if (own > 0) return { semitones, degree: own }
+  const tonic = keyTonic(key, mode)
+  const steps = LETTERS.indexOf(note.letter) - LETTERS.indexOf(tonic.letter)
+  const written = ((steps + 7) % 7) + 1
+  const natural = MAJOR_SCALE_SEMITONES[written - 1] ?? 0
+  return {
+    semitones,
+    degree:
+      Math.abs(semitones - natural) === 1
+        ? written
+        : (OUTSIDE_DEGREES[semitones] ?? 1),
+  }
 }

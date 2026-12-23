@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   chordPitchClasses,
   formatSpelling,
+  parseBars,
   voicingLibrary,
   type PitchClass,
   type VoicingRule,
@@ -2016,6 +2017,14 @@ describe('practiceStore — daily practice (§5.3)', () => {
     noodle() // on the Report or Home, Daily still the mode
     expect(activity.todayDailyMinutes()).toEqual({ chords: 0, scales: 0 })
     expect(activity.todayMinutes()).toBeCloseTo(2, 0) // the goal still counts it
+
+    s.store.getState().prepareDaily()
+    enterStage(s)
+    s.store.getState().pause()
+    noodle() // into the sheet over it
+    s.store.getState().start()
+    s.store.getState().endSession()
+    expect(activity.todayDailyMinutes().chords).toBe(0)
   })
 
   it('switches to the due leg and back to the side Home was on (§7.1)', () => {
@@ -2288,6 +2297,25 @@ describe('practiceStore — ready gate (§7.3)', () => {
     vi.advanceTimersByTime(700)
     playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
     expect(stats.get('0:maj:any')?.timeToCorrectMs).toEqual([700])
+  })
+
+  it('gets no time from chords played into the sheet over it (§6.5)', () => {
+    const activity = new InMemoryDailyActivity()
+    const s = setup({ presets: onePreset, activity })
+    s.press(60)
+    vi.advanceTimersByTime(10_000)
+    s.press(64)
+    s.store.getState().pause()
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(10_000)
+      s.press(67)
+      s.releaseAll()
+    }
+    s.store.getState().start()
+    expect(s.store.getState().sessionActiveMs).toBe(10_000)
+    // The day's goal counts it as playing all the same.
+    s.store.getState().refreshGoal()
+    expect(activity.todayMinutes()).toBeCloseTo(130 / 60)
   })
 
   it('a setting changed in the sheet deals nothing behind it', () => {
@@ -2782,6 +2810,32 @@ describe('practiceStore — Song mode (§6.5)', () => {
       'Dm',
       'E♭m',
     ])
+  })
+
+  it('plays one of the player’s own, as last saved', () => {
+    const own = {
+      id: 'progression-abc123',
+      name: 'Mine',
+      mode: 'minor' as const,
+      key: 9,
+      bars: parseBars('i | ♭VI'),
+    }
+    let saved = [own]
+    const s = enterSong({
+      settings: () => ({
+        ...DEFAULT_PRACTICE_SETTINGS,
+        songProgression: own.id,
+        songKey: 9,
+      }),
+      ownProgressions: () => saved,
+    })
+    const labels = () => s.store.getState().songChords.map((c) => c.label)
+    expect(labels()).toEqual(['Am', 'F'])
+    // Edited in the sheet, over the paused song.
+    s.store.getState().pause()
+    saved = [{ ...own, bars: parseBars('i | iv | V7') }]
+    s.store.getState().start()
+    expect(labels()).toEqual(['Am', 'Dm', 'E7'])
   })
 
   it('plays a real progression by its key, whatever the preset, and moves on', () => {

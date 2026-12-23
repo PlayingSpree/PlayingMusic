@@ -5,6 +5,7 @@ import {
   usePractice,
 } from '../store/practiceStore'
 import { settingsStore, useSettings } from '../store/settingsStore'
+import { useLibrary } from '../store/libraryStore'
 import {
   MAX_SONG_TEMPO_BPM,
   MIN_SONG_TEMPO_BPM,
@@ -23,11 +24,13 @@ import {
   ALL_PITCH_CLASSES,
   keyDisplayName,
   keyName,
+  type OwnProgression,
   type PitchClass,
 } from '../theory'
 import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
 import { EarLine } from './EarLine'
 import { MODE_LABELS } from './modes'
+import { ProgressionEditor } from './ProgressionEditor'
 import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
 import { counted, noun, Noun, presetModeOf, presetModes } from './sides'
 import { cx } from '../../shared/ui/cx'
@@ -94,6 +97,9 @@ export function SessionSheet({
       learnSelection: state.learnSelection,
     }
   })
+  // A progression being written takes the sheet's place (§6.5); null is a new
+  // one. The draft waits behind it.
+  const [writing, setWriting] = useState<OwnProgression | null | undefined>()
   const patch = (fields: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...fields }))
   // Changing the drafted preset invalidates the learn set with it (§5.4): the
@@ -113,11 +119,13 @@ export function SessionSheet({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key !== 'Escape') return
+      if (writing === undefined) onClose()
+      else setWriting(undefined)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [onClose, writing])
 
   // Commit the draft, then hand off to the caller's start (which remounts the
   // Stage). The in-flight session is discarded first so the setters below are
@@ -161,183 +169,196 @@ export function SessionSheet({
         type="button"
         aria-hidden
         tabIndex={-1}
-        onClick={onClose}
+        // A stray click must not throw away a progression being written.
+        onClick={writing === undefined ? onClose : undefined}
         className="absolute inset-0 cursor-default"
       />
-      <div className="relative flex w-[420px] max-w-full flex-col gap-4 rounded-[22px] border-2 border-card-border bg-card p-6 text-ink shadow-hard-lg">
-        <div className="flex items-center">
-          <b className="text-[22px] font-extrabold">Session</b>
-          <RaisedButton
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={onClose}
-          >
-            ✕
-          </RaisedButton>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <SectionLabel>Preset</SectionLabel>
-          <div className="flex gap-2">
-            <select
-              value={draft.presetId}
-              onChange={(e) => patchPreset({ presetId: e.target.value })}
-              aria-label="Preset"
-              className={SELECT_CLASS}
-            >
-              {presets.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
-            {activePreset?.pool.kind === 'diatonic' && (
-              <select
-                value={draft.diatonicKey}
-                onChange={(e) =>
-                  patchPreset({ diatonicKey: Number(e.target.value) })
-                }
-                aria-label="Key"
-                className={SELECT_CLASS}
+      <div className="relative flex max-h-full w-[420px] max-w-full flex-col gap-4 overflow-y-auto rounded-[22px] border-2 border-card-border bg-card p-6 text-ink shadow-hard-lg">
+        {writing !== undefined ? (
+          <ProgressionEditor
+            own={writing}
+            onClose={() => setWriting(undefined)}
+          />
+        ) : (
+          <>
+            <div className="flex items-center">
+              <b className="text-[22px] font-extrabold">Session</b>
+              <RaisedButton
+                variant="outline"
+                size="sm"
+                className="ml-auto"
+                onClick={onClose}
               >
-                {ALL_PITCH_CLASSES.map((pc) => (
-                  <option key={pc} value={pc}>
-                    {keyDisplayName(pc)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
+                ✕
+              </RaisedButton>
+            </div>
 
-        <div className="flex flex-col gap-1.5">
-          <SectionLabel>Mode</SectionLabel>
-          <div className="flex overflow-hidden rounded-[14px] border-2 border-card-border">
-            {presetModes(side).map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => patch({ mode: id })}
-                className={cx(
-                  'flex-1 py-2.5 text-[13px] transition-colors',
-                  draft.mode === id
-                    ? 'bg-primary font-extrabold text-primary-ink'
-                    : 'font-semibold text-ink-muted hover:text-ink-soft',
-                  MODE_POLICY[id].byEar && !earReady && 'opacity-50',
+            <div className="flex flex-col gap-1.5">
+              <SectionLabel>Preset</SectionLabel>
+              <div className="flex gap-2">
+                <select
+                  value={draft.presetId}
+                  onChange={(e) => patchPreset({ presetId: e.target.value })}
+                  aria-label="Preset"
+                  className={SELECT_CLASS}
+                >
+                  {presets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))}
+                </select>
+                {activePreset?.pool.kind === 'diatonic' && (
+                  <select
+                    value={draft.diatonicKey}
+                    onChange={(e) =>
+                      patchPreset({ diatonicKey: Number(e.target.value) })
+                    }
+                    aria-label="Key"
+                    className={SELECT_CLASS}
+                  >
+                    {ALL_PITCH_CLASSES.map((pc) => (
+                      <option key={pc} value={pc}>
+                        {keyDisplayName(pc)}
+                      </option>
+                    ))}
+                  </select>
                 )}
-              >
-                {MODE_LABELS[id]}
-              </button>
-            ))}
-          </div>
-          {MODE_POLICY[draft.mode].hasLearnLoop && (
-            <LearnSetPicker
-              side={side}
-              presetId={draft.presetId}
-              diatonicKey={draft.diatonicKey}
-              selection={draft.learnSelection}
-              onChange={(learnSelection) => patch({ learnSelection })}
-            />
-          )}
-          {MODE_POLICY[draft.mode].supportsWorstOnly && (
-            <WorstOnlyRow
-              side={side}
-              presetId={draft.presetId}
-              diatonicKey={draft.diatonicKey}
-              value={draft.worstOnly}
-              onChange={(worstOnly) => patch({ worstOnly })}
-            />
-          )}
-          {draft.mode === 'song' && <SongSettings />}
-          {byEar && (
-            <p className="mt-1 text-[13px] text-ink-muted">
-              <EarLine
-                presetId={draft.presetId}
-                diatonicKey={draft.diatonicKey}
-              />
-            </p>
-          )}
-          {/* Every scale mode: the hand runs are dealt for, and whether the
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <SectionLabel>Mode</SectionLabel>
+              <div className="flex overflow-hidden rounded-[14px] border-2 border-card-border">
+                {presetModes(side).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => patch({ mode: id })}
+                    className={cx(
+                      'flex-1 py-2.5 text-[13px] transition-colors',
+                      draft.mode === id
+                        ? 'bg-primary font-extrabold text-primary-ink'
+                        : 'font-semibold text-ink-muted hover:text-ink-soft',
+                      MODE_POLICY[id].byEar && !earReady && 'opacity-50',
+                    )}
+                  >
+                    {MODE_LABELS[id]}
+                  </button>
+                ))}
+              </div>
+              {MODE_POLICY[draft.mode].hasLearnLoop && (
+                <LearnSetPicker
+                  side={side}
+                  presetId={draft.presetId}
+                  diatonicKey={draft.diatonicKey}
+                  selection={draft.learnSelection}
+                  onChange={(learnSelection) => patch({ learnSelection })}
+                />
+              )}
+              {MODE_POLICY[draft.mode].supportsWorstOnly && (
+                <WorstOnlyRow
+                  side={side}
+                  presetId={draft.presetId}
+                  diatonicKey={draft.diatonicKey}
+                  value={draft.worstOnly}
+                  onChange={(worstOnly) => patch({ worstOnly })}
+                />
+              )}
+              {draft.mode === 'song' && <SongSettings onWrite={setWriting} />}
+              {byEar && (
+                <p className="mt-1 text-[13px] text-ink-muted">
+                  <EarLine
+                    presetId={draft.presetId}
+                    diatonicKey={draft.diatonicKey}
+                  />
+                </p>
+              )}
+              {/* Every scale mode: the hand runs are dealt for, and whether the
               prompt's fingering line and a shown run's thumb marks show
               (§6.6, §7.3). */}
-          {side === 'scales' && (
-            <>
-              <SettingRow label="Hand">
-                <ScaleHandChips />
-              </SettingRow>
-              <SettingRow label="Show fingering">
-                <FingeringToggle />
-              </SettingRow>
-            </>
-          )}
-        </div>
+              {side === 'scales' && (
+                <>
+                  <SettingRow label="Hand">
+                    <ScaleHandChips />
+                  </SettingRow>
+                  <SettingRow label="Show fingering">
+                    <FingeringToggle />
+                  </SettingRow>
+                </>
+              )}
+            </div>
 
-        {/* Song runs until ended and Learn runs until its set is rehearsed
+            {/* Song runs until ended and Learn runs until its set is rehearsed
             (§5.4), so the length is for free practice and Ear — the modes
             that draft one, per the policy. */}
-        {MODE_POLICY[draft.mode].length === 'drafted' && (
-          <div className="flex flex-col gap-1.5">
-            <SectionLabel>Length</SectionLabel>
-            <div className="flex overflow-hidden rounded-[14px] border-2 border-card-border">
-              {UNITS.map((unit) => (
-                <button
-                  key={unit.id}
-                  type="button"
-                  onClick={() =>
-                    patch({
-                      sessionLength: {
-                        unit: unit.id,
-                        // Switching unit keeps ∞ but can't keep a number —
-                        // 20 prompts is not 20 minutes. Fall to the middle
-                        // value of the new unit, which is also its default.
-                        value:
-                          draft.sessionLength.value === null
-                            ? null
-                            : (LENGTH_VALUES[unit.id][1] ?? null),
-                      },
-                    })
-                  }
-                  className={cx(
-                    'flex-1 py-2 text-[14px] transition-colors',
-                    draft.sessionLength.unit === unit.id
-                      ? 'bg-info font-extrabold text-primary-ink'
-                      : 'font-semibold text-ink-muted hover:text-ink-soft',
-                  )}
-                >
-                  {unit.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              {LENGTH_VALUES[draft.sessionLength.unit].map((value) => (
-                <Chip
-                  key={value ?? '∞'}
-                  selected={draft.sessionLength.value === value}
-                  onClick={() =>
-                    patch({
-                      sessionLength: { unit: draft.sessionLength.unit, value },
-                    })
-                  }
-                  className="px-3.5 py-1.5 text-sm"
-                >
-                  {value ?? '∞'}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        )}
+            {MODE_POLICY[draft.mode].length === 'drafted' && (
+              <div className="flex flex-col gap-1.5">
+                <SectionLabel>Length</SectionLabel>
+                <div className="flex overflow-hidden rounded-[14px] border-2 border-card-border">
+                  {UNITS.map((unit) => (
+                    <button
+                      key={unit.id}
+                      type="button"
+                      onClick={() =>
+                        patch({
+                          sessionLength: {
+                            unit: unit.id,
+                            // Switching unit keeps ∞ but can't keep a number —
+                            // 20 prompts is not 20 minutes. Fall to the middle
+                            // value of the new unit, which is also its default.
+                            value:
+                              draft.sessionLength.value === null
+                                ? null
+                                : (LENGTH_VALUES[unit.id][1] ?? null),
+                          },
+                        })
+                      }
+                      className={cx(
+                        'flex-1 py-2 text-[14px] transition-colors',
+                        draft.sessionLength.unit === unit.id
+                          ? 'bg-info font-extrabold text-primary-ink'
+                          : 'font-semibold text-ink-muted hover:text-ink-soft',
+                      )}
+                    >
+                      {unit.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  {LENGTH_VALUES[draft.sessionLength.unit].map((value) => (
+                    <Chip
+                      key={value ?? '∞'}
+                      selected={draft.sessionLength.value === value}
+                      onClick={() =>
+                        patch({
+                          sessionLength: {
+                            unit: draft.sessionLength.unit,
+                            value,
+                          },
+                        })
+                      }
+                      className="px-3.5 py-1.5 text-sm"
+                    >
+                      {value ?? '∞'}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
 
-        <RaisedButton
-          autoFocus
-          variant="primary"
-          size="lg"
-          className="w-full"
-          disabled={!startable}
-          onClick={start}
-        >
-          Start ▶
-        </RaisedButton>
+            <RaisedButton
+              autoFocus
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!startable}
+              onClick={start}
+            >
+              Start ▶
+            </RaisedButton>
+          </>
+        )}
       </div>
     </div>
   )
@@ -462,14 +483,20 @@ function WorstOnlyRow({
 
 const RANDOM_CHORDS = 'random'
 
-function SongSettings() {
+function SongSettings({
+  onWrite,
+}: {
+  onWrite: (own: OwnProgression | null) => void
+}) {
   const settings = useSettings((s) => s.settings)
+  const customProgressions = useLibrary((s) => s.customProgressions)
   const {
     songTempoBpm: tempo,
     songChordCount: chordCount,
     songShowExample: showExample,
   } = settings
-  const inKey = songInKey(settings)
+  const inKey = songInKey(settings, customProgressions)
+  const own = customProgressions.find((p) => p.id === inKey?.progression.id)
   const update = settingsStore.getState().update
 
   return (
@@ -477,16 +504,28 @@ function SongSettings() {
       <SettingRow label="Play">
         <select
           value={inKey?.progression.id ?? RANDOM_CHORDS}
-          onChange={(e) =>
+          onChange={(e) => {
+            const id = e.target.value
+            // One of the player's own starts in the key it was written in.
+            const picked = customProgressions.find((p) => p.id === id)
             update({
-              songProgression:
-                e.target.value === RANDOM_CHORDS ? null : e.target.value,
+              songProgression: id === RANDOM_CHORDS ? null : id,
+              ...(picked && { songKey: picked.key }),
             })
-          }
+          }}
           aria-label="Progression"
           className={SMALL_SELECT_CLASS}
         >
           <option value={RANDOM_CHORDS}>Random chords</option>
+          {customProgressions.length > 0 && (
+            <optgroup label="Yours">
+              {customProgressions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
           {(['major', 'minor'] as const).map((mode) => (
             <optgroup key={mode} label={`In ${mode}`}>
               {SONG_PROGRESSIONS.filter((p) => p.mode === mode).map((p) => (
@@ -498,6 +537,12 @@ function SongSettings() {
           ))}
         </select>
       </SettingRow>
+      <div className="flex justify-end gap-2">
+        {own !== undefined && (
+          <WriteButton onClick={() => onWrite(own)}>✎ Edit</WriteButton>
+        )}
+        <WriteButton onClick={() => onWrite(null)}>+ Your own</WriteButton>
+      </div>
       {inKey !== null && (
         <>
           <SettingRow label="Key">
@@ -558,6 +603,24 @@ function SongSettings() {
         </p>
       )}
     </div>
+  )
+}
+
+function WriteButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-[10px] border-2 border-muted-border px-2.5 py-1 text-sm font-semibold text-ink-soft transition-transform active:translate-y-[1px]"
+    >
+      {children}
+    </button>
   )
 }
 

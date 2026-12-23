@@ -77,6 +77,7 @@ import {
   keyName,
   keySignatureTonic,
   voicingLibrary,
+  type OwnProgression,
   type PitchClass,
   type VoicingLibrary,
 } from '../theory'
@@ -432,6 +433,7 @@ export interface PracticeStoreDeps {
   rng?: Rng
   now?: () => number
   settings?: () => PracticeSettings
+  ownProgressions?: () => readonly OwnProgression[]
   // Saves the key a real progression has moved on to (§6.5).
   saveSongKey?: (songKey: PitchClass) => void
   // The goal and the days it is measured on are the whole app's: minutes on
@@ -451,6 +453,7 @@ export function createPracticeStore({
   rng = Math.random,
   now = Date.now,
   settings = () => settingsStore.getState().settings,
+  ownProgressions = () => libraryStore.getState().customProgressions,
   saveSongKey = (songKey) => settingsStore.getState().update({ songKey }),
   goalMinutes = goalMinutesNow,
   days = () => activity.records(),
@@ -1002,6 +1005,7 @@ export function createPracticeStore({
 
     const songEngine = new SongEngine({
       settings,
+      ownProgressions,
       now,
       rng,
       onState: (state) => {
@@ -1084,7 +1088,7 @@ export function createPracticeStore({
         // session's only: the mode stays Daily after it, on the Report and Home.
         activity.addMinutes(
           pendingActiveMs / 60_000,
-          sessionLive && get().mode === 'daily' ? side : undefined,
+          sessionLive && !paused && get().mode === 'daily' ? side : undefined,
         )
         pendingActiveMs = 0
       }
@@ -1096,9 +1100,12 @@ export function createPracticeStore({
       if (delta === 0) return
       pendingActiveMs += delta
       // This session's share: the report's time increment, and the clock a
-      // timed session (§7.2) and daily practice's cap (§5.3) run against.
-      run.addActiveMs(delta)
-      set({ sessionActiveMs: run.activeMs })
+      // timed session (§7.2) and daily practice's cap (§5.3) run against. Not
+      // chords played into the sheet over it (§6.5): those are only the day's.
+      if (!paused) {
+        run.addActiveMs(delta)
+        set({ sessionActiveMs: run.activeMs })
+      }
       if (pendingActiveMs >= ACTIVE_FLUSH_MS) flushActivity()
     }
 
@@ -1274,11 +1281,13 @@ export function createPracticeStore({
         // Idempotent under StrictMode's double-mount and never runs over an
         // open Report.
         if (get().report !== null) return
+        // Played before the session, or while it was paused, so not a leg's
+        // (§5.3).
+        if (paused || !sessionLive) flushActivity()
         paused = false
         if (sessionLive) {
           if (get().prompt !== null) return
         } else {
-          flushActivity() // played before the session, so not a leg's (§5.3)
           resetSession()
           sessionLive = true
         }
@@ -1436,6 +1445,7 @@ export function createPracticeStore({
       },
 
       pause() {
+        flushActivity() // the session's own minutes, while it still is
         paused = sessionLive
         stopPreview()
         if (get().prompt === null) return
@@ -1443,12 +1453,10 @@ export function createPracticeStore({
           // Halt the clock; the in-flight bar is abandoned silently and a
           // fresh progression counts in on return (start()).
           leaveSong()
-          flushActivity()
           set({ prompt: null })
           return
         }
         machine.stop()
-        flushActivity()
         set({ prompt: null })
       },
 
@@ -1732,6 +1740,13 @@ function carryCustomProgress(
 // in another window has had its progress carried there already.
 let adopting = false
 libraryStore.subscribe((next, prev) => {
+  // A progression of the player's own is no part of any pool (§6.5).
+  if (
+    next.customRules === prev.customRules &&
+    next.customPresets === prev.customPresets
+  ) {
+    return
+  }
   if (!adopting) carryCustomProgress(next, prev)
   practiceStore.getState().refreshLibrary()
 })

@@ -150,6 +150,11 @@ describe('sanitizeSettings', () => {
         'one-five-six-four',
       )
     }
+    // One of the player's own is looked up when it is played.
+    expect(
+      sanitizeSettings({ songProgression: 'progression-abc123' })
+        .songProgression,
+    ).toBe('progression-abc123')
     for (const junk of [-1, 12, 2.5, '3', null]) {
       expect(sanitizeSettings({ songKey: junk }).songKey).toBe(0)
     }

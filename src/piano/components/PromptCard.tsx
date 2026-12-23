@@ -349,6 +349,7 @@ function FeedbackPill() {
 }
 
 const BARS_PER_ROW = 4 // as a chart is written
+const ROWS_SHOWN = 3 // a 12-bar blues whole, with the keyboard still in sight
 
 // The §6.5 progression display under the chord's name: the whole progression
 // as chips (label over Roman numeral), the current chip pulsing
@@ -359,6 +360,15 @@ function SongDisplay({ chordNameSize }: { chordNameSize: ChordNameSize }) {
   const songChords = usePractice((s) => s.songChords)
   if (song === null) return null
   const long = songChords.length > BARS_PER_ROW
+  // A longer song shows the row being played between the one before and the
+  // one after.
+  const rows = Math.ceil(songChords.length / BARS_PER_ROW)
+  const topRow = Math.max(
+    0,
+    Math.min(Math.floor(song.barIndex / BARS_PER_ROW) - 1, rows - ROWS_SHOWN),
+  )
+  const firstBar = topRow * BARS_PER_ROW
+  const shown = songChords.slice(firstBar, firstBar + ROWS_SHOWN * BARS_PER_ROW)
 
   return (
     <div className="flex flex-col items-center gap-5">
@@ -370,7 +380,8 @@ function SongDisplay({ chordNameSize }: { chordNameSize: ChordNameSize }) {
           CHIP_SIZE_CLASSES[chordNameSize],
         )}
       >
-        {songChords.map((chip, i) => {
+        {shown.map((chip, at) => {
+          const i = firstBar + at
           const current = !song.countingIn && i === song.barIndex
           const result = song.results[i]
           const passed = result === true
@@ -424,6 +435,11 @@ function SongDisplay({ chordNameSize }: { chordNameSize: ChordNameSize }) {
         })}
       </div>
       <BeatDots />
+      {rows > ROWS_SHOWN && (
+        <p className="text-sm font-semibold text-ink-muted tabular-nums">
+          bar {song.barIndex + 1} of {songChords.length}
+        </p>
+      )}
     </div>
   )
 }

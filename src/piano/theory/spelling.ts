@@ -6,7 +6,7 @@ import type { Scale } from './scaleTypes'
 // staff — the third of B major is D♯, not E♭. Letters and accidentals are
 // derived from the root's letter plus each interval's scale degree.
 
-const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const
+export const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const
 const LETTER_PCS: readonly PitchClass[] = [0, 2, 4, 5, 7, 9, 11]
 
 export type Letter = (typeof LETTERS)[number]

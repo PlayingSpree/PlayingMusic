@@ -1,5 +1,9 @@
 import type { Hand, MatchSettings, PitchClass } from '../theory'
-import { SONG_PROGRESSIONS } from './songProgressions'
+import {
+  DEFAULT_SONG_PROGRESSION,
+  isOwnProgressionId,
+  SONG_PROGRESSIONS,
+} from './songProgressions'
 
 // Chord-name display size (§7 prompt area): discrete steps rather than a
 // free px value, so every size stays legible and the settings UI is a
@@ -98,7 +102,7 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
   learningAtOnce: 3,
   holdNewUnlocks: true,
   songTempoBpm: 60,
-  songProgression: 'one-five-six-four',
+  songProgression: DEFAULT_SONG_PROGRESSION,
   songKey: 0,
   songKeyMoves: true,
   songChordCount: 4,
@@ -188,12 +192,15 @@ export function sanitizeSongTempoBpm(value: unknown): number {
   )
 }
 
-// An id Song no longer has (or doesn't know yet) falls back to the default.
+// An id Song no longer has (or doesn't know yet) falls back to the default. One
+// of the player's own is kept, and looked up when it is played (songInKey).
 function asSongProgression(
   value: unknown,
   fallback: string | null,
 ): string | null {
-  return value === null || SONG_PROGRESSIONS.some((p) => p.id === value)
+  return value === null ||
+    isOwnProgressionId(value) ||
+    SONG_PROGRESSIONS.some((p) => p.id === value)
     ? (value as string | null)
     : fallback
 }

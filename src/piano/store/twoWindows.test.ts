@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRACTICE_SETTINGS } from '../practice'
+import { parseBars } from '../theory'
 import {
   AppStorage,
   PersistedBestStreak,
@@ -23,12 +24,14 @@ function openWindow(browser: ReturnType<typeof fakeBrowser>) {
     load: () => ({
       rules: storage.state.customVoicingRules,
       presets: storage.state.customPresets,
+      progressions: storage.state.customProgressions,
     }),
-    save: (rules, presets) =>
+    save: (rules, presets, progressions) =>
       storage.update((s) => ({
         ...s,
         customVoicingRules: [...rules],
         customPresets: [...presets],
+        customProgressions: [...progressions],
       })),
   })
   const practice = createPracticeStore({
@@ -109,6 +112,17 @@ describe('two windows on the piano side', () => {
       'mine',
       'yours',
     ])
+    one.library.getState().saveProgression({
+      id: 'progression-abc123',
+      name: 'Mine',
+      mode: 'major',
+      key: 0,
+      bars: parseBars('I | IV'),
+    })
+    expect(
+      two.library.getState().customProgressions.map((p) => p.name),
+    ).toEqual(['Mine'])
+    expect(two.storage.state.customPresets).toHaveLength(2)
     one.settings.getState().update({ judgmentDelayMs: 900 })
     two.settings.getState().update({ dailyCapMinutes: 5 })
     expect(one.storage.state.settings).toMatchObject({

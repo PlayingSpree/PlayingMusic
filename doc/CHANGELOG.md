@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.11.0 — 2026-12-23 — Your own progressions
+
+- **Song** plays a progression of your own: *+ Your own* in the session sheet takes chords
+  typed as on a song sheet (`Am F C G`, sevenths and the rest too) or played on the
+  keyboard, each added as it is let go. The key is guessed and can be changed, and it
+  moves through the keys like the others (PIANO.md §6.5).
+- A chord the app can't read is marked in its place, with a close one to take instead.
+- Songs of up to 64 chords. The Stage shows three rows at a time and follows the music;
+  over 16 bars, once round is a phrase (§6.5, §7.3).
+- Keys played while a session is paused count for the day's goal only, not for the
+  session's time.
+
 ## 1.10.0 — 2026-12-23 — Pieces
 
 - **Pieces**, a new tab: add a MusicXML file and play it from its own score. A band marks

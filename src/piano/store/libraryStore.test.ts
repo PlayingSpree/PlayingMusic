@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { createPrompt, expandPreset, type Preset } from '../practice'
-import { matches, voicingLibrary, type VoicingRule } from '../theory'
+import {
+  matches,
+  parseBars,
+  voicingLibrary,
+  type OwnProgression,
+  type VoicingRule,
+} from '../theory'
 import { AppStorage, type KeyValueStore } from '../storage'
 import { createLibraryStore, type LibraryMemory } from './libraryStore'
 
@@ -21,12 +27,14 @@ function storageMemory(storage: AppStorage): LibraryMemory {
     load: () => ({
       rules: storage.state.customVoicingRules,
       presets: storage.state.customPresets,
+      progressions: storage.state.customProgressions,
     }),
-    save: (rules, presets) =>
+    save: (rules, presets, progressions) =>
       storage.update((state) => ({
         ...state,
         customVoicingRules: [...rules],
         customPresets: [...presets],
+        customProgressions: [...progressions],
       })),
   }
 }
@@ -72,6 +80,36 @@ describe('libraryStore', () => {
     ).toBe(false)
     expect(store.getState().customRules).toEqual([])
     expect(store.getState().customPresets).toEqual([])
+  })
+
+  it('keeps the player’s own progressions beside the rest', () => {
+    const kv = fakeKV()
+    const store = createLibraryStore(storageMemory(new AppStorage(kv)))
+    const own: OwnProgression = {
+      id: 'progression-abc123',
+      name: 'Mine',
+      mode: 'major',
+      key: 0,
+      bars: parseBars('I | IV'),
+    }
+    const second = { ...own, id: 'progression-def456' }
+    store.getState().savePreset({ ...preset, voicingIds: ['any'] })
+    expect(store.getState().saveProgression(own)).toBe(true)
+    expect(store.getState().saveProgression(second)).toBe(true)
+    expect(store.getState().saveProgression({ ...own, name: 'Ours' })).toBe(
+      true,
+    )
+    expect(store.getState().saveProgression({ ...own, bars: [] })).toBe(false)
+    // Saving a rule or a preset leaves them alone.
+    store.getState().saveRule(rule)
+
+    const names = (s: typeof store) =>
+      s.getState().customProgressions.map((p) => p.name)
+    const reloaded = createLibraryStore(storageMemory(new AppStorage(kv)))
+    expect(names(reloaded)).toEqual(['Ours', 'Mine'])
+    reloaded.getState().deleteProgression(own.id)
+    expect(names(reloaded)).toEqual(['Mine'])
+    expect(reloaded.getState().customPresets).toHaveLength(1)
   })
 
   it('blocks deleting a rule while a preset references it', () => {

@@ -25,6 +25,7 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
     scalePresetId: null,
     bestScaleComboStreak: 0,
     reading: emptyReading(),
+    customProgressions: [],
   }
 }
 

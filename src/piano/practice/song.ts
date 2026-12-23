@@ -8,6 +8,7 @@ import {
   type Chord,
   type ChordTypeId,
   type NoteSpelling,
+  type OwnProgression,
   type PitchClass,
 } from '../theory'
 import type { Rng } from './generator'
@@ -26,10 +27,13 @@ export const SONG_BEATS_PER_BAR = 4
 export const SONG_LOOPS_PER_PHRASE = 4
 // A progression longer than SONG_SHORT_BARS goes round fewer times, so a 12-bar
 // blues doesn't hold one key for over three minutes.
+// One longer than SONG_LONG_BARS is a song's length, and goes round once.
 export const SONG_LOOPS_PER_LONG_PHRASE = 2
 const SONG_SHORT_BARS = 4
+const SONG_LONG_BARS = 16
 
 export function loopsPerPhrase(bars: number): number {
+  if (bars > SONG_LONG_BARS) return 1
   return bars > SONG_SHORT_BARS
     ? SONG_LOOPS_PER_LONG_PHRASE
     : SONG_LOOPS_PER_PHRASE
@@ -87,6 +91,8 @@ export interface SongEngineHost {
   // Read fresh at every beat/judgment: tempo applies from the next beat,
   // chord count from the next progression, match toggles immediately.
   settings(): PracticeSettings
+  // The player's own progressions, read as each phrase starts.
+  ownProgressions?(): readonly OwnProgression[]
   now(): number
   rng: Rng
   onState(state: SongState): void
@@ -290,7 +296,7 @@ export class SongEngine {
       this.timer = null
     }
     const settings = this.host.settings()
-    this.inKey = songInKey(settings)
+    this.inKey = songInKey(settings, this.host.ownProgressions?.())
     this.progression =
       this.inKey === null
         ? buildProgression(this.pool, settings.songChordCount, this.host.rng)

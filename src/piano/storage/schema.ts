@@ -8,6 +8,8 @@ import {
   builtInScalePresets,
   EDITOR_MAX_HAND_NOTES,
   EDITOR_MAX_PATTERN_DEGREE,
+  isOwnProgressionId,
+  MAX_OWN_CHORDS,
   RECENT_OUTCOME_WINDOW,
   type ScalePool,
   type ScalePreset,
@@ -28,9 +30,14 @@ import {
   CHORD_TYPES,
   isScaleShapeId,
   isScaleTypeId,
+  MAJOR_SCALE_SEMITONES,
   type BassConstraint,
+  type ChordInterval,
   type ChordTypeId,
+  type OwnProgression,
   type PitchClass,
+  type ProgressionBar,
+  type ProgressionChord,
   type ScaleShapeId,
   type ScaleTypeId,
   type SpanConstraint,
@@ -172,6 +179,9 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
   bestScaleComboStreak: number
   // Added within v2 with Reading (1.4.0); absent reads as none.
   reading: ReadingRecord
+  // Added within v2: the player's own progressions (§6.5), for every mode that
+  // plays one. Absent reads as none.
+  customProgressions: OwnProgression[]
 }
 
 // The current schema — what AppStorage holds and every consumer reads.
@@ -193,6 +203,7 @@ export function defaultState(): PersistedState {
     scalePresetId: null,
     bestScaleComboStreak: 0,
     reading: emptyReading(),
+    customProgressions: [],
   }
 }
 
@@ -656,6 +667,64 @@ export function sanitizeCustomPresets(
   return presets
 }
 
+// A degree is one of the major scale's seven, or a semitone beside it.
+function sanitizeDegree(value: unknown): ChordInterval | null {
+  const raw = asRecord(value)
+  const semitones = asPitchClassValue(raw?.semitones)
+  const degree = asCount(raw?.degree)
+  if (semitones === null || degree === null) return null
+  const natural = MAJOR_SCALE_SEMITONES[degree - 1]
+  return natural !== undefined && Math.abs(semitones - natural) <= 1
+    ? { semitones, degree }
+    : null
+}
+
+function sanitizeProgressionChord(value: unknown): ProgressionChord | null {
+  const raw = asRecord(value)
+  const root = sanitizeDegree(raw?.root)
+  const typeId = raw?.typeId
+  if (root === null || typeof typeId !== 'string') return null
+  if (!KNOWN_CHORD_TYPE_IDS.has(typeId)) return null
+  const bass = raw?.bass === undefined ? undefined : sanitizeDegree(raw.bass)
+  if (bass === null) return null
+  return { root, typeId: typeId as ChordTypeId, ...(bass && { bass }) }
+}
+
+// Dropped whole like a preset: with a chord missing it is another song.
+function sanitizeCustomProgression(value: unknown): OwnProgression | null {
+  const raw = asRecord(value)
+  if (!raw || !isOwnProgressionId(raw.id) || !Array.isArray(raw.bars)) {
+    return null
+  }
+  const name = asLibraryName(raw.name)
+  const key = asPitchClassValue(raw.key)
+  const { id, mode } = raw
+  if (name === null || key === null) return null
+  if (mode !== 'major' && mode !== 'minor') return null
+  const bars: ProgressionBar[] = []
+  for (const entry of raw.bars) {
+    if (!Array.isArray(entry) || entry.length === 0) return null
+    const bar = entry
+      .map(sanitizeProgressionChord)
+      .filter((chord) => chord !== null)
+    if (bar.length < entry.length) return null
+    bars.push(bar)
+  }
+  const chords = bars.flat().length
+  if (chords === 0 || chords > MAX_OWN_CHORDS) return null
+  return { id: id as string, name, mode, key, bars }
+}
+
+export function sanitizeCustomProgressions(value: unknown): OwnProgression[] {
+  if (!Array.isArray(value)) return []
+  const byId = new Map<string, OwnProgression>()
+  for (const entry of value) {
+    const own = sanitizeCustomProgression(entry)
+    if (own !== null && !byId.has(own.id)) byId.set(own.id, own)
+  }
+  return [...byId.values()]
+}
+
 export function sanitizeStateV1(
   raw: Record<string, unknown>,
 ): PersistedStateV1 {
@@ -748,5 +817,6 @@ export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
     scalePresetId: sanitizeScalePresetId(raw.scalePresetId),
     bestScaleComboStreak: sanitizeBestComboStreak(raw.bestScaleComboStreak),
     reading: sanitizeReading(raw.reading),
+    customProgressions: sanitizeCustomProgressions(raw.customProgressions),
   }
 }

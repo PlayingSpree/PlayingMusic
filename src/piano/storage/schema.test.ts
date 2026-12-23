@@ -6,6 +6,7 @@ import {
   sanitizeBestComboStreak,
   sanitizeComboStats,
   sanitizeCustomPresets,
+  sanitizeCustomProgressions,
   sanitizeCustomVoicingRules,
   sanitizeDailyRecords,
   sanitizeDevice,
@@ -20,10 +21,67 @@ import { localDateKey } from './goals'
 import {
   EDITOR_MAX_HAND_NOTES,
   EDITOR_MAX_PATTERN_DEGREE,
+  MAX_OWN_CHORDS,
   RECENT_OUTCOME_WINDOW,
   TIME_TO_CORRECT_SAMPLE_CAP,
 } from '../practice'
-import type { ConstraintVoicingRule } from '../theory'
+import {
+  parseBars,
+  type ConstraintVoicingRule,
+  type OwnProgression,
+} from '../theory'
+
+describe('sanitizeCustomProgressions', () => {
+  const own: OwnProgression = {
+    id: 'progression-abc123',
+    name: 'Mine',
+    mode: 'minor',
+    key: 9,
+    bars: parseBars('i | ♭VI ♭III/5 | VI7'),
+  }
+
+  it('keeps a good one as it is', () => {
+    expect(
+      sanitizeCustomProgressions(JSON.parse(JSON.stringify([own]))),
+    ).toEqual([own])
+  })
+
+  it('drops a broken one without the rest', () => {
+    const other = { ...own, id: 'progression-def456' }
+    const chord = { root: { semitones: 0, degree: 1 }, typeId: 'maj' }
+    const bars = (...inBar: unknown[]) => ({ ...own, bars: [[chord], inBar] })
+    const broken = [
+      null,
+      'nope',
+      { ...own, id: 'one-five-six-four' },
+      { ...own, name: ' ' },
+      { ...own, mode: 'dorian' },
+      { ...own, key: 12 },
+      { ...own, bars: 'i | iv' },
+      { ...own, bars: [] },
+      bars(),
+      bars(null),
+      bars({ ...chord, typeId: 'nope' }),
+      bars({ ...chord, root: { semitones: 6, degree: 1 } }),
+      bars({ ...chord, root: { semitones: 0, degree: 8 } }),
+      bars({ ...chord, bass: 4 }),
+      { ...own, bars: Array(MAX_OWN_CHORDS + 1).fill([chord]) },
+    ]
+    for (const entry of broken) {
+      expect(sanitizeCustomProgressions([entry, other])).toEqual([other])
+    }
+    // Two under one id: the first stands.
+    expect(sanitizeCustomProgressions([own, { ...own, key: 0 }])).toEqual([own])
+    for (const junk of [undefined, null, {}, 'x']) {
+      expect(sanitizeCustomProgressions(junk)).toEqual([])
+    }
+  })
+
+  it('is none in a save from before them', () => {
+    const { customProgressions: _, ...before } = defaultState()
+    expect(sanitizeStateV2({ ...before })).toEqual(defaultState())
+  })
+})
 
 describe('localDateKey', () => {
   it('formats the local date with zero padding', () => {

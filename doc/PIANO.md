@@ -81,9 +81,9 @@ this side. Version numbers below are PlayingChord's own, in
   minutes, started from Home — each ending in a report with a session grade and
   trend deltas (§7.4). One of them, **daily practice**, needs no choosing at all:
   everything already passed, to a standing time cap (§5.3).
-- Simulate playing a real song: loop a progression real songs use, in any key, or random
-  chords from the selected preset, against a fixed tempo, training chord *transitions* under time pressure
-  (Song mode, §6.5).
+- Simulate playing a real song: loop a progression real songs use, or one of the player's
+  own, in any key, or random chords from the selected preset, against a fixed tempo,
+  training chord *transitions* under time pressure (Song mode, §6.5).
 - Track a **daily practice-time goal and streak** to encourage regular practice.
 - Drill **scales** the same way chords are drilled — the name is the prompt, the notes
   are recalled, and recall is graded on accuracy and time (§3.6, §6.6) — with the
@@ -1036,6 +1036,33 @@ leap leaves one count-in to find it. Not moving, the key stays where it was put.
 Everything is named by the key (§3.5), and each chord carries its Roman numeral, the part
 that is the same in every key. Numerals count from the major scale in minor too (♭VI).
 
+**A progression of your own** is one line of text with two ways into it: typed as on a song
+sheet (`Am F C G`), or played, each chord written at the end as it is let go. One text,
+so a slip in the sixth chord is a word to fix and not a reason to play all of it again. It is
+saved as degrees in a key, in the shape of the shared list and with no limit on how many,
+for every mode that plays a progression.
+
+- *Typed*: every chord type the app has (§3.2), in the spellings in use. Each chord is a bar,
+  until a line has bar lines; then a bar is what stands between two. `%` is the bar before
+  again, `x2` after a line is the line again, and both are saved written out, up to 64
+  chords. A word that is no chord is marked in its place among the others, with the reason and,
+  when the start of it is a chord, that chord to take instead (G7 for G7sus4). It can't be
+  saved until every word is read: a song with a chord left out is another song.
+- *Played*: a chord is done when the first of its keys goes up, so one can lead into the
+  next with fingers left down. The same chord again is another bar of it. An inversion is
+  the plain chord, since the hand takes the nearest one whatever the song says. Notes that
+  make no chord are named and add nothing.
+- *The key* is guessed, shown and there to be changed: the one that leaves the fewest of the
+  triads' notes out, with weight on the first chord, the last, on having its own
+  chord at all, and most on coming home: both starting and ending on it. A wrong guess
+  changes numerals and the names of black keys, never a note. A chord of the key is named by
+  it; one from outside keeps the sharp or flat it was written with.
+- *Kept, but simplified by Song*: a slash bass and two chords in a bar. Song plays the
+  chord without its bass and gives each a bar, and says so while it is written. They are
+  kept because Course has a use for both.
+- *Its name* is its first four numerals unless the player gives one. Picked from the list it
+  starts in the key it was written in. Deleting asks first, and leaves the chords' stats.
+
 **Random chords.** These come from the **active preset's chord pool** — the
 same selection the other modes practice (§4). A
 progression is **2–4 chords** (a Song-mode setting, default 4), contains no repeated
@@ -1062,11 +1089,11 @@ previous bar) are all fine. A stricter "down by beat 1" variant is deliberately
 deferred.
 
 **Phrase structure.** The progression repeats **4 times** as one *phrase*, or **twice**
-when it is longer than four bars — about 60–100 s at default tempo either way. At the end
-of a phrase a brief hit/miss summary is shown, one figure per chord however many bars it
-has, then the next progression counts in: the same one, moved to its next key or not, or
-newly drawn random chords. Endless until the
-user ends the session — the §7.2 length picker doesn't apply to Song — and ending
+when it is longer than four bars — about 60–100 s at default tempo either way. One longer
+than 16 bars is a song's length and goes round once. At the end of a phrase a brief
+hit/miss summary is shown, one figure per chord however many bars it has, then the next
+progression counts in: the same one, moved to its next key or not, or newly drawn random
+chords. Endless until the user ends the session — the §7.2 length picker doesn't apply to Song — and ending
 shows the Report like any other mode.
 
 **Example voicing.** A Song-mode setting, **Show example** (default **on**), overlays
@@ -1518,7 +1545,9 @@ session config, so they take effect as they're set.
   (§7.3) appear under the row while that mode is selected: Learn's *Chords to
   learn*, Free's *Worst chords only*, Song's *Play* / *Key* / *Move through the
   keys* / *Tempo* / *Show example*, with *Chords per progression* in the key rows' place
-  for random chords. Ear has none, only its line of what it will play
+  for random chords. Under *Play*, *+ Your own* and *✎ Edit* put the editor for a
+  progression of the player's own (§6.5) in the sheet's place, which the drafted picks wait
+  behind. Ear has none, only its line of what it will play
   (§6.7); **Start** is unavailable while it can't run.
   On the Scales side a *Hand* row (RH / LH / Both) and a *Show fingering* toggle
   (§6.6) sit under the mode in every mode — like Song's settings persisted
@@ -1654,7 +1683,7 @@ counts a new progression in).
     mid-song rebuilds the progression with a fresh count-in.
     Song-mode settings (in the session sheet):
     - **Play**: *Random chords*, or a real progression from the list, major and minor
-      apart (default I V vi IV).
+      apart (default I V vi IV), the player's own first.
     - **Key** and **Move through the keys** (default on), for a real progression.
     - **Tempo**: BPM, default 60, range 40–140 — ± in 5 bpm steps or typed in
       directly (committed on blur).
@@ -1665,7 +1694,8 @@ counts a new progression in).
     Display: the upcoming-preview chip row becomes the **progression display** — the
     whole progression as chips (`C — G — Am — F`) with Roman numerals underneath
     (`I — V — vi — IV`) when the key is known (a real progression, or a diatonic pool;
-    other pools show no numerals), four bars to a row when it is longer than four, the current chord's chip highlighted and pulsing on the beat, and a
+    other pools show no numerals), four bars to a row when it is longer than four and three rows at
+    a time, following the music, the current chord's chip highlighted and pulsing on the beat, and a
     hit/miss icon stamped on each chip as its bar completes. The current chord's name
     stays the large primary prompt as usual. The staff stands beside the chips where
     there is room, so that the keyboard with its example stays on the screen.
@@ -2053,6 +2083,11 @@ Ear (app version 1.3.0) extends them once more without a migration:
   A prefix, because a voicing id may hold colons.
 - **Daily record**: an optional **`ear`** bucket with the same four counters as
   `scales`. Absent reads as none.
+
+The player's own progressions (§6.5) are a list beside the custom presets, absent reading as
+none, again without a migration. A broken one is dropped whole and the rest stay. The picked
+one is an id among Song's settings; when it is gone, Song plays the default. They are in the
+full backup, not in the presets' export file.
 
 Reading (app version 1.4.0) adds one field of its own, again without a migration: the level
 and length last picked, the three switches and the tempo, the last five grades at this level, and

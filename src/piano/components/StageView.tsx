@@ -9,6 +9,7 @@ import {
   usePractice,
   type EarPreview,
 } from '../store/practiceStore'
+import { useLibrary } from '../store/libraryStore'
 import { useSettings } from '../store/settingsStore'
 import { formatMinutes } from './daily'
 import { KeyboardView } from './KeyboardView'
@@ -52,7 +53,9 @@ export function StageView({
   const goal = usePractice((s) => s.goal)
   const settings = useSettings((s) => s.settings)
   // Paused, there is no song: name the one that will count in.
-  const inKey = song === null ? songInKey(settings) : song.inKey
+  const customProgressions = useLibrary((s) => s.customProgressions)
+  const inKey =
+    song === null ? songInKey(settings, customProgressions) : song.inKey
   const goalMinutes = useApp((s) => s.goalMinutes)
   const dailyLegLimit = usePractice((s) => s.dailyLegLimitMinutes)
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { exportBackupJson, parseBackup, restoredState } from './backup'
 import { defaultState, SCHEMA_VERSION, type PersistedState } from './schema'
+import { parseBars, type OwnProgression } from '../theory'
 
 function sampleState(): PersistedState {
   return {
@@ -98,6 +99,34 @@ describe('exportBackupJson / parseBackup (§8)', () => {
     expect(result.state.comboStats).toEqual({})
     expect(result.state.dailyRecords).toEqual(sampleState().dailyRecords)
     expect(result.exportedAt).toBeNull()
+  })
+})
+
+describe('own progressions in a backup', () => {
+  const restore = (state: unknown) => {
+    const result = parseBackup(
+      JSON.stringify({ kind: 'playingchord-backup', state }),
+    )
+    if (!result.ok) throw new Error(result.error)
+    return result.state
+  }
+
+  it('come back with their pick, and are none in an older file', () => {
+    const own: OwnProgression = {
+      id: 'progression-abc123',
+      name: 'Mine',
+      mode: 'major',
+      key: 7,
+      bars: parseBars('I | V/7 | vi | IV'),
+    }
+    const state = sampleState()
+    state.customProgressions = [own]
+    state.settings = { ...state.settings, songProgression: own.id, songKey: 7 }
+    expect(restore(state)).toEqual(state)
+
+    const { customProgressions: _, ...older } = sampleState()
+    expect(restore(older).customProgressions).toEqual([])
+    expect(restore({ ...older, version: 1 }).customProgressions).toEqual([])
   })
 })
 
