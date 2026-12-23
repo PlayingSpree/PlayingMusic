@@ -11,7 +11,11 @@
 // preset.
 
 import { comboKey, type Combo, type Side } from './combos'
-import { poolChordKey, type PresetProgressRecord } from './progress'
+import {
+  passedIndices,
+  poolChordKey,
+  type PresetProgressRecord,
+} from './progress'
 
 // One preset's contribution: its expanded combos (§4) in pool order, the
 // unlock order those indices are into (§5.1), and its reconciled record.
@@ -30,7 +34,7 @@ export function passedChordKeys(
 ): ReadonlySet<string> {
   const aside = new Set(record.setAsideIndices)
   const keys = new Set<string>()
-  for (const index of record.masteredIndices) {
+  for (const index of passedIndices(record)) {
     if (aside.has(index)) continue
     const key = chordOrder[index]
     if (key !== undefined) keys.add(key)

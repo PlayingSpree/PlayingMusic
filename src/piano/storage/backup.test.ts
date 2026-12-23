@@ -72,6 +72,25 @@ describe('exportBackupJson / parseBackup (§8)', () => {
     expect(read(plain)?.dailyRecords['2026-10-01']).not.toHaveProperty('smooth')
   })
 
+  it('keeps chords passed ahead, and loads a backup from before them', () => {
+    const before = {
+      unlockedCount: 4,
+      masteredIndices: [0],
+      setAsideIndices: [],
+    }
+    const state = {
+      ...sampleState(),
+      presetProgress: {
+        old: before,
+        new: { ...before, aheadIndices: [7, 9] },
+      },
+    }
+    const result = parseBackup(exportBackupJson(state, new Date()))
+    expect(result.ok && result.state.presetProgress).toEqual(
+      state.presetProgress,
+    )
+  })
+
   it('rejects junk, wrong kinds, a library file, and missing versions', () => {
     expect(parseBackup('not json').ok).toBe(false)
     expect(parseBackup('[1,2,3]').ok).toBe(false)

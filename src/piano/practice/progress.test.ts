@@ -17,13 +17,16 @@ import {
   MIN_ACTIVE_CHORDS,
   notPassedChordKeys,
   openChord,
+  passedIndices,
   passesToNextUnlock,
+  passKnown,
   poolChordKey,
   recordChordAttempt,
   reconcileProgress,
   remapProgress,
   setAsideChord,
   unlockedChordKeys,
+  unlockedTotal,
   type PresetProgressRecord,
 } from './progress'
 
@@ -666,5 +669,117 @@ describe('passesToNextUnlock (§5.1 Home line)', () => {
   it('is zero once everything is open', () => {
     const record = { ...initialProgress(3), masteredIndices: [] }
     expect(passesToNextUnlock(orderOf(3), record, W)).toBe(0)
+  })
+})
+
+describe('passed ahead of the frontier (§5.5)', () => {
+  const order = orderOf(12)
+  const known = (...indices: number[]) =>
+    passKnown(
+      order,
+      initialProgress(12),
+      indices.map((i) => order[i] ?? ''),
+      W,
+    )
+
+  it('passes known chords where they stand and opens the first unknown ones', () => {
+    const record = known(0, 5, 7)
+    expect(record).toEqual({
+      unlockedCount: 4,
+      masteredIndices: [0],
+      setAsideIndices: [],
+      aheadIndices: [5, 7],
+    })
+    expect(passedIndices(record)).toEqual([0, 5, 7])
+    expect([...unlockedChordKeys(order, record)]).toEqual([
+      '0:maj',
+      '1:maj',
+      '2:maj',
+      '3:maj',
+      '5:maj',
+      '7:maj',
+    ])
+    expect(notPassedChordKeys(order, record).size).toBe(W)
+    expect(unlockedTotal(record)).toBe(6)
+  })
+
+  it('ends the same in whatever order they are shown, and one by one', () => {
+    let oneByOne = initialProgress(12)
+    for (const i of [9, 0, 4, 1]) {
+      oneByOne = passKnown(order, oneByOne, [order[i] ?? ''], W)
+    }
+    expect(oneByOne).toEqual(known(0, 1, 4, 9))
+    expect(oneByOne).toEqual(known(9, 4, 1, 0))
+  })
+
+  it('takes a chord ahead in when the frontier reaches it', () => {
+    let record = known(4, 5)
+    expect(record.unlockedCount).toBe(3)
+    const opened: number[] = []
+    for (const i of [0, 1, 2]) {
+      record = recordChordAttempt(order, record, `${i}:maj`, 'D', W).record
+      opened.push(record.unlockedCount)
+      expect(notPassedChordKeys(order, record).size).toBe(W)
+    }
+    // Opening 3 reaches 4 and 5 as well, which wait on nothing.
+    expect(opened).toEqual([6, 7, 8])
+    expect(record.masteredIndices).toEqual([0, 1, 2, 4, 5])
+    expect(record).not.toHaveProperty('aheadIndices')
+  })
+
+  it('knows a pool is all open when only chords ahead are left', () => {
+    const record = known(3, 4, 5, 6, 7, 8, 9, 10, 11)
+    expect(record.unlockedCount).toBe(12)
+    expect(isFullyUnlocked(order, record)).toBe(true)
+    expect(passesToNextUnlock(order, record, W)).toBe(0)
+  })
+
+  it('leaves a set-aside chord and an unknown key alone', () => {
+    const record: PresetProgressRecord = {
+      unlockedCount: 5,
+      masteredIndices: [0],
+      setAsideIndices: [1],
+    }
+    expect(passKnown(order, record, ['1:maj', 'gone'], W)).toBe(record)
+  })
+
+  it('sets one aside and brings it back like any other, still passed', () => {
+    const record = known(5, 7)
+    expect(canSetAside(order, record, '5:maj')).toBe(true)
+    const next = setAsideChord(order, record, '5:maj', W)
+    expect(next).toEqual({ ...record, setAsideIndices: [5] })
+    expect(activeChordCount(next)).toBe(4)
+    expect(unlockedChordKeys(order, next).has('5:maj')).toBe(false)
+    expect(reconcileProgress(next, 12, W)).toEqual(next)
+    expect(canSetAside(order, next, '5:maj')).toBe(false)
+    expect(openChord(order, next, '5:maj')).toEqual(record)
+  })
+
+  it('counts only locked chords as opened on the way to one', () => {
+    const record = known(5, 7)
+    expect(chordsOpenedBefore(order, record, '8:maj')).toBe(3) // 3, 4 and 6
+    expect(openChord(order, record, '5:maj')).toBe(record)
+    expect(openChord(order, record, '6:maj')).toEqual({
+      unlockedCount: 8,
+      masteredIndices: [5, 7],
+      setAsideIndices: [],
+    })
+  })
+
+  it('reconciles with a smaller pool, and stays put otherwise', () => {
+    const record = known(5, 10)
+    expect(reconcileProgress(record, 12, W)).toEqual(record)
+    expect(reconcileProgress(record, 8, W)).toEqual(known(5))
+  })
+
+  it('follows its chord across an edit of a custom preset', () => {
+    const record = known(5)
+    const next = remapProgress(
+      order,
+      order.filter((key) => key !== '4:maj'),
+      record,
+      W,
+    )
+    expect(next).toEqual({ ...initialProgress(12), aheadIndices: [4] })
   })
 })

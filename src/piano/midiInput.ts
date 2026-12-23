@@ -11,6 +11,7 @@ import {
 import { chime, metronome, piano, primeOnFirstGesture } from './audio'
 import { playNotes, silenceNotes } from '../shared/audio/playNotes'
 import { earNotes } from './practice'
+import { knownStore } from './store/knownStore'
 import { midiStore } from './store/midiStore'
 import { piecesStore } from './store/piecesStore'
 import { practiceStore } from './store/practiceStore'
@@ -88,11 +89,13 @@ export function connectPiano(elsewhere: () => boolean): () => void {
         practiceStore.getState().onHeldChange(still)
         readingStore.getState().onHeldChange(still)
         piecesStore.getState().onHeldChange(still)
+        knownStore.getState().onHeldChange(still)
       }
       heard = state.heldNotes
       practiceStore.getState().onHeldChange(state.heldNotes)
       readingStore.getState().onHeldChange(state.heldNotes)
       piecesStore.getState().onHeldChange(state.heldNotes)
+      knownStore.getState().onHeldChange(state.heldNotes)
     }
     // A device switch (or unplug) means the old device's noteOffs will
     // never arrive — silence anything still ringing from it.
@@ -150,8 +153,20 @@ export function connectPiano(elsewhere: () => boolean): () => void {
     }
   })
 
+  // Show what I know (§5.5) chimes on a ✔ as practice does.
+  const unsubscribeKnown = knownStore.subscribe((state, prev) => {
+    if (
+      state.session?.phase === 'right' &&
+      prev.session?.phase !== 'right' &&
+      settingsStore.getState().settings.chimeEnabled
+    ) {
+      chime.play()
+    }
+  })
+
   return () => {
     unsubscribeMidi()
     unsubscribePractice()
+    unsubscribeKnown()
   }
 }

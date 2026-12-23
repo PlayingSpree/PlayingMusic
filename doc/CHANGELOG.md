@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.16.0 — 2026-12-23 — Show what I know
+
+- **Show what I know**: a preset you already know part of no longer starts from its first
+  three chords. It asks them one by one, and each one played right within 4 seconds is
+  passed. Two minutes at most (PIANO.md §5.5).
+- Known chords can be anywhere in the preset. The ones before them stay locked, and the
+  next three to learn are the first three you didn't know.
+- Nothing is marked wrong or graded, and what you don't know stays as it was. Any chord can
+  be taken out again on the result.
+- It is offered on Home and in the session sheet while a preset has no progress, and is a
+  small button beside *Edit pool* after that. Scale and custom presets have it too.
+
 ## 1.15.0 — 2026-12-23 — Pieces: the hard bars
 
 - **Hands and loops** in Pieces: practice Left, Both or Right, and all bars or a loop

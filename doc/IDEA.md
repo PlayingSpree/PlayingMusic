@@ -12,7 +12,6 @@ Nothing is waiting in line: what was here is built.
 ## Small, any time
 
 - "What you play instead": name the wrong notes that keep coming back
-- Preset calibration: unlock known chords quickly on a preset's first use
 - Preset revamp: a preset page and maker
 
 ## Later

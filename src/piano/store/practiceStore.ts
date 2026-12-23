@@ -78,6 +78,7 @@ import {
   type RunProgress,
   type PracticeSettings,
   type Preset,
+  type PresetProgressRecord,
   type Prompt,
   type PromptOutcome,
   type Rng,
@@ -432,6 +433,10 @@ export interface PracticeStoreState {
   // Every pool chord in unlock order with its locked/unlocked/passed status
   // and display label — the unlock chip's per-chord drill-down (§7).
   chordPassStatus(): readonly PoolPassEntry[]
+  // The active preset's pool, and saving the progress *Show what I know* moved
+  // it to (§5.5, knownStore).
+  activePool(): Pool
+  saveProgress(record: PresetProgressRecord): void
   // §5.2 by-hand pool control, from Home and the Report. Both no-op when the
   // move isn't available (the MIN_ACTIVE_CHORDS floor, an already-open chord),
   // so the caller can offer them without re-deriving the rules.
@@ -1787,6 +1792,14 @@ export function createPracticeStore({
 
       chordPassStatus() {
         return pool.passList()
+      },
+
+      activePool() {
+        return pool
+      },
+
+      saveProgress(record: PresetProgressRecord) {
+        applyManualProgress(pool.withProgress(record))
       },
 
       setChordAside(chordKey: string) {

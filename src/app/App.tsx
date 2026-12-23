@@ -5,6 +5,7 @@
 // screens.
 
 import { useEffect, useState } from 'react'
+import { KnownStage } from '../piano/components/KnownStage'
 import { MidiGate } from '../piano/components/MidiGate'
 import { StageView } from '../piano/components/StageView'
 import { ReportView } from '../piano/components/ReportView'
@@ -17,6 +18,7 @@ import { ChordStatsView } from '../piano/components/ChordStatsView'
 import { SessionSheet as PianoSheet } from '../piano/components/SessionSheet'
 import { Toasts } from '../piano/components/Toasts'
 import { connectPiano, midiAvailable, startMidi } from '../piano/midiInput'
+import { knownStore } from '../piano/store/knownStore'
 import { piecesStore } from '../piano/store/piecesStore'
 import { practiceStore as pianoStore } from '../piano/store/practiceStore'
 import { readingStore } from '../piano/store/readingStore'
@@ -42,6 +44,7 @@ type View =
   | 'settings'
   | 'stage'
   | 'report'
+  | 'known'
   | 'progress'
   | 'chordStats'
   | 'reading'
@@ -150,6 +153,22 @@ export default function App() {
     setView('stage')
   }
 
+  // Show what I know (PIANO.md §5.5), on the active preset. Like Start, it
+  // drops a session it is opened over.
+  const showKnown = () => {
+    setPianoSheet(false)
+    pianoStore.getState().dismissReport()
+    pianoStore.getState().discardSession()
+    knownStore.getState().start()
+    if (knownStore.getState().session !== null) setView('known')
+  }
+
+  const closeKnown = () => {
+    knownStore.getState().close()
+    pianoStore.getState().refreshGoal()
+    setView('home')
+  }
+
   // The Stage's End button (PIANO.md §7.2, and the MIDI gate's way back,
   // §6.1): a zero-prompt session returns Home, else the Report (which the
   // store just built).
@@ -210,6 +229,19 @@ export default function App() {
         )
       case 'report':
         return <ReportView onGoAgain={startPiano} onHome={goHomeFromReport} />
+      case 'known':
+        return (
+          <MidiGate onBack={closeKnown}>
+            <KnownStage
+              onHome={closeKnown}
+              onPractice={() => {
+                knownStore.getState().close()
+                pianoStore.getState().setMode('free')
+                startPiano()
+              }}
+            />
+          </MidiGate>
+        )
       case 'progress':
         return part === 'reading' ? (
           <ReadingProgress onBack={() => setView('home')} />
@@ -257,6 +289,7 @@ export default function App() {
               onSettings={() => setView('settings')}
               onStartPiano={startPiano}
               onPianoSheet={openPianoSheet}
+              onShowKnown={showKnown}
               onProgress={() => setView('progress')}
               onStartReading={startReading}
               onFindLevel={findLevel}
@@ -272,7 +305,11 @@ export default function App() {
     <>
       {screen}
       {pianoSheet && (
-        <PianoSheet onStart={startPiano} onClose={closePianoSheet} />
+        <PianoSheet
+          onStart={startPiano}
+          onShowKnown={showKnown}
+          onClose={closePianoSheet}
+        />
       )}
       {view === 'home' && melodiesSheet !== null && (
         <MelodiesSheet

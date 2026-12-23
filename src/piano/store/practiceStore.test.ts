@@ -759,6 +759,33 @@ describe('practiceStore — unlock progress (§5)', () => {
     }
   })
 
+  it('carries passes ahead by position when the order is switched (§5.1, §5.5)', () => {
+    let fifths = false
+    const progress = new InMemoryPresetProgress()
+    const { store } = setup(
+      {
+        presets: sixRoots,
+        progress,
+        settings: () => ({
+          ...DEFAULT_PRACTICE_SETTINGS,
+          unlockByFifths: fifths,
+        }),
+      },
+      false,
+    )
+    const { activePool, saveProgress } = store.getState()
+    saveProgress(activePool().passKnown(['0:maj', '4:maj']).progressRecord)
+    store.getState().setChordAside('4:maj')
+    const saved = progress.get(activePool().presetId)
+    for (const order of [true, false]) {
+      fifths = order
+      store.getState().refreshUnlockOrder()
+      expect(activePool().progressRecord).toEqual(saved)
+      expect(activePool().progress).toMatchObject({ passed: 2, setAside: 1 })
+      expect(progress.get(activePool().presetId)).toEqual(saved)
+    }
+  })
+
   it('clean but F-slow reps do not pass (§5.1)', () => {
     const s = setup({ presets: sixRoots })
     for (let i = 0; i < 6; i++) {

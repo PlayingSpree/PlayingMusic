@@ -584,6 +584,28 @@ describe('sanitizePresetProgress (v2, §5)', () => {
     })
   })
 
+  // Chords passed ahead (§5.5) came later still: no list, no field.
+  it('keeps chords passed ahead of the frontier, and only those', () => {
+    const record = {
+      unlockedCount: 4,
+      masteredIndices: [0],
+      setAsideIndices: [],
+    }
+    expect(
+      sanitizePresetProgress({
+        p: { ...record, aheadIndices: [9, 6, 9, 3, -1, 6.5, 'x'] },
+        none: { ...record, aheadIndices: [2] },
+        aside: { ...record, setAsideIndices: [2, 6, 8], aheadIndices: [6, 9] },
+        garbled: { ...record, aheadIndices: 'nope' },
+      }),
+    ).toEqual({
+      p: { ...record, aheadIndices: [6, 9] },
+      none: record,
+      aside: { ...record, setAsideIndices: [2, 6], aheadIndices: [6, 9] },
+      garbled: record,
+    })
+  })
+
   it('returns empty for non-objects', () => {
     expect(sanitizePresetProgress(null)).toEqual({})
     expect(sanitizePresetProgress([])).toEqual({})

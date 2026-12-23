@@ -87,6 +87,13 @@ body {
   }
 }
 
+/* Show what I know (PIANO.md §5.5): the time a chord has left. */
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Reading (PIANO.md §6.8): notes already played on the page. VexFlow colors its
    glyphs with attributes, which this outranks. */
 .reading-done,

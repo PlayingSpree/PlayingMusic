@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { knownOffer } from '../store/knownStore'
 import { resolveAppPool, usePractice } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
 import { useLibrary } from '../store/libraryStore'
@@ -14,6 +15,7 @@ import {
   dueDailyLeg,
   MODE_POLICY,
   type DisplayGrade,
+  type Side,
 } from '../practice'
 import { EarLine } from './EarLine'
 import { HandTag } from './HandControls'
@@ -52,10 +54,12 @@ import { formatMinutes } from './daily'
 export function PianoHome({
   onStart,
   onOpenSheet,
+  onShowKnown,
   onProgress,
 }: {
   onStart: () => void
   onOpenSheet: () => void
+  onShowKnown: () => void
   onProgress: () => void
 }) {
   const side = usePractice((s) => s.side)
@@ -143,16 +147,30 @@ export function PianoHome({
 
   // The hands the letters in the row are for (§3.3): none on Any, nor in a
   // preset no single hand can play. A new hand's row starts blank, which must
-  // not read as something lost, so it is said while a passed chord has none.
-  const hands = useMemo(
-    () =>
-      side === 'chords' ? resolveAppPool(presetId, diatonicKey).hands : [],
+  // not read as something lost, so it is said while a passed chord has none but
+  // was graded before. One only shown to be known (§5.5) never had any.
+  const { hands, handUnplayed } = useMemo(() => {
+    const dealt = side === 'chords' ? activePool.hands : []
+    return {
+      hands: dealt,
+      handUnplayed:
+        dealt.length > 0 &&
+        inPlay.chips.some(
+          (chip) =>
+            chip.passed &&
+            chip.grade === null &&
+            activePool.playedOtherwise(chip.key),
+        ),
+    }
+  }, [side, activePool, inPlay])
+
+  // Show what I know (§5.5): in full on a preset with no progress yet, a small
+  // button beside the pool after that, nothing where it has nothing to add.
+  const known = useMemo(
+    () => knownOffer(presetId, diatonicKey),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [side, presetId, diatonicKey, progress, customRules],
+    [presetId, diatonicKey, progress, customRules],
   )
-  const handUnplayed =
-    hands.length > 0 &&
-    inPlay.chips.some((chip) => chip.passed && chip.grade === null)
 
   // What daily practice would deal (§5.3), across every preset of both
   // sides, and how much of each leg today has already played — read from the
@@ -290,8 +308,10 @@ export function PianoHome({
           )}
         </div>
 
+        {known === 'first' && <KnownOffer side={side} onShow={onShowKnown} />}
+
         <div className="mt-1 flex flex-col gap-2">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap">
             <SectionLabel>In play</SectionLabel>
             {/* The letters below are these hands' own (§3.3). */}
             {hands.map((hand) => (
@@ -308,6 +328,15 @@ export function PianoHome({
             >
               {editing ? 'Done' : '✎ Edit pool'}
             </button>
+            {known === 'later' && (
+              <button
+                type="button"
+                className="text-[13px] font-bold text-ink-muted"
+                onClick={onShowKnown}
+              >
+                ★ Show what I know
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {inPlay.chips.map((chip) => (
@@ -479,6 +508,24 @@ export function PianoHome({
           </span>
         )}
         <span className="ml-auto text-ink-muted">→</span>
+      </RaisedButton>
+    </div>
+  )
+}
+
+// The offer to show what is known already (§5.5), on a preset with no progress
+// yet. A line to walk past, never a dialog.
+function KnownOffer({ side, onShow }: { side: Side; onShow: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[14px] border-2 border-info-border bg-info-tint px-4 py-3">
+      <span className="min-w-[200px] flex-1 text-[15px] text-ink-soft">
+        <b className="font-extrabold text-info-light">
+          Know some of these {noun(side)}?
+        </b>{' '}
+        Play each one once and it counts as passed. Two minutes at most.
+      </span>
+      <RaisedButton size="sm" onClick={onShow}>
+        ★ Show what I know
       </RaisedButton>
     </div>
   )

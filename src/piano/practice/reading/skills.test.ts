@@ -123,5 +123,6 @@ describe('a page that leans', () => {
     expect(generatePage(6, 5, { lean: 'leaps' })).toEqual(
       generatePage(6, 5, { lean: 'leaps' }),
     )
-  })
+    // Two seconds by itself, but the checks run side by side.
+  }, 30_000)
 })

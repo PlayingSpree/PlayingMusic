@@ -784,6 +784,21 @@ export function sanitizePresetProgress(
         ),
       ),
     ].sort((a, b) => a - b)
+    // Chords passed ahead of the frontier (§5.5): absent in every record
+    // without one. The pool's size isn't known here, so that end is trimmed
+    // when the preset is opened.
+    const aheadIndices = Array.isArray(record.aheadIndices)
+      ? [
+          ...new Set(
+            record.aheadIndices.filter(
+              (i): i is number =>
+                typeof i === 'number' &&
+                Number.isInteger(i) &&
+                i >= unlockedCount,
+            ),
+          ),
+        ].sort((a, b) => a - b)
+      : []
     // Set-aside chords (§5.2) arrived after the first v2 states, so an absent
     // or garbled list is an empty one rather than a dropped record — the
     // preset just comes back with everything in play.
@@ -794,13 +809,17 @@ export function sanitizePresetProgress(
               (i): i is number =>
                 typeof i === 'number' &&
                 Number.isInteger(i) &&
-                i >= 0 &&
-                i < unlockedCount,
+                ((i >= 0 && i < unlockedCount) || aheadIndices.includes(i)),
             ),
           ),
         ].sort((a, b) => a - b)
       : []
-    progress[presetId] = { unlockedCount, masteredIndices, setAsideIndices }
+    progress[presetId] = {
+      unlockedCount,
+      masteredIndices,
+      setAsideIndices,
+      ...(aheadIndices.length > 0 && { aheadIndices }),
+    }
   }
   return progress
 }

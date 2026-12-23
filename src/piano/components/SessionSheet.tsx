@@ -4,6 +4,7 @@ import {
   resolveAppPool,
   usePractice,
 } from '../store/practiceStore'
+import { knownOffer } from '../store/knownStore'
 import { settingsStore, useSettings } from '../store/settingsStore'
 import { useLibrary } from '../store/libraryStore'
 import {
@@ -82,9 +83,11 @@ interface Draft {
 
 export function SessionSheet({
   onStart,
+  onShowKnown,
   onClose,
 }: {
   onStart: () => void
+  onShowKnown: () => void
   onClose: () => void
 }) {
   const side = usePractice((s) => s.side)
@@ -162,6 +165,20 @@ export function SessionSheet({
 
   const activePreset = presets.find((p) => p.id === draft.presetId)
 
+  // A preset's first use often starts here, so what Home offers for one with no
+  // progress is offered for the drafted one too (§5.5).
+  const untouched = useMemo(
+    () => knownOffer(draft.presetId, draft.diatonicKey) === 'first',
+    [draft.presetId, draft.diatonicKey],
+  )
+  const showKnown = () => {
+    const store = practiceStore.getState()
+    store.discardSession()
+    store.setPreset(draft.presetId)
+    store.setDiatonicKey(draft.diatonicKey)
+    onShowKnown()
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0c1a]/60 p-4"
@@ -230,6 +247,18 @@ export function SessionSheet({
                   </select>
                 )}
               </div>
+              {untouched && (
+                <button
+                  type="button"
+                  onClick={showKnown}
+                  className="rounded-[14px] border-2 border-info-border bg-info-tint px-3.5 py-2 text-left text-[14px] text-ink-soft"
+                >
+                  Know some of these?{' '}
+                  <b className="font-extrabold text-info-light">
+                    ★ Show what I know
+                  </b>
+                </button>
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5">

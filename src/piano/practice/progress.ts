@@ -103,9 +103,64 @@ export interface PresetProgressRecord {
   unlockedCount: number
   masteredIndices: number[] // sorted ascending, each < unlockedCount
   // Chords set aside by hand (§5.2): unlocked but held out of play, sorted
-  // ascending, each < unlockedCount. Absent in early-v2 states, where it
+  // ascending, each unlocked. Absent in early-v2 states, where it
   // defaults to empty rather than invalidating the record (§8).
   setAsideIndices: number[]
+  // Chords passed ahead of the frontier by showing they are known (§5.5):
+  // passed and in play while the ones before them stay locked. Sorted
+  // ascending, each >= unlockedCount: once the frontier reaches one it is a
+  // passed chord like any other. Absent when there are none.
+  aheadIndices?: number[]
+}
+
+export function passedIndices(record: PresetProgressRecord): readonly number[] {
+  return record.aheadIndices === undefined
+    ? record.masteredIndices
+    : [...record.masteredIndices, ...record.aheadIndices]
+}
+
+export function unlockedTotal(record: PresetProgressRecord): number {
+  return record.unlockedCount + (record.aheadIndices?.length ?? 0)
+}
+
+function isUnlocked(record: PresetProgressRecord, index: number): boolean {
+  return (
+    index < record.unlockedCount ||
+    (record.aheadIndices?.includes(index) ?? false)
+  )
+}
+
+// Every unlocked chord, set-aside ones included, in unlock order.
+export function openChordKeys(
+  chordOrder: readonly string[],
+  record: PresetProgressRecord,
+): string[] {
+  return chordOrder.filter((_, index) => isUnlocked(record, index))
+}
+
+// The record with its frontier moved up to `unlockedCount`, and past any
+// chords ahead that then follow it directly: the frontier always stands before
+// a locked chord. The ones it passed over become ordinary passed chords.
+function withFrontier(
+  record: PresetProgressRecord,
+  unlockedCount: number,
+): PresetProgressRecord {
+  const { aheadIndices, ...rest } = record
+  if (aheadIndices === undefined) return { ...record, unlockedCount }
+  let frontier = unlockedCount
+  while (aheadIndices.includes(frontier)) frontier++
+  const reached = aheadIndices.filter((i) => i < frontier)
+  const ahead = aheadIndices.filter((i) => i >= frontier)
+  return {
+    ...rest,
+    unlockedCount: frontier,
+    masteredIndices: sortedUnique([...rest.masteredIndices, ...reached]),
+    ...(ahead.length > 0 && { aheadIndices: ahead }),
+  }
+}
+
+function sortedUnique(indices: readonly number[]): number[] {
+  return [...new Set(indices)].sort((a, b) => a - b)
 }
 
 export function initialProgress(totalChords: number): PresetProgressRecord {
@@ -133,20 +188,36 @@ export function reconcileProgress(
   const masteredIndices = [...new Set(record.masteredIndices)]
     .filter((i) => Number.isInteger(i) && i >= 0 && i < unlockedCount)
     .sort((a, b) => a - b)
+  const aheadIndices = sortedUnique(record.aheadIndices ?? []).filter(
+    (i) => Number.isInteger(i) && i >= 0 && i < totalChords,
+  )
   // A shrinking pool can pull the unlock frontier back under the set-aside
   // list until too little is left in play (§5.2); the newest ones come back
   // first, since they were set aside against a pool that no longer exists.
   const setAsideIndices = [...new Set(record.setAsideIndices)]
-    .filter((i) => Number.isInteger(i) && i >= 0 && i < unlockedCount)
+    .filter(
+      (i) =>
+        (Number.isInteger(i) && i >= 0 && i < unlockedCount) ||
+        aheadIndices.includes(i),
+    )
     .sort((a, b) => a - b)
   const minActive = Math.min(MIN_ACTIVE_CHORDS, unlockedCount)
-  while (unlockedCount - setAsideIndices.length < minActive) {
+  const ahead = aheadIndices.filter((i) => i >= unlockedCount).length
+  while (unlockedCount + ahead - setAsideIndices.length < minActive) {
     setAsideIndices.pop()
   }
   // A pool that grew under the record, or a learning window raised since it
   // was saved, has room for more, and no pass is left to open it.
   return settleUnlock(
-    { unlockedCount, masteredIndices, setAsideIndices },
+    withFrontier(
+      {
+        unlockedCount,
+        masteredIndices,
+        setAsideIndices,
+        ...(aheadIndices.length > 0 && { aheadIndices }),
+      },
+      unlockedCount,
+    ),
     totalChords,
     learning,
   )
@@ -183,6 +254,7 @@ export function remapProgress(
       unlockedCount: unlocked.length > 0 ? Math.max(...unlocked) + 1 : 0,
       masteredIndices: moved(record.masteredIndices),
       setAsideIndices: moved(record.setAsideIndices),
+      aheadIndices: moved(record.aheadIndices ?? []),
     },
     newOrder.length,
     learning,
@@ -201,7 +273,7 @@ function activeIndices(record: PresetProgressRecord, limit: number): number[] {
 }
 
 export function activeChordCount(record: PresetProgressRecord): number {
-  return activeIndices(record, record.unlockedCount).length
+  return unlockedTotal(record) - record.setAsideIndices.length
 }
 
 export function isSetAside(
@@ -222,7 +294,7 @@ export function canSetAside(
   chordKey: string,
 ): boolean {
   const index = chordOrder.indexOf(chordKey)
-  if (index < 0 || index >= record.unlockedCount) return false
+  if (index < 0 || !isUnlocked(record, index)) return false
   if (record.setAsideIndices.includes(index)) return false
   return activeChordCount(record) - 1 >= MIN_ACTIVE_CHORDS
 }
@@ -262,9 +334,7 @@ export function openChord(
 ): PresetProgressRecord {
   const index = chordOrder.indexOf(chordKey)
   if (index < 0) return record
-  if (index >= record.unlockedCount) {
-    return { ...record, unlockedCount: index + 1 }
-  }
+  if (!isUnlocked(record, index)) return withFrontier(record, index + 1)
   if (!record.setAsideIndices.includes(index)) return record
   return {
     ...record,
@@ -281,7 +351,8 @@ export function chordsOpenedBefore(
 ): number {
   const index = chordOrder.indexOf(chordKey)
   if (index < record.unlockedCount) return 0
-  return index - record.unlockedCount
+  const ahead = (record.aheadIndices ?? []).filter((i) => i < index)
+  return index - record.unlockedCount - ahead.length
 }
 
 // The chords in play as poolChordKeys, for filtering an expansion's combos:
@@ -292,7 +363,7 @@ export function unlockedChordKeys(
 ): ReadonlySet<string> {
   const aside = new Set(record.setAsideIndices)
   return new Set(
-    chordOrder.slice(0, record.unlockedCount).filter((_, i) => !aside.has(i)),
+    chordOrder.filter((_, i) => isUnlocked(record, i) && !aside.has(i)),
   )
 }
 
@@ -329,12 +400,12 @@ export function chordPassList(
   chordOrder: readonly string[],
   record: PresetProgressRecord,
 ): ChordPassEntry[] {
-  const passed = new Set(record.masteredIndices)
+  const passed = new Set(passedIndices(record))
   const aside = new Set(record.setAsideIndices)
   return chordOrder.map((key, index) => ({
     key,
     index,
-    unlocked: index < record.unlockedCount,
+    unlocked: isUnlocked(record, index),
     passed: passed.has(index),
     setAside: aside.has(index),
   }))
@@ -411,7 +482,42 @@ export function recordChordAttempt(
   }
 }
 
-// Items in play and not yet passed: what the learning window counts.
+// The record with these chords passed at once, wherever they stand in the
+// unlock order, for a player who showed they know them (§5.5). One past the
+// frontier is passed ahead of it; the learning window then fills with the
+// first chords not known, as after any pass. Set-aside chords stay as they are.
+export function passKnown(
+  chordOrder: readonly string[],
+  record: PresetProgressRecord,
+  known: Iterable<string>,
+  learning: number,
+): PresetProgressRecord {
+  const aside = new Set(record.setAsideIndices)
+  const indices = [...known]
+    .map((key) => chordOrder.indexOf(key))
+    .filter((index) => index >= 0 && !aside.has(index))
+  if (indices.length === 0) return record
+  const { unlockedCount } = record
+  const next = {
+    ...record,
+    masteredIndices: sortedUnique([
+      ...record.masteredIndices,
+      ...indices.filter((i) => i < unlockedCount),
+    ]),
+    aheadIndices: sortedUnique([
+      ...(record.aheadIndices ?? []),
+      ...indices.filter((i) => i >= unlockedCount),
+    ]),
+  }
+  return settleUnlock(
+    withFrontier(next, unlockedCount),
+    chordOrder.length,
+    learning,
+  )
+}
+
+// Items in play and not yet passed: what the learning window counts. None of
+// those passed ahead (§5.5) is, so only the ones before the frontier are asked.
 function waitingCount(record: PresetProgressRecord): number {
   const passed = new Set(record.masteredIndices)
   return activeIndices(record, record.unlockedCount).filter(
@@ -435,12 +541,14 @@ function settleUnlock(
   totalChords: number,
   learning: number,
 ): PresetProgressRecord {
-  const room = learning - waitingCount(record)
+  let room = learning - waitingCount(record)
   if (room <= 0 || record.unlockedCount >= totalChords) return record
-  return {
-    ...record,
-    unlockedCount: Math.min(record.unlockedCount + room, totalChords),
+  let { unlockedCount } = record
+  while (room > 0 && unlockedCount < totalChords) {
+    if (!isUnlocked(record, unlockedCount)) room--
+    unlockedCount++
   }
+  return withFrontier(record, unlockedCount)
 }
 
 // Convenience for the store: the unlocked subset of an expansion's combos.

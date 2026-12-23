@@ -31,16 +31,21 @@ import {
   chordPassList,
   chordsOpenedBefore,
   filterUnlockedCombos,
+  INITIAL_UNLOCK_COUNT,
   initialProgress,
   notPassedChordKeys,
   openChord,
+  openChordKeys,
+  passedIndices,
   passesToNextUnlock,
+  passKnown,
   poolChordKey,
   reconcileProgress,
   recordChordAttempt,
   remapProgress,
   setAsideChord,
   unlockedChordKeys,
+  unlockedTotal,
   type ChordPassEntry,
   type PresetProgressRecord,
 } from './progress'
@@ -62,6 +67,7 @@ import {
 import { passedChordKeys } from './daily'
 import { byEar, earOffer, type EarOffer } from './ear'
 import { smoothOffer, type SmoothOffer } from './smooth'
+import { knownItems, type KnownItem } from './known'
 import { inversionName, soundsOnOneBass, type EarSample } from './earSounds'
 import { songChordLabel } from './song'
 import {
@@ -214,16 +220,22 @@ export class Pool {
     )
   }
 
+  // The same pool with chords passed because the player showed they know them
+  // (§5.5), wherever they stand in the unlock order.
+  passKnown(chordKeys: Iterable<string>): Pool {
+    return this.#moved(
+      passKnown(this.chordOrder, this.progressRecord, chordKeys, this.learning),
+    )
+  }
+
   // The chords behind this pool's unlock frontier that were not behind
   // `before`'s (§5.1) — what a move opened, or what a library edit or a
   // raised learning window did. Keyed, so it holds across a reshaped order.
   openedSince(before: Pool): string[] {
-    const was = new Set(
-      before.chordOrder.slice(0, before.progressRecord.unlockedCount),
+    const was = new Set(openChordKeys(before.chordOrder, before.progressRecord))
+    return openChordKeys(this.chordOrder, this.progressRecord).filter(
+      (chordKey) => !was.has(chordKey),
     )
-    return this.chordOrder
-      .slice(0, this.progressRecord.unlockedCount)
-      .filter((chordKey) => !was.has(chordKey))
   }
 
   #moved(next: PresetProgressRecord): Pool {
@@ -295,8 +307,8 @@ export class Pool {
 
   get progress(): PoolProgress {
     return {
-      unlocked: this.progressRecord.unlockedCount,
-      passed: this.progressRecord.masteredIndices.length,
+      unlocked: unlockedTotal(this.progressRecord),
+      passed: passedIndices(this.progressRecord).length,
       total: this.chordOrder.length,
       setAside: this.progressRecord.setAsideIndices.length,
       toNextUnlock: passesToNextUnlock(
@@ -423,6 +435,20 @@ export class Pool {
     return worstChordDisplayGrade(records)
   }
 
+  // Was this chord ever played for another hand than the ones dealt, or for none
+  // (§3.3)? Asked of one without a grade, whose earlier ones are then kept.
+  playedOtherwise(chordKey: string): boolean {
+    const hands = [undefined, 'rh', 'lh'] as const
+    return withoutHands(this.combos).some(
+      (combo) =>
+        !isScaleCombo(combo) &&
+        poolChordKey(combo) === chordKey &&
+        hands.some(
+          (hand) => this.#stats.get(comboKey({ ...combo, hand })) !== null,
+        ),
+    )
+  }
+
   // ---- narrowings ---------------------------------------------------------
 
   // The §5/§7 "worst chords only" pool: chords with a miss on the record, plus
@@ -489,6 +515,20 @@ export class Pool {
     return chordPassList(this.chordOrder, this.progressRecord)
       .filter((entry) => entry.setAside)
       .map((entry) => ({ chordKey: entry.key, label: this.label(entry.key) }))
+  }
+
+  // What *Show what I know* (§5.5) would ask: every chord neither passed nor
+  // set aside, unless that is no more than are being learned at once anyway.
+  // Then practice gets there as fast, and the list is empty.
+  get showable(): KnownItem[] {
+    const open = new Set(
+      chordPassList(this.chordOrder, this.progressRecord)
+        .filter((entry) => !entry.passed && !entry.setAside)
+        .map((entry) => entry.key),
+    )
+    return open.size > Math.max(this.learning, INITIAL_UNLOCK_COUNT)
+      ? knownItems(this.chordOrder, this.combos, open)
+      : []
   }
 
   // ---- the learn loop's picker (§5.4) -------------------------------------

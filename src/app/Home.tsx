@@ -30,6 +30,7 @@ export function Home({
   onSettings,
   onStartPiano,
   onPianoSheet,
+  onShowKnown,
   onProgress,
   onStartReading,
   onFindLevel,
@@ -40,6 +41,7 @@ export function Home({
   onSettings: () => void
   onStartPiano: () => void
   onPianoSheet: () => void
+  onShowKnown: () => void
   onProgress: () => void
   onStartReading: () => void
   onFindLevel: () => void
@@ -80,6 +82,7 @@ export function Home({
         <PianoHome
           onStart={onStartPiano}
           onOpenSheet={onPianoSheet}
+          onShowKnown={onShowKnown}
           onProgress={onProgress}
         />
       )}

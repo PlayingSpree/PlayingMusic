@@ -670,7 +670,8 @@ items at a time, flashcard-style, instead of the whole pool at once:
   open, since the unlock queue is a ratchet and the live grade is reported
   elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear, Smooth and daily
   practice never pass anything — the first two record no self-paced outcome, and
-  the others deal only items that are passed already (§5.3, §6.7, §6.10).
+  the others deal only items that are passed already (§5.3, §6.7, §6.10). The one other way to
+  pass an item is to show it is known (§5.5).
 - **Each pass unlocks the next item.** The **learning window** (setting *New
   items at once*, 1–5, default **3**) is how many unlocked items wait on their
   pass at once; whenever fewer are waiting, the next items in the unlock order
@@ -718,6 +719,8 @@ items at a time, flashcard-style, instead of the whole pool at once:
   not passed), and a removed item takes its marks with it. A custom diatonic
   pool keeps positional carry-over, like the built-in one. A pool shrinking
   under its saved record also reconciles (clamps) on load.
+  Items passed ahead of the first locked one (§5.5) are indices of their own beside
+  these, and join them once the unlocking reaches their place.
   Progress can be reset per preset in Settings. (The persisted field is still named
   `masteredIndices` in the JSON schema — a wording-only rename isn't worth a schema
   migration, §8.)
@@ -742,7 +745,8 @@ player is willing to carry right now — the two controls on Home's In play row
   in its own dimmed state with its grade still on it. Setting aside an item
   still waiting on its pass therefore leaves the learning window a place short,
   and the next item opens on the spot (§5.1) — outside a session, so the next
-  session deals it.
+  session deals it. An item passed ahead (§5.5) is set aside and brought back like any
+  other, still passed.
 - **The floor:** setting one aside must leave at least **3** items in play —
   the same number a fresh preset opens with, so a preset can never be whittled
   below its own starting width, and a drill always has something to alternate
@@ -894,6 +898,44 @@ the pass bar (`practice/learnLoop.ts`).
 - **No length.** Learn's end condition is its set, so the §7.2 length picker
   doesn't apply to it (as it doesn't to Song or daily practice); the End button is
   the way out of a set that isn't going well.
+
+### 5.5 Show what I know
+
+A player who already knows their triads shouldn't have to pass a new preset three chords at a
+time. *Show what I know* asks its items one after another, and each one played right counts as
+passed (`practice/known.ts`). It takes two minutes at most, and it can only give: what isn't
+known stays exactly as it was.
+
+- **Known** is right at the first try before the item's time is up: **4 seconds**, C's second
+  (§7.5), times a scale's multiplier. An item with several combos (two inversions, both hands)
+  needs each of them right; the hand asked for is the one picked for practice (§3.3, §3.6). The time starts once the last item's keys are off. An item that is
+  wrong or late just gives way to the next: *↷ later*, never a ✘. A scale run already under way
+  is not cut off, or its last notes would land on the next one, but late it doesn't count. For the
+  same reason the next one waits while the player is still playing what was let go.
+- **Only what was played counts.** *Find my level* (§6.8) works out the levels it skips, because
+  levels are a ladder. An unlock order isn't one, and a player may know chords from anywhere in it.
+- **What is asked**: every item not yet passed and not set aside, those with the **fewest black
+  keys** first, and the chord types taking turns. A type is **let go after two misses in a row**,
+  since its easiest came first, and all of it ends when the first four are missed. So a type nobody
+  taught the player costs two chords, not twelve.
+- **A slip comes back once**, after three others, if something of its type was right. Of a type
+  that was let go only the first comes back; if that is right, the type is open again.
+- **Known items pass where they stand.** The unlocked items were always the first ones in the order,
+  but the known ones can be anywhere. Opening everything up to the furthest would hand a
+  player who knows C and B ten new chords at once. So an item can be **passed ahead**: in play and
+  in Daily while the ones before it stay locked. The learning window (§5.1) then fills with the
+  first items that were *not* known, which is the edge the player wanted to get to.
+- **No stats, grades or misses are recorded**, and the streak of right answers doesn't move. One
+  try can't grade an item (§5's evidence floor would make it an F), and the low score would have
+  practice deal the known items instead of the new ones. An item passed this way has no letter
+  until it is practiced. The minutes count, like any playing (§7.6).
+- **Each one is saved on its ✔.** On the result, any of them can be tapped out again, or all at
+  once, and what they had opened closes with them. After that a pass stays, like any other (§5.1).
+- **It is offered, never asked.** While a preset has no progress it is a line on Home (§7.1) and in
+  the session sheet (§7.2); from then on, also when nothing turned out to be known, a small button
+  beside *Edit pool*. It isn't there at all when no more is left than the learning window holds, or
+  three: practice gets through those as fast. So a very small preset never has it. Custom and scale
+  presets do.
 
 ---
 
@@ -1598,6 +1640,7 @@ Report ends it.
 
 ```
 Home ──(Start / session sheet §7.2)──▶ Stage ──(length reached or End)──▶ Report
+ ├──(Show what I know §5.5)──▶ its result ──▶ Free practice / Home
  ├──▶ Progress ──▶ Chord stats                     Report ──▶ Go again / Home
  └──▶ Settings
 ```
@@ -1668,10 +1711,12 @@ The entry screen — the app boots here, not into practice. The no-device gate
   Behind a toggle because the row is read every session and edited rarely: a
   chip that benched a chord on a stray click would be a trap in a row you scan.
   With a chord hand named (§3.3) the row is headed by it (*In play* `LH`), since its letters
-  are then that hand's: a passed chord that hand hasn't played shows none. While one does, a
+  are then that hand's: a passed chord that hand hasn't played shows none. While one graded before does, a
   line under the row says so, and that what was passed and graded before is kept: on the first
   pick every letter goes at once, which reads as progress lost. Where no chord of the preset
   is asked of a hand, neither shows.
+  *Show what I know* (§5.5) is a small button beside it, and on a preset with no progress a
+  line of its own above the row instead.
   Then the **mode selector** (Learn /
   Free / Song / Ear / Songs by ear / Smooth — the Scales side has only the first two, as the
   others are about chords, §6.5, §6.7, §6.10)
@@ -1727,7 +1772,8 @@ persisted preferences that apply from the next beat or progression (§7.3), not
 session config, so they take effect as they're set.
 
 - **Preset**: the same picker as the Continue card — the switched-to side's
-  presets only (§7.1).
+  presets only (§7.1). Under a drafted preset with no progress yet, *Show what I know* (§5.5)
+  starts on that preset, in place of a session.
 - **Mode**: Learn / Free / Song / Ear / Songs by ear / Smooth, segmented (only the first two on the
   Scales side). Daily isn't drafted here: it has no preset and its one setting, the cap, is a
   standing preference in Settings, so Home starts it from its own card (§7.1).
@@ -1993,6 +2039,12 @@ counts a new progression in).
   No device blocks it (§6.1): the score opens and *Listen* plays, and what playing needs
   stands where the keyboard would.
 
+**Show what I know** (§5.5) has a Stage of its own: it waits for the first note, then shows one
+name after another, each with a bar that runs out, and the ones got right gather under it. No
+staff, which would give the answer, and no upcoming items. Losing the keyboard, or hiding the tab,
+ends it on its result, where *Show more* goes on; so does the two minutes running out. The result lists what is
+known, what there is to learn now, and leads to free practice.
+
 ### 7.4 Report (end of session)
 
 Every session ends here, full-screen (replacing the Draft-v5 summary modal), but for a
@@ -2252,7 +2304,8 @@ added within schema v2: absent in earlier states, where every counted prompt was
 self-paced, so it defaults to that day's `prompts` and no migration is needed.
 Preset progress record (keyed by preset id,
 schema v2, §5.1): unlocked count + passed chord indices (still `masteredIndices` in the
-JSON, §5.1). Best combo streak (schema v2, §7): a single lifetime integer, raised
+JSON, §5.1), and where there are any, the indices passed ahead (§5.5) in an optional field
+that no record from before has. Best combo streak (schema v2, §7): a single lifetime integer, raised
 whenever a session's live streak beats it. The learn loop adds **nothing** here —
 its chord set and its grades are session-only by design (§5.4), so the schema is
 untouched by it.

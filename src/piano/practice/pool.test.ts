@@ -374,6 +374,17 @@ describe('a pool by hand (§3.3, §5.1)', () => {
     expect(handsOf(['lh'], ['open'])).toEqual([])
   })
 
+  it('knows a chord graded before from one only shown to be known (§5.5)', () => {
+    const { resolve, stats } = chords(['lh'])
+    const pool = resolve('major-triads', 0).passKnown(['0:maj', '1:maj'])
+    stats.record('0:maj:any', 'first-try', 1500)
+    expect(pool.displayGrade('0:maj')).toBeNull()
+    expect(pool.playedOtherwise('0:maj')).toBe(true)
+    expect(pool.playedOtherwise('1:maj')).toBe(false)
+    stats.record('rh:1:maj:any', 'first-try', 1500)
+    expect(pool.playedOtherwise('1:maj')).toBe(true)
+  })
+
   it('grades the hands dealt, never on the record that names none', () => {
     const { resolve, stats, stored } = chords(['lh'])
     stored.set('major-triads', passed)
