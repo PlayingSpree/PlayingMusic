@@ -33,11 +33,25 @@ export interface MidiStoreState {
   // blocking "connect a keyboard" screen (PIANO.md §6.1).
   activeDeviceId: string | null
   heldNotes: ReadonlySet<number>
+  // When the last key moved, on performance.now()'s clock.
+  heldAt: number
   initialize(source: MidiSource): Promise<void>
   selectDevice(id: string): void
 }
 
-export function createMidiStore(memory: DeviceMemory = persistedDeviceMemory) {
+// Some drivers stamp their messages with nothing, or with a clock of their own.
+const OLDEST_STAMP_MS = 1000
+
+export function keyTime(stamp: number | undefined, now: number): number {
+  return stamp !== undefined && stamp <= now && stamp > now - OLDEST_STAMP_MS
+    ? stamp
+    : now
+}
+
+export function createMidiStore(
+  memory: DeviceMemory = persistedDeviceMemory,
+  now: () => number = () => performance.now(),
+) {
   let source: MidiSource | null = null
   let started = false
 
@@ -79,13 +93,13 @@ export function createMidiStore(memory: DeviceMemory = persistedDeviceMemory) {
         case 'noteOn': {
           const held = new Set(get().heldNotes)
           held.add(event.note)
-          set({ heldNotes: held })
+          set({ heldNotes: held, heldAt: keyTime(event.at, now()) })
           break
         }
         case 'noteOff': {
           const held = new Set(get().heldNotes)
           held.delete(event.note)
-          set({ heldNotes: held })
+          set({ heldNotes: held, heldAt: keyTime(event.at, now()) })
           break
         }
       }
@@ -96,6 +110,7 @@ export function createMidiStore(memory: DeviceMemory = persistedDeviceMemory) {
       devices: [],
       activeDeviceId: null,
       heldNotes: new Set<number>(),
+      heldAt: 0,
 
       async initialize(s: MidiSource) {
         if (started) return // React StrictMode mounts effects twice

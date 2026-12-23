@@ -47,6 +47,8 @@ import {
   type VoicingRule,
 } from '../theory'
 import { DATE_KEY_PATTERN } from '../../shared/days'
+import type { CourseRecord } from '../practice/course'
+import { emptyCourse, sanitizeCourse } from './course'
 import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
 import { sanitizeSongsByEar } from './songsByEar'
 import { sanitizeWrongNotes } from './wrongNotes'
@@ -188,6 +190,8 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
   bestScaleComboStreak: number
   // Added within v2 with Reading (1.4.0); absent reads as none.
   reading: ReadingRecord
+  // Added within v2 with Course; absent reads as none.
+  course: CourseRecord
   // Added within v2: the player's own progressions (§6.5), for every mode that
   // plays one. Absent reads as none.
   customProgressions: OwnProgression[]
@@ -217,6 +221,7 @@ export function defaultState(): PersistedState {
     scalePresetId: null,
     bestScaleComboStreak: 0,
     reading: emptyReading(),
+    course: emptyCourse(),
     customProgressions: [],
     songsByEar: emptySongsByEar(),
     wrongNotes: {},
@@ -856,6 +861,7 @@ export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
     scalePresetId: sanitizeScalePresetId(raw.scalePresetId),
     bestScaleComboStreak: sanitizeBestComboStreak(raw.bestScaleComboStreak),
     reading: sanitizeReading(raw.reading),
+    course: sanitizeCourse(raw.course),
     customProgressions: sanitizeCustomProgressions(raw.customProgressions),
     songsByEar: sanitizeSongsByEar(raw.songsByEar),
     wrongNotes: sanitizeWrongNotes(raw.wrongNotes),

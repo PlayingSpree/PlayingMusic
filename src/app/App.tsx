@@ -5,6 +5,7 @@
 // screens.
 
 import { useEffect, useState } from 'react'
+import { CourseStage } from '../piano/components/CourseStage'
 import { KnownStage } from '../piano/components/KnownStage'
 import { MidiGate } from '../piano/components/MidiGate'
 import { StageView } from '../piano/components/StageView'
@@ -19,6 +20,7 @@ import { ChordStatsView } from '../piano/components/ChordStatsView'
 import { SessionSheet as PianoSheet } from '../piano/components/SessionSheet'
 import { Toasts } from '../piano/components/Toasts'
 import { connectPiano, midiAvailable, startMidi } from '../piano/midiInput'
+import { courseStore } from '../piano/store/courseStore'
 import { knownStore } from '../piano/store/knownStore'
 import { piecesStore } from '../piano/store/piecesStore'
 import { practiceStore as pianoStore } from '../piano/store/practiceStore'
@@ -51,6 +53,7 @@ type View =
   | 'chordStats'
   | 'reading'
   | 'readingReport'
+  | 'course'
   | 'piece'
 
 function melodiesRunning(): boolean {
@@ -111,6 +114,15 @@ export default function App() {
     })
   }, [])
 
+  // Course shows today's minutes when a progression is over.
+  useEffect(() => {
+    return courseStore.subscribe(({ session }, prev) => {
+      if (session?.phase === 'done' && prev.session?.phase !== 'done') {
+        pianoStore.getState().refreshGoal()
+      }
+    })
+  }, [])
+
   const startReading = () => {
     readingStore.getState().start()
     setView('reading')
@@ -127,6 +139,13 @@ export default function App() {
       pianoStore.getState().refreshGoal()
       setView('home')
     }
+  }
+
+  // Course ends on its own Stage. The minutes are saved before Home reads them.
+  const endCourse = () => {
+    courseStore.getState().end()
+    pianoStore.getState().refreshGoal()
+    setView('home')
   }
 
   const openPiece = (id: string) => {
@@ -289,6 +308,12 @@ export default function App() {
             }}
           />
         )
+      case 'course':
+        return (
+          <MidiGate onBack={endCourse}>
+            <CourseStage onEnd={endCourse} />
+          </MidiGate>
+        )
       case 'piece':
         // No MIDI gate: a score can be read, and listened to, without one.
         return <PieceStage onEnd={closePiece} />
@@ -314,6 +339,7 @@ export default function App() {
               onProgress={() => setView('progress')}
               onStartReading={startReading}
               onFindLevel={findLevel}
+              onCourse={() => setView('course')}
               onPiece={openPiece}
               onMelodiesPreset={setMelodiesSheet}
             />

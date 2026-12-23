@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as sound from '../shared/audio/playNotes'
 import { connectPiano } from './midiInput'
+import { courseStore } from './store/courseStore'
 import { midiStore } from './store/midiStore'
 import { piecesStore, type OpenPiece } from './store/piecesStore'
 import { practiceStore } from './store/practiceStore'
@@ -25,6 +26,9 @@ describe('connectPiano', () => {
     const pieces = vi
       .spyOn(piecesStore.getState(), 'onHeldChange')
       .mockImplementation(() => {})
+    const course = vi
+      .spyOn(courseStore.getState(), 'onHeldChange')
+      .mockImplementation(() => {})
     const stop = connectPiano(() => elsewhere)
     const hold = (...notes: number[]) =>
       midiStore.setState({ heldNotes: new Set(notes) })
@@ -39,6 +43,9 @@ describe('connectPiano', () => {
     expect(heard).toEqual([[60, 64], [64], [60, 64]])
     expect(reading).toHaveBeenCalledTimes(3)
     expect(pieces.mock.calls).toEqual(reading.mock.calls)
+    expect(course.mock.calls.map(([held]) => [held])).toEqual(
+      reading.mock.calls,
+    )
     hold(60)
     expect(heard).toHaveLength(4)
     stop()

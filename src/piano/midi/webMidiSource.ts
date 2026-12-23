@@ -57,7 +57,7 @@ export class WebMidiSource implements MidiSource {
       input.onmidimessage = (event) => {
         if (input.id !== this.activeId) return
         const parsed = parseMidiMessage(event.data)
-        if (parsed) this.emitter.emit(parsed)
+        if (parsed) this.emitter.emit({ ...parsed, at: event.timeStamp })
       }
     }
   }

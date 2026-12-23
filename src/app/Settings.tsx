@@ -77,7 +77,7 @@ function GoalSection() {
       <div>
         <b className="text-base">Daily goal</b>
         <div className="text-xs text-ink-muted">
-          Chords, scales, reading, pieces and melodies all count
+          Chords, scales, reading, Course, pieces and melodies all count
         </div>
       </div>
       <Stepper
@@ -108,7 +108,8 @@ function VolumeSection() {
       <Slider label="Note volume" value={volume} onChange={setVolume} />
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-ink-muted">
-          The notes the app plays for you, in Ear, Reading, Pieces and Melodies
+          The notes the app plays for you, in Ear, Reading, Course, Pieces and
+          Melodies
         </span>
         <RaisedButton size="sm" onClick={() => playNotes(TEST_CHORD)}>
           ▶ Test

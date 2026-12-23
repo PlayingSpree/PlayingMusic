@@ -10,6 +10,7 @@ import {
   type PersistedStateV1,
 } from './schema'
 import { emptySongsByEar } from '../practice'
+import { emptyCourse } from './course'
 import { emptyReading } from './reading'
 
 // v1 → v2: unlock progress (§5) starts empty — every preset opens at the
@@ -26,6 +27,7 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
     scalePresetId: null,
     bestScaleComboStreak: 0,
     reading: emptyReading(),
+    course: emptyCourse(),
     customProgressions: [],
     songsByEar: emptySongsByEar(),
     wrongNotes: {},

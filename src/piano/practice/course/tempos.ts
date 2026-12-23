@@ -1,5 +1,5 @@
 import type { Meter } from '../../theory'
-import type { RhythmId } from './patterns'
+import { getRhythm, type RhythmId } from './patterns'
 
 // Beats a minute each rhythm is worked up to: a comfortable speed for the kind of
 // song it carries, not a performance. Meant to be tuned by playing.
@@ -65,4 +65,21 @@ export const TARGET_TEMPO: Record<RhythmId, number> = {
 
 export function countsPerBeat(meter: Meter): number {
   return meter.unit === 8 ? 3 : 1
+}
+
+// Where every rhythm starts, or at its target where that is slower. Slower in
+// 6/8 and 12/8, where 60 would already be three notes a second.
+export const START_TEMPO = 60
+export const START_TEMPO_THREES = 40
+export const TEMPO_STEP = 5
+export const MAX_TEMPO = Math.max(...Object.values(TARGET_TEMPO))
+
+export function startTempo(id: RhythmId): number {
+  const slowest =
+    countsPerBeat(getRhythm(id).meter) === 3 ? START_TEMPO_THREES : START_TEMPO
+  return Math.min(slowest, TARGET_TEMPO[id])
+}
+
+export function msPerCount(meter: Meter, beatsPerMinute: number): number {
+  return 60_000 / beatsPerMinute / countsPerBeat(meter)
 }

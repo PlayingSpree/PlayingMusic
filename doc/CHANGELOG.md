@@ -9,6 +9,23 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.20.0 — 2026-12-23 — Course: rhythms hand by hand
+
+- **Course**, a new tab: the practice side of a piano course watched elsewhere. Its section 1
+  rhythms and chords in the course's order, each with its workbook page and how it stands
+  (PIANO.md §6.11).
+- A rhythm is learned while the music never stops: the app plays it, keeps the left hand
+  while the player takes the right, hands it over after two clean bars and takes it back
+  after two bad ones. It gets faster as it gets steady, and slower when both hands keep
+  failing.
+- Then a whole progression from a chord chart, made of chords already watched. It ends in how
+  many bars were clean. Two clean days at the target tempo make a lesson *solid*.
+- Any inversion counts, with or without the root. Early, late and missed show per note,
+  measured against the sound as it is heard, so a slow speaker or Bluetooth doesn't make
+  everyone late.
+- Home's switch is Chords | Scales | Reading | Course | Pieces | Melodies (§2). Course minutes
+  count toward the goal; it touches no chord or scale record.
+
 ## 1.19.2 — 2026-12-23 — Stages fit a phone
 
 - On a phone, Learn's **End** is back on the screen, the on-screen keyboard shows all of its

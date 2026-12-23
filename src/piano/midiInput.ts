@@ -11,6 +11,7 @@ import {
 import { chime, metronome, piano, primeOnFirstGesture } from './audio'
 import { playNotes, silenceNotes } from '../shared/audio/playNotes'
 import { earNotes } from './practice'
+import { courseStore } from './store/courseStore'
 import { knownStore } from './store/knownStore'
 import { midiStore } from './store/midiStore'
 import { piecesStore } from './store/piecesStore'
@@ -88,12 +89,14 @@ export function connectPiano(elsewhere: () => boolean): () => void {
       if (still.size < heard.size) {
         practiceStore.getState().onHeldChange(still)
         readingStore.getState().onHeldChange(still)
+        courseStore.getState().onHeldChange(still, state.heldAt)
         piecesStore.getState().onHeldChange(still)
         knownStore.getState().onHeldChange(still)
       }
       heard = state.heldNotes
       practiceStore.getState().onHeldChange(state.heldNotes)
       readingStore.getState().onHeldChange(state.heldNotes)
+      courseStore.getState().onHeldChange(state.heldNotes, state.heldAt)
       piecesStore.getState().onHeldChange(state.heldNotes)
       knownStore.getState().onHeldChange(state.heldNotes)
     }

@@ -92,6 +92,9 @@ this side. Version numbers below are PlayingChord's own, in
   are recalled, and recall is graded on accuracy and time (§3.6, §6.6) — with the
   standard fingering shown alongside as a reference, and each hand's runs tracked
   on their own so a lagging hand is dealt, graded and seen as such.
+- Be the practice companion to a piano course the player watches elsewhere: its rhythms
+  and chords in its own order, learned hand by hand in time and then played over whole
+  progressions (Course, §6.11).
 
 ### Non-goals
 
@@ -108,9 +111,9 @@ this side. Version numbers below are PlayingChord's own, in
 - No hand-split drills (e.g. "left hand plays the root, right hand plays the chord") — a
   single chord played anywhere on the keyboard. Which hand plays is never checked: a
   chord's or a run's hand is *declared* by the player and kept apart in the stats
-  (§3.3, §3.6). Hands-together scales are out of scope. Reading (§6.8) and Pieces (§6.9)
-  are the exceptions: their music is for both hands, though neither checks which one
-  plays.
+  (§3.3, §3.6). Hands-together scales are out of scope. Reading (§6.8), Pieces (§6.9) and
+  Course (§6.11) are the exceptions: their music is for both hands, though none checks
+  which one plays.
 - No omitted-tone voicings (shell voicings, rootless voicings) — extended chords are
   drilled with all chord tones present (resolved, §9).
 - No non-MIDI input fallback — with no MIDI device connected the app shows a blocking
@@ -176,6 +179,17 @@ Pieces (§6.9) shares *spot*, and has four:
   bar, whichever hand played it.
 - **Bar map** — every written bar of a piece, by whether it is clean, marked or not played
   yet.
+
+And Course (§6.11) has four:
+
+- **Lesson** — one thing the course teaches, at its workbook page: a rhythm or a group of
+  chords.
+- **Rhythm** — which part of a chord each hand plays on which count. It fits any chord, and
+  a lesson may have several **versions** of one.
+- **Progression** — chords by the bar, written as degrees in a key. A traditional song is one
+  with a meter of its own.
+- **Moment** — a count on which something is to be played, by one hand or both. What a spot
+  is to a page.
 
 Where a rule is about chords alone — voicings, inversions, Song mode — the spec says
 *chord*; where it holds for both kinds it says *item*.
@@ -1712,6 +1726,96 @@ hundreds, each played once. Every grade second counts **double** (§7.5), since 
 be found as well as the chord. Smooth passes and unlocks nothing, and neither adds to nor
 breaks the combo streak. Its minutes count toward the daily goal.
 
+### 6.11 Course
+
+The practice side of a piano course the player watches elsewhere. The app knows the lessons'
+order, their workbook pages and what each one plays; explaining them is the course's job.
+Like Reading it stands beside Chords and Scales: a tab of its own, no preset, unlocking,
+combo or Daily leg, and no effect on any chord or scale record. Its minutes count (§7.6).
+
+**The player says how far they are; the app plans the practice.** The first time, a tap on the
+last lesson watched sets the **place**, and everything before it counts as watched. After that
+the next lesson has a button, *I've watched it*, which can be pressed before the current one
+is solid. A place is one spot in the list, not a mark per lesson, so taking a lesson back takes
+back the ones after it, and a lesson the app gains later is on the right side of it by itself.
+What was played is never thrown away by it. No new lesson starts until its button is pressed.
+
+**The list is section 1 for now**, without its interludes made of single notes, and the
+sections after it. They are in the data and not on the list.
+
+**Start** plays the new lesson and then a progression. With nothing new it plays the
+progression alone, for the latest lesson that isn't solid. A lesson can also be picked from the
+list, and there one of its versions.
+
+**New, a rhythm: the music never stops** (`practice/course/steps.ts`).
+
+1. The app plays two bars with both hands, on C, with a click. The screen has a row for each
+   hand over the counts, and the beat lights up, so it works with the sound off.
+2. The player takes the right hand and the app keeps the left.
+3. After two clean bars the left hand is the player's too. Playing both from the start goes
+   straight there.
+4. Two bad bars in a row, and the app takes the left hand back. Two more bad ones with the
+   right hand alone make it 5 beats a minute slower, and so does losing the left hand twice
+   at one tempo, or a tempo that had got too high would be a trap.
+5. Three clean bars with both hands make it 5 faster, up to the rhythm's target. Then the
+   chords change, C Am F G. A clean run through them ends the lesson.
+
+**Every change is announced one bar ahead.** A bar's verdict can only fall once its last note
+can no longer come, which is in the next bar already. Dropping a hand out from under the player
+at that point would cost a bar, so the bar being played finishes as it began, the screen says
+what is coming, and that bar counts for neither side.
+
+It starts at 60 beats a minute, and at 40 in 6/8 and 12/8, where a beat is three counts. A
+rhythm played before starts 10 below where it had got to.
+
+**New, chords:** each one is shown on the keyboard with a letter for the hand that plays it,
+and waits until both hands hold it. Then they go round in a rhythm from an earlier lesson, at its
+first tempo: one new thing at a time. A solid rhythm is preferred.
+
+**Play:** a progression of about 16 bars as a chord chart, without the grid. Any key starts it,
+once the hands have been up. One bar is counted in, and then it never stops: a slipped bar gets
+a ✕, and the player joins back in anywhere. It ends in a count, *13 of 16 bars clean*. A clean one
+is 5 faster the next time, one with less than half its bars clean 5 slower. It draws only on
+chords already watched, and always on C Am F G, which every rhythm is learned on. A song is
+taken only in its own meter. Plain progressions have no sixths or added notes, so a lesson
+on those puts its own chords on the same roots.
+
+**What counts as right** (`practice/course/judge.ts`).
+
+- A bar is **clean** when every note was there and in time, with no wrong key and no extra one.
+  A chord tone doubled where the chord is played isn't wrong; a chord on a beat that has none is.
+- The right hand's chord counts in **any inversion, with or without its root**, since the left
+  hand has it: a C7 is B♭ E G over a C. Over another bass the root is needed. The Chords side
+  wants every tone (§6.3), which is why Course has a judge of its own.
+- The left hand's note counts in **any octave** below the right hand.
+- A **split chord** is the lowest note of the shape in hand and then the rest of it. After the
+  whole chord it has to be that chord's lowest note; otherwise any inversion may begin.
+- **MIDI doesn't say which hand pressed a key**, so notes are judged by pitch and time alone. A
+  chord that fits one hand and lacks its root without its lowest note is a right hand with no
+  left, not the other way round.
+- Pedal and note lengths aren't judged.
+- In a free rhythm (the static broken chord) only the chord and its bass are asked for, and
+  any other note of the chord is welcome.
+
+**In time is within 0.2 s**, as in Reading, and less where notes come fast: 45% of the way to
+the next moment, so no key is on time for two. A little further off it is *early* or *late*,
+and beyond that missed. A key between two beats is late for the first if that one is still
+waiting for it, and a very late one costs its own bar, not the next. A rolled chord has half a
+second. All of it is in `practice/course/timing.ts`, to be tuned by playing. On time, early,
+late and missed differ in shape as well as color, and the last bar's slips are put in words.
+
+**Sound and judging share one clock** (`audio/playClock.ts`), because a player follows what they
+hear. Sounds are scheduled ahead on the audio device's own time, so a slow frame can't make a
+beat uneven, and a key's own time stamp is compared with what was *coming out of the speakers*
+just then. That is some tens of milliseconds behind what the device was given, and a few
+hundred over Bluetooth, which would otherwise make everyone late. Without sound the page's clock carries on alone. After a
+gap, such as a computer that slept, the music starts over from its count.
+
+**Solid** is a whole progression with 9 of 10 bars clean at the target tempo, on **two
+different days**, since one good day can be luck. It counts for the lesson and for the rhythm it
+was played in. Another version of a rhythm has a tempo of its own and says nothing about the
+lesson.
+
 ---
 
 ## 7. UI / Screens
@@ -1740,8 +1844,8 @@ judges a prompt follows from the prompt, not from the mode. So does what answers
 change (§6.10), which the attempt machine judges like any chord.
 
 **Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
-no sheet, mode or preset. **Pieces** has a Stage, and the bar map for a Report (§6.9). The rest of this
-section is about Chords and Scales.
+no sheet, mode or preset. **Pieces** has a Stage, and the bar map for a Report (§6.9);
+**Course** has a Stage alone (§6.11). The rest of this section is about Chords and Scales.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
 on Home (§7.1). Every screen below that shows a pool, a preset, a mode or a record
@@ -1766,7 +1870,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
 (§6.1) doesn't block Home/Progress/Settings; it appears when a session starts.
 
 - **The frame is the app's** (DESIGN.md §2): the top bar, the goal card with the streak
-  and the last 14 days, and the **Chords | Scales | Reading | Pieces | Melodies** switch. The switch's
+  and the last 14 days, and the **Chords | Scales | Reading | Course | Pieces | Melodies** switch,
+  in two rows of three on a phone. The switch's
   Chords and Scales are this side's: persisted, so Home reopens on the one last used,
   and each remembers **its own active preset**, so switching is never a preset change
   in disguise. It lives on Home only: a session runs on one side, the sheet stays on
@@ -1810,6 +1915,12 @@ The entry screen — the app boots here, not into practice. The no-device gate
   **Change**, how many new pages (3/5/10/∞, default 5), the three switches, and **Start**. Before
   a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
   Reading's own **Progress**. Daily isn't shown, since Reading is no part of it.
+- **Course** has a card with **Start** and what it will play, and under it the lessons in the
+  course's order, each with its workbook page and how it stands: *solid*, *learning*, *you are
+  here* or *not yet*. The next one has *I've watched it*. A tap on a lesson opens it: its
+  versions, how close it is to solid, *Practice this*, and the way to take it back. Before there
+  is a place, the list alone is shown and a tap sets it (§6.11). It opens without MIDI; playing
+  says what is missing.
 - **Pieces** lists the player's pieces (§6.9): the one played last on top with **Continue**,
   the others below with **Open**, and behind ⋯ on each **Remove**, which asks first. Once
   played, each shows its bar map in small and how many bars are clean. **Add a
@@ -2148,6 +2259,9 @@ count as prompts, a hit being a first-try success (§6.5).
   *Hard to read lately* (§6.8); and the goal line. A page left unfinished isn't counted, and
   ending without a finished one goes back Home. *Find my level* ends in the level it found
   instead. What follows is about Chords and Scales.
+- **Course has no Report.** Its last screen is the chart that was just played with its slips
+  still marked, the count of clean bars, what it means for the next tempo or for solid, the goal
+  line, and *Once more* or *Home* (§6.11).
 - **Session grade** (S–F): the session's first-try accuracy and average
   time-to-correct fed through the §5 chord-score formula — accuracy scaled by
   the speed ramp — mapped to the same letter thresholds as the chord-stats
@@ -2506,6 +2620,11 @@ reads as never having read a page.
 as the wrong notes made together (semitones above the root, right and played) with how often
 and the right answers since. A fixed one is dropped, so it stays small. Absent reads as none.
 
+Course adds one more, without a migration: the place, the lessons watched since then and not
+yet learned, the tempo each rhythm was last played at, and per lesson the first two days it was
+played up to speed. **Lessons and rhythms are saved by id, so an id is never renamed.** An
+unknown one is dropped on load, and the rest is kept. Absent reads as never opened.
+
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands,
 bars, pace and speed picked, its marks, and the keyboard's size. Choices and marks came after
@@ -2589,3 +2708,8 @@ specified in this document — track it separately (e.g. an issue tracker).
    changing chords in time and takes any voicing; this trains the shape, at the player's own
    pace. A switch in free practice was turned down: it would have to switch off the preset's
    voicings, its passes and its grades.
+10. **A course companion** — *resolved: a tab of its own, with rules of its own (§6.11).* The
+    course explains and the app drills, so the app keeps only the order, the page numbers and
+    what is played. Hands are learned one at a time here, where chords elsewhere are played
+    with either: these rhythms are about how the hands share a bar. The player says what they
+    have watched, since the app can't know, and the app decides what to practice from it.

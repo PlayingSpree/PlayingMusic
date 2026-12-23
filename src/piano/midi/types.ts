@@ -11,8 +11,10 @@ export type MidiSupport = 'ok' | 'unsupported' | 'denied'
 
 export type MidiEvent =
   | { kind: 'devicesChanged'; devices: MidiDeviceInfo[] }
-  | { kind: 'noteOn'; note: number; velocity: number }
-  | { kind: 'noteOff'; note: number }
+  // `at` is when the key moved, on performance.now()'s clock; the event itself
+  // comes later when the page is busy. Absent means now.
+  | { kind: 'noteOn'; note: number; velocity: number; at?: number }
+  | { kind: 'noteOff'; note: number; at?: number }
 
 export interface MidiSource {
   init(): Promise<MidiSupport>

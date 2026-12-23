@@ -1,8 +1,9 @@
 // Home (DESIGN.md §2): what belongs to the whole app on top — the build, a
 // waiting update, the goal and streak — then the Chords | Scales | Reading |
-// Pieces | Melodies switch, and under it that one's own Home.
+// Course | Pieces | Melodies switch, and under it that one's own Home.
 
 import { useState, type CSSProperties } from 'react'
+import { CourseHome } from '../piano/components/CourseHome'
 import { DevicePicker } from '../piano/components/DevicePicker'
 import { PianoHome } from '../piano/components/PianoHome'
 import { PiecesHome } from '../piano/components/PiecesHome'
@@ -35,6 +36,7 @@ export function Home({
   onProgress,
   onStartReading,
   onFindLevel,
+  onCourse,
   onPiece,
   onMelodiesPreset,
 }: {
@@ -47,6 +49,7 @@ export function Home({
   onProgress: () => void
   onStartReading: () => void
   onFindLevel: () => void
+  onCourse: () => void
   onPiece: (id: string) => void
   onMelodiesPreset: (id: PresetId) => void
 }) {
@@ -96,6 +99,7 @@ export function Home({
           onProgress={onProgress}
         />
       )}
+      {part === 'course' && <CourseHome onOpen={onCourse} />}
       {part === 'pieces' && <PiecesHome onOpen={onPiece} />}
       {part === 'melodies' && <MelodiesHome onOpen={onMelodiesPreset} />}
     </div>
@@ -205,6 +209,7 @@ const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'chords', label: 'Chords' },
   { id: 'scales', label: 'Scales' },
   { id: 'reading', label: 'Reading' },
+  { id: 'course', label: 'Course' },
   { id: 'pieces', label: 'Pieces' },
   { id: 'melodies', label: 'Melodies' },
 ]

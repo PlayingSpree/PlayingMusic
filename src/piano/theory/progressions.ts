@@ -216,7 +216,7 @@ const minorScale = (key: PitchClass) => ({
   type: getScaleType('natural-minor'),
 })
 
-function keyTonic(key: PitchClass, mode: Mode): NoteSpelling {
+export function keyTonic(key: PitchClass, mode: Mode): NoteSpelling {
   return mode === 'major'
     ? spellMajorKeyTonic(key)
     : spellScaleTonic(minorScale(key))
