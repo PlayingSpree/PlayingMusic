@@ -49,25 +49,32 @@ export class Dealer {
   // prompt is always dealt. The last candidate must not be empty.
   // With `repeats` the same combo may come twice running (§6.7). `name` draws
   // the name a chord is asked by (§3.5) as it joins the queue, so the preview
-  // and the prompt after it say the same one.
+  // and the prompt after it say the same one. `follow` keeps the pool to what
+  // may come after the chords already ahead of it, the current one first (§6.10).
   deal(
     candidates: readonly (readonly Combo[])[],
     repeats = false,
     name: (combo: Combo) => Combo = (combo) => combo,
+    follow: (
+      pool: readonly Combo[],
+      ahead: readonly Combo[],
+    ) => readonly Combo[] = (pool) => pool,
   ): Deal {
     const source = this.#pick(candidates)
-    const fill = (count: number) => {
+    const fill = (count: number, current: readonly Combo[] = []) => {
       const { stats, rng } = this.#deps
-      const queued = this.#queue.length
-      this.#queue = fillQueue(
-        this.#queue,
-        count,
-        source,
-        this.#recentKeys,
-        stats,
-        rng,
-        repeats,
-      ).map((combo, i) => (i < queued ? combo : name(combo)))
+      while (this.#queue.length < count) {
+        const queued = this.#queue.length
+        this.#queue = fillQueue(
+          this.#queue,
+          queued + 1,
+          follow(source, [...current, ...this.#queue]),
+          this.#recentKeys,
+          stats,
+          rng,
+          repeats,
+        ).map((combo, i) => (i < queued ? combo : name(combo)))
+      }
     }
     if (this.#queue.length === 0) fill(1)
     const combo = this.#queue.shift()
@@ -76,7 +83,7 @@ export class Dealer {
     if (combo === undefined) throw new Error('Upcoming queue was empty')
     this.#recentKeys.push(comboKey(combo))
     if (this.#recentKeys.length > RECENT_WINDOW) this.#recentKeys.shift()
-    fill(UPCOMING_COUNT)
+    fill(UPCOMING_COUNT, [combo])
     return { combo, upcoming: [...this.#queue] }
   }
 

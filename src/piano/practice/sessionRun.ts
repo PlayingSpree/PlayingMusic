@@ -78,6 +78,7 @@ export class SessionRun {
   #numeralMixUps: NumeralMixUp[] = []
   #songsFound = 0
   #stepsOpened: string[] = []
+  #farther = 0
   #activeMs = 0
   // `${comboKey}:${grade}` for every climb already announced (§7.3): a grade
   // rides a moving window, so a combo hovering on a cut point re-crosses it
@@ -126,6 +127,11 @@ export class SessionRun {
   noteSongFound(opened: string | null): void {
     this.#songsFound += 1
     if (opened !== null) this.#stepsOpened.push(opened)
+  }
+
+  // A change whose first answer was the right chord farther off (§6.10).
+  noteFarther(): void {
+    this.#farther += 1
   }
 
   // This session's share of active time (§7.2): what a timed length runs
@@ -210,6 +216,7 @@ export class SessionRun {
               mixedUp: topNumeralMixUps(this.#numeralMixUps),
             }
           : null,
+      farther: this.#farther,
       chords: ctx.chords,
       setAside: ctx.setAside,
       goal: ctx.goal,

@@ -113,6 +113,15 @@ function progressionsPlayed(
   return played
 }
 
+// How a Smooth session's changes went at the first try (§6.10), null in every
+// other mode. What isn't in either was a wrong chord. For this Report only.
+export interface ReportSmooth {
+  nearest: number
+  // The right chord, but a shape farther off.
+  farther: number
+  wrong: number
+}
+
 export interface ShakyChord {
   label: string
   misses: number
@@ -209,6 +218,7 @@ export interface SessionReport {
   songsByEar: ReportSongsByEar | null
   // Empty unless a real progression was played.
   progressions: readonly ReportProgression[]
+  smooth: ReportSmooth | null
   suggestion: ReportSuggestion | null
   goal: ReportGoal
 }
@@ -228,6 +238,8 @@ export interface SessionReportInput {
   // Ear only, likewise.
   ear?: ReportEar | null
   songsByEar?: ReportSongsByEar | null
+  // Smooth only: changes that first went to the right chord farther off.
+  farther?: number
   // The session's chords and the preset's benched ones, for the §5.2 offer.
   chords: readonly ReportChord[]
   setAside: readonly { chordKey: string; label: string }[]
@@ -283,10 +295,12 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
 
   // Still shaky: chords with ≥ 1 missed prompt this session, most misses first.
   // Counted by record, since one chord may be asked by two names (§3.5); its
-  // line takes the first it was missed by.
+  // line takes the first it was missed by. A smooth change is counted by both
+  // its chords (§6.10).
   const missesByKey = new Map<string, ShakyChord>()
-  for (const { key, label, outcome } of input.events) {
+  for (const { key: to, from, label, outcome } of input.events) {
     if (outcome !== 'missed') continue
+    const key = from === undefined ? to : `${from} ${to}`
     const misses = (missesByKey.get(key)?.misses ?? 0) + 1
     missesByKey.set(key, {
       label: missesByKey.get(key)?.label ?? label,
@@ -314,6 +328,14 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
     ear: MODE_POLICY[input.mode].byEar ? (input.ear ?? null) : null,
     songsByEar: input.songsByEar ?? null,
     progressions: progressionsPlayed(input.events),
+    smooth: MODE_POLICY[input.mode].smooth
+      ? {
+          nearest: summary.firstTrySuccesses,
+          farther: input.farther ?? 0,
+          wrong:
+            recordedPrompts - summary.firstTrySuccesses - (input.farther ?? 0),
+        }
+      : null,
     suggestion: pickSuggestion(input.mode, grade, input.chords, input.setAside),
     goal: input.goal,
   }

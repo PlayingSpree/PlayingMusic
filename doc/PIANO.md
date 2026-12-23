@@ -36,7 +36,8 @@ this side. Version numbers below are PlayingChord's own, in
   unlock gate and its narrows, to a chosen length) — and **Song**
   (a real progression in a key, or 2–4 random chords from the active preset's pool, looped
   to a metronome — the bar boundary judges, not the player's success; §6.5) — and **Ear** (a passed chord is
-  played, not named, and the player plays it back; §6.7). Free practice keeps a
+  played, not named, and the player plays it back; §6.7) — and **Smooth** (each passed
+  chord in the inversion nearest to the last; §6.10). Free practice keeps a
   **worst chords only** toggle (replacing the old review mode) — plus subtle
   miss-weighting always.
 - **Chord unlocking**: flashcard-style progression per preset — start with 3 chords,
@@ -267,9 +268,10 @@ the slower one comes up more.
 - **A voicing one hand can't hold has no hand**, and is asked once whatever the setting
   says: a pattern, which spells out both hands already, a rule wider than an octave
   (`open`), and a chord of more than five notes.
-- **Learn, Free and Daily ask for the hand; Song and the two by ear don't.** In a song
+- **Learn, Free and Daily ask for the hand; Song, the two by ear and Smooth don't.** In a song
   the hands share the work, so a hand picked for a drill would file its bars wrongly (§6.5).
-  Ear and Songs by ear are about the sound. All three record as they do on Any.
+  Ear and Songs by ear are about the sound, and Smooth is about the shape (§6.10). All four
+  record as they do on Any.
 
 ### 3.4 Prompt (what the user is asked to play)
 
@@ -313,7 +315,8 @@ carry (the third of B major is D♯, not E♭). A small spelling module in `theo
     lists, where a chord missed under both names has one line, by the first. Anywhere a chord is
     listed as an item rather than asked (In play, unlocks, the learn set, stats), it has
     its usual name.
-  - It holds where chords are asked one at a time by name: Learn, free practice and Daily.
+  - It holds where chords are asked one at a time by name: Learn, free practice, Daily and
+    **Smooth**, whose chain is no progression in a key (§6.10).
     A **diatonic** preset's own sessions keep the key's names, and **scales** theirs
     (§3.6), since there the key decides. **Song** keeps the usual names, as neighbours in
     one progression shouldn't be spelled from different keys. **Ear** does too: the name is
@@ -606,6 +609,8 @@ move *everything*, stats included, use the full backup instead (§8).
   outlives the Report.
 - **Ear** draws the preset's passed chords that share a bass note, weighted by their
   results by ear, and records under those alone (§6.7).
+- **Smooth** draws its passed chords of up to four notes, weighted by their results there,
+  and records under those alone (§6.10).
 - **Song mode** generates differently: it builds a whole *progression* up front rather
   than dealing from the weighted queue (§6.5). Its bar results do feed the per-combo
   stats, so Song-mode misses raise those combos' weights in Practice.
@@ -657,9 +662,9 @@ items at a time, flashcard-style, instead of the whole pool at once:
   the preset deals are folded: of the hands, those its hand setting deals (§3.3, §3.6). Passing is a **latch** —
   an item whose grade later falls back to F stays passed and its unlock stays
   open, since the unlock queue is a ratchet and the live grade is reported
-  elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear and daily
+  elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear, Smooth and daily
   practice never pass anything — the first two record no self-paced outcome, and
-  the others deal only items that are passed already (§5.3, §6.7).
+  the others deal only items that are passed already (§5.3, §6.7, §6.10).
 - **Each pass unlocks the next item.** The **learning window** (setting *New
   items at once*, 1–5, default **3**) is how many unlocked items wait on their
   pass at once; whenever fewer are waiting, the next items in the unlock order
@@ -915,7 +920,8 @@ lifecycle per prompt. It judges the *set* of held notes, so it serves chords and
 
 1. **Arm:** an attempt arms only once the prompt is displayed **and** all keys are
    released. Notes still held from the previous prompt are never judged against the new
-   one.
+   one. Smooth alone lets the notes both chords have stay down, here and after a miss
+   (§6.10).
 2. **Evaluate on every held-set change:**
    - Held set **satisfies the rule** (§6.3) → **correct** ✔: the rep is recorded
      there and then, and the flash + reaction time + optional chime show what it
@@ -1483,6 +1489,66 @@ VexFlow (§2), but laying out any score there is takes a program of its own. It 
 fetched when the tab is opened. What it knows is read out once into a plain list of notes, so
 nothing else depends on it.
 
+### 6.10 Smooth changes
+
+Smooth trains getting **from one chord to the nearest inversion of the next**, so the hand
+barely moves. It is a chain: the shape just played is where the next change starts, so every
+chord is both an answer and the next question.
+
+**What nearest means** (`theory/nearest.ts`). A **shape** is an inversion as one hand plays
+it: every note of the chord once, within an octave. The nearest is the one the fingers
+travel least to: pair the notes of the two shapes from the bottom up, and add up the
+semitones each one moves.
+
+- **A note both chords have stays where it is** because that costs nothing. It is not the
+  rule: every inversion can keep it, on one finger or another.
+- **Two shapes can be as near**, and either is right. That is anything within 2 semitones of
+  the least, all fingers together, which no hand feels. After a whole step or a tritone there
+  are nearly always two, one up and one down. Between other triads there is mostly one, and the
+  rest are clearly farther.
+- **Between chords of three and four notes** one finger's note splits in two, or two join.
+- Round the circle of fifths the nearest shapes go root, 2nd inversion, 1st inversion, and
+  climb. Holding the hand in place with **two shapes in turn**, as the course's drills do, takes
+  the nearest shape and the next nearest alternately. So those drills name the shape they ask;
+  the rule alone doesn't produce them.
+
+**What it deals.** The selected preset's **passed** chords (§5.1), set-aside ones left out,
+of three or four notes; whatever voicings the preset lists, each chord comes once. A chord not
+yet known by name can't be the easy half of the question. It needs three of them, and
+otherwise its chip is dimmed and the line under it says why, as for Ear.
+
+- Never the notes already under the hand, so C maj6 isn't followed by A min7.
+- Chords that could carry the middle of the hand more than a fifth from where the chain began
+  wait their turn, whichever of two near shapes the player takes. Where that is, is the
+  player's choice, so it works for either hand. With only three or four chords there may be
+  nothing else to turn to, and two of them take over for a while.
+- Not in Daily, not on the Scales side, and no *worst chords only*.
+
+**One change.** The first chord may be any shape. It only places the hand, so it isn't
+timed, counted or recorded, and there is no *Ready?* panel before it. From then on the card
+says *from C maj, in the nearest shape*, and **the keys last played stay marked** on the
+keyboard. They are the question; the answer isn't shown, so the staff stays off.
+
+- **Right** is the chord in a nearest shape. With *Allow octave doubling* on, chord notes may
+  lie below it, as a left hand's bass does.
+- **The notes both chords have may stay down** from one chord to the next, and from one try to
+  the next. The others have to come up. Notes only kept down are never judged wrong, however
+  many there are.
+- **The right chord in a farther shape** is asked again, but isn't called wrong: the pill is
+  amber and says a nearer shape is there. It does cost the first try. Letting it pass with a
+  remark was turned down: the remark is gone in under a second, and the smooth change is never
+  played. It is judged as a stall (§6.2), since a bass may go down before the shape does.
+- **A wrong chord** gets the marks it gets by name, and the 3rd miss shows the shape (§6.4).
+- **Once shown, the shape counts in any octave**, and the chain goes on from there. The keyboard
+  may end before the keys asked for, and nothing says where it does.
+- After a pause the hand has left the keys, so the chain starts over.
+
+**Results are kept apart** (§8), as by ear: Home's letters and the rest of Progress are for
+chords by name. They are kept per chord **reached**; a record per pair of chords would be
+hundreds, each played once. Every grade second counts **double** (§7.5), since the shape has to
+be found as well as the chord. Smooth passes and unlocks nothing, and neither adds to nor
+breaks the combo streak. Its minutes count toward the daily goal.
+
 ---
 
 ## 7. UI / Screens
@@ -1505,7 +1571,8 @@ screens, rather than restated as a condition at each point. Choosing which engin
 drives a session — Song's clock (§6.5) beside the self-paced attempt machine
 (§6.2) — is not among them; that is a fork, not a trait, and it names Song
 outright. The same holds for scale runs (§6.6) and chords by ear (§6.7): which machine
-judges a prompt follows from the prompt, not from the mode.
+judges a prompt follows from the prompt, not from the mode. So does what answers a smooth
+change (§6.10), which the attempt machine judges like any chord.
 
 **Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
 no sheet, mode or preset. **Pieces** has a Stage and no Report (§6.9). The rest of this
@@ -1567,8 +1634,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   pick every letter goes at once, which reads as progress lost. Where no chord of the preset
   is asked of a hand, neither shows.
   Then the **mode selector** (Learn /
-  Free / Song / Ear / Songs by ear — the Scales side has neither Song, which drills chord
-  transitions, §6.5, nor the two by ear, §6.7)
+  Free / Song / Ear / Songs by ear / Smooth — the Scales side has only the first two, as the
+  others are about chords, §6.5, §6.7, §6.10)
   — configuration only, like everything else outside a session
   (§7.2). With Song selected, a line under it says what will play, since a real
   progression has nothing to do with the preset above: *I V vi IV in C major · on to G
@@ -1621,8 +1688,8 @@ session config, so they take effect as they're set.
 
 - **Preset**: the same picker as the Continue card — the switched-to side's
   presets only (§7.1).
-- **Mode**: Learn / Free / Song / Ear / Songs by ear, segmented (only the first two on the Scales side). Daily
-  isn't drafted here: it has no preset and its one setting, the cap, is a
+- **Mode**: Learn / Free / Song / Ear / Songs by ear / Smooth, segmented (only the first two on the
+  Scales side). Daily isn't drafted here: it has no preset and its one setting, the cap, is a
   standing preference in Settings, so Home starts it from its own card (§7.1).
   Opened over a daily session, the sheet drafts Free.
   Each mode's sub-settings
@@ -1631,9 +1698,9 @@ session config, so they take effect as they're set.
   keys* / *Tempo* / *Show example*, with *Chords per progression* in the key rows' place
   for random chords. Under *Play*, *+ Your own* and *✎ Edit* put the editor for a
   progression of the player's own (§6.5) in the sheet's place, which the drafted picks wait
-  behind. Ear has none, only its line of what it will play
-  (§6.7); **Start** is unavailable while it can't run. Songs by ear has *Songs with*, a chip
-  per step, saved as it is picked.
+  behind. Ear and Smooth have none, only their line of what they
+  will play (§6.7, §6.10); **Start** is unavailable while they can't run. Songs by ear has
+  *Songs with*, a chip per step, saved as it is picked.
   Learn and Free have a *Hand* row (Any / RH / LH / Both, §3.3), with a line on what the
   pick means once it isn't Any, or that the preset's chords take both hands.
   On the Scales side a *Hand* row (RH / LH / Both) and a *Show fingering* toggle
@@ -1654,7 +1721,8 @@ session config, so they take effect as they're set.
   reads as neither. Switching unit keeps ∞ but not a number — 20 prompts is not
   20 minutes. Minutes count **active** time (§7.6), so a session can't run out
   while nobody is playing, and a length is only ever checked between prompts, so
-  it never cuts a rep off mid-attempt. Songs by ear counts chords and plays the song out. Applies to free practice and both modes by ear, which
+  it never cuts a rep off mid-attempt. Songs by ear counts chords and plays the song out.
+  Applies to free practice, both modes by ear and Smooth, which
   show the count on the Stage (§7.3); it is hidden in Song, which runs until
   ended, and in Learn, which runs until its set is rehearsed (§5.4); Daily,
   which runs to its own persisted cap (§5.3), isn't drafted here at all. The minute
@@ -1786,6 +1854,8 @@ counts a new progression in).
     hit/miss icon stamped on each chip as its bar completes. The current chord's name
     stays the large primary prompt as usual. The staff stands beside the chips where
     there is room, so that the keyboard with its example stays on the screen.
+  - **Smooth**: free practice's screen with the last shape marked on the keyboard and no
+    staff (§6.10). Runs to the session length, like Free.
   - **Ear**: the bass and a hidden type, no staff and nothing upcoming (§6.7). Runs
     to the session length, like Free.
   - **Songs by ear**: the key, what is known of the chord being looked for (*?*, *C ?*), and the
@@ -1929,7 +1999,8 @@ count as prompts, a hit being a first-try success (§6.5).
   baselines and **Total prompts** are that kind's — a scale session is measured
   against scale days, never against a chord average it could not be compared
   with; **Total time** is shared, like the goal it feeds. An Ear session is likewise
-  measured against earlier Ear days alone, and its **Total prompts** are Ear's.
+  measured against earlier Ear days alone, and its **Total prompts** are Ear's. The same
+  goes for Smooth.
 - **Unlock banner**: when the session unlocked chords — names them and shows
   pool progress toward the next unlock (§5.1).
 - **Chords passed** this session (§5.1 passes) and **Still shaky** — chords
@@ -1953,6 +2024,11 @@ count as prompts, a hit being a first-try success (§6.5).
   progression, since Song passes nothing: the progression, and for each key played how
   many changes landed (*G major 13 of 16*). Not saved, like Ear's two above. *Still shaky*
   stays, its chords named by the key.
+- **First answers** and **Changes to go over** take them after a **Smooth** session (§6.10). The
+  first counts what each change's first answer was: the nearest shape, the right chord farther
+  off, or a wrong chord. Knowing the chord but not its inversions and not knowing the chord
+  need different practice. The second names the changes that took more than one try, both
+  chords of each (*C maj → A min*), as the chord alone isn't what was shaky.
 - **Set-aside offer** (§5.2): a card in the flow — not a modal over it — when
   the session graded **F** *and* some chord it played is **currently** graded F
   too, naming the one missed most and offering to set it aside. Both halves
@@ -2043,8 +2119,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
     grade multiplier (§3.6): a one-octave scale run is S ≤ 2 s … D ≤ 10 s. The letter
     means the same across kinds — a fixed share of the drill per letter — rather
     than the same number of seconds.
-  - **Chords by ear** (§6.7) double every second. Their letters show only in an Ear
-    session's Report.
+  - **Chords by ear** (§6.7) and **smooth changes** (§6.10) double every second. Their
+    letters show only in their own sessions' Reports.
   - So an **S means flawless and inside a second** — the top of the scale is
     literal and deliberately hard, with A as the ordinary "doing well" letter.
     §5's no-history baseline sits at that same top score (an untouched combo is
@@ -2196,6 +2272,9 @@ none, again without a migration. A broken one is dropped whole and the rest stay
 one is an id among Song's settings; when it is gone, Song plays the default. They are in the
 full backup, not in the presets' export file.
 
+Smooth extends them the same way: an `n:` prefix on the chord's key, always with the `any`
+voicing, and an optional **`smooth`** bucket on the daily record.
+
 Reading (app version 1.4.0) adds one field of its own, again without a migration: the level
 and length last picked, the three switches and the tempo, the last five grades at this level, and
 per day and level the sums its figures come from (pages, spots, right, judged for rhythm, in
@@ -2280,3 +2359,7 @@ specified in this document — track it separately (e.g. an issue tracker).
    what every notation program writes. No letter grade, because a piece isn't sampled like a
    chord or a page: it is played until it goes well, and the player hears when that is. It
    stays out of Daily, which deals what was passed, and nothing here is passed.
+9. **Smooth changes** — *resolved: a mode of the Chords side, as a chain (§6.10).* Song trains
+   changing chords in time and takes any voicing; this trains the shape, at the player's own
+   pace. A switch in free practice was turned down: it would have to switch off the preset's
+   voicings, its passes and its grades.

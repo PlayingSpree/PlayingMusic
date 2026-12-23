@@ -36,7 +36,7 @@ describe('exportBackupJson / parseBackup (§8)', () => {
     expect(result.exportedAt).toBe('2026-10-04T09:30:00.000Z')
   })
 
-  it('keeps ear results, and reads a file from before them as none', () => {
+  it('keeps ear and smooth results, and reads a file from before them as none', () => {
     const plain = sampleState()
     const day = plain.dailyRecords['2026-10-01']!
     const ear = {
@@ -54,8 +54,14 @@ describe('exportBackupJson / parseBackup (§8)', () => {
           recentOutcomes: ['first-try'],
           timeToCorrectMs: [2_000],
         },
+        'n:0:maj:any': {
+          attempts: 1,
+          firstTrySuccesses: 0,
+          recentOutcomes: ['missed'],
+          timeToCorrectMs: [3_000],
+        },
       },
-      dailyRecords: { '2026-10-01': { ...day, ear } },
+      dailyRecords: { '2026-10-01': { ...day, ear, smooth: ear } },
     }
     const read = (state: PersistedState) => {
       const result = parseBackup(exportBackupJson(state, new Date()))
@@ -63,6 +69,7 @@ describe('exportBackupJson / parseBackup (§8)', () => {
     }
     expect(read(heard)).toEqual(heard)
     expect(read(plain)?.dailyRecords['2026-10-01']).not.toHaveProperty('ear')
+    expect(read(plain)?.dailyRecords['2026-10-01']).not.toHaveProperty('smooth')
   })
 
   it('rejects junk, wrong kinds, a library file, and missing versions', () => {

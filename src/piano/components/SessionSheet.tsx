@@ -31,6 +31,7 @@ import {
 } from '../theory'
 import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
 import { EarLine } from './EarLine'
+import { SmoothLine } from './SmoothLine'
 import { MODE_LABELS } from './modes'
 import { ChordHandChips, FingeringToggle, ScaleHandChips } from './HandControls'
 import { ProgressionEditor } from './ProgressionEditor'
@@ -147,16 +148,17 @@ export function SessionSheet({
 
   // The learn loop needs something to finish (§5.4); an empty set would end
   // the session on its first rep.
-  // Ear needs two passed chords on one bass note (§6.7). Asked of the drafted
-  // preset; its chip dims when it can't run, and still opens to say why.
-  const earReady = useMemo(
-    () =>
-      resolveAppPool(draft.presetId, draft.diatonicKey).ear.blocked === null,
+  // Ear and Smooth need enough passed chords of the right kind (§6.7, §6.10).
+  // Asked of the drafted preset; a chip dims when its mode can't run, and still
+  // opens to say why.
+  const draftPool = useMemo(
+    () => resolveAppPool(draft.presetId, draft.diatonicKey),
     [draft.presetId, draft.diatonicKey],
   )
-  const { hasLearnLoop, byEar } = MODE_POLICY[draft.mode]
+  const { hasLearnLoop, byEar, smooth } = MODE_POLICY[draft.mode]
   const startable =
-    (!hasLearnLoop || draft.learnSelection.length > 0) && (!byEar || earReady)
+    (!hasLearnLoop || draft.learnSelection.length > 0) &&
+    draftPool.canRun(draft.mode)
 
   const activePreset = presets.find((p) => p.id === draft.presetId)
 
@@ -239,11 +241,11 @@ export function SessionSheet({
                     type="button"
                     onClick={() => patch({ mode: id })}
                     className={cx(
-                      'flex-auto whitespace-nowrap px-1.5 py-2.5 text-[13px] transition-colors',
+                      'grow basis-1/4 whitespace-nowrap px-1.5 py-2.5 text-[13px] transition-colors',
                       draft.mode === id
                         ? 'bg-primary font-extrabold text-primary-ink'
                         : 'font-semibold text-ink-muted hover:text-ink-soft',
-                      MODE_POLICY[id].byEar && !earReady && 'opacity-50',
+                      !draftPool.canRun(id) && 'opacity-50',
                     )}
                   >
                     {MODE_LABELS[id]}
@@ -278,6 +280,14 @@ export function SessionSheet({
                   />
                 </p>
               )}
+              {smooth && (
+                <p className="mt-1 text-[13px] text-ink-muted">
+                  <SmoothLine
+                    presetId={draft.presetId}
+                    diatonicKey={draft.diatonicKey}
+                  />
+                </p>
+              )}
               {/* The hand chords are asked of (§3.3), in the modes that ask one. */}
               {side === 'chords' && MODE_POLICY[draft.mode].asksHand && (
                 <ChordHandRow
@@ -301,8 +311,8 @@ export function SessionSheet({
             </div>
 
             {/* Song runs until ended and Learn runs until its set is rehearsed
-            (§5.4), so the length is for free practice and Ear — the modes
-            that draft one, per the policy. */}
+            (§5.4), so the length is for free practice, the modes
+            by ear and Smooth — those that draft one, per the policy. */}
             {MODE_POLICY[draft.mode].length === 'drafted' && (
               <div className="flex flex-col gap-1.5">
                 <SectionLabel>Length</SectionLabel>

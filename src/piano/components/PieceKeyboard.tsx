@@ -32,6 +32,7 @@ export function PieceKeyboard({ session }: { session: PieceSession }) {
             spot !== undefined && follow.slips >= SHOW_KEYS_AFTER
               ? new Set(spotKeys(spot))
               : NO_NOTES,
+          from: NO_NOTES,
         }}
       />
     </div>

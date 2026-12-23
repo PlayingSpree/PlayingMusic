@@ -26,6 +26,7 @@ import {
 //
 // `ear` marks a chord dealt by ear (§6.7): heard rather than named, so it is
 // a combo of its own beside the one played by name, as a hand is for a scale.
+// `smooth` marks one asked in its nearest inversion (§6.10), a third.
 //
 // `hand` is the hand the player declared for it (§3.3), as a run's is. Absent
 // is no hand said, as on every record from before chords had one.
@@ -38,6 +39,7 @@ export interface ChordCombo {
   typeId: ChordTypeId
   voicingId: string
   ear?: true
+  smooth?: true
   hand?: Hand
   rootName?: NoteSpelling
 }
@@ -70,17 +72,24 @@ export function comboKeySide(key: string): Side {
 }
 
 // Where a day's results are counted (§8): each side's own, and chords and songs
-// by ear apart from chords by name, since they measure different things.
-export type StatBucket = Side | 'ear' | 'songsByEar'
+// by ear and smooth changes apart from chords by name, since each measures
+// something else.
+export type StatBucket = Side | 'ear' | 'songsByEar' | 'smooth'
 
 export function comboKeyBucket(key: string): StatBucket {
-  return isEarKey(key) ? 'ear' : comboKeySide(key)
+  if (isEarKey(key)) return 'ear'
+  return isSmoothKey(key) ? 'smooth' : comboKeySide(key)
 }
 
 const EAR_PREFIX = 'e:'
+const SMOOTH_PREFIX = 'n:'
 
 export function isEarKey(key: string): boolean {
   return key.startsWith(EAR_PREFIX)
+}
+
+export function isSmoothKey(key: string): boolean {
+  return key.startsWith(SMOOTH_PREFIX)
 }
 
 // The hand a shape is played with, given the one declared: a run takes it,
@@ -133,9 +142,10 @@ export function comboKey(combo: Combo): string {
     const base = `s:${combo.root}:${combo.scaleTypeId}:${combo.shapeId}`
     return combo.hand === 'lh' ? `${base}:lh` : base
   }
-  // By ear is a prefix rather than a suffix: a voicing id may hold colons.
+  // A prefix rather than a suffix: a voicing id may hold colons.
   const base = `${combo.root}:${combo.typeId}:${combo.voicingId}`
   if (combo.ear) return EAR_PREFIX + base
+  if (combo.smooth) return SMOOTH_PREFIX + base
   // Likewise a hand; without one, the key is the one chords always had.
   return combo.hand ? `${combo.hand}:${base}` : base
 }
@@ -189,9 +199,11 @@ export function parseComboKey(
     return comboKey(combo) === key ? combo : null
   }
   const ear = isEarKey(key)
-  const [rootPart, typeId, ...voicingParts] = (
-    ear ? key.slice(EAR_PREFIX.length) : key
-  ).split(':')
+  const smooth = isSmoothKey(key)
+  const prefix = ear ? EAR_PREFIX : smooth ? SMOOTH_PREFIX : ''
+  const [rootPart, typeId, ...voicingParts] = key
+    .slice(prefix.length)
+    .split(':')
   const voicingId = voicingParts.join(':')
   const root = parseRoot(rootPart)
   if (root === null || !typeId || voicingId === '') return null
@@ -203,5 +215,6 @@ export function parseComboKey(
     typeId: typeId as ChordTypeId,
     voicingId,
     ...(ear ? { ear } : {}),
+    ...(smooth ? { smooth } : {}),
   }
 }

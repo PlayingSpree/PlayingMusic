@@ -673,6 +673,12 @@ describe('scales in the v2 schema (§8)', () => {
     const garbled = sanitizeDailyRecords({ x: { ...day, scales, ear: 7 } })
     expect(garbled[day.date]).toEqual(records[day.date])
     expect(dailyCounts(garbled[day.date], 'ear').prompts).toBe(0)
+    // Smooth's too (§6.10).
+    const moved = sanitizeDailyRecords({ x: { ...day, smooth: scales } })
+    expect(dailyCounts(moved[day.date], 'smooth')).toEqual(scales)
+    expect(sanitizeDailyRecords({ x: { ...day, smooth: 'x' } })).toEqual(
+      sanitizeDailyRecords({ x: day }),
+    )
     expect(dailyCounts(records[day.date], 'scales')).toEqual(scales)
     expect(dailyCounts(records[day.date], 'chords')).toEqual({
       prompts: 20,

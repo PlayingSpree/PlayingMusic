@@ -18,6 +18,7 @@ import {
   type VoicingRule,
 } from '../theory'
 import type { EarPart } from './ear'
+import type { SmoothPart } from './smooth'
 import {
   isScaleCombo,
   type ChordCombo,
@@ -44,6 +45,8 @@ export interface ChordPrompt {
   hand?: Hand
   // Set when the chord is asked by ear (§6.7).
   ear?: EarPart
+  // Set when it is asked from the shape just played (§6.10).
+  smooth?: SmoothPart
 }
 
 // A scale prompt (§3.6): the scale, the shape it is played in, the hand a run

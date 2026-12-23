@@ -2,7 +2,7 @@
 
 What's next, in order. Open tasks live in TickTick; this is the shape of the road.
 
-1. **Smooth chord changes** — from one chord to the nearest inversion of the next.
+Nothing is waiting in line: what was here is built.
 
 ## Under way
 

@@ -25,10 +25,14 @@ export type Hint =
   // All played keys are chord tones — say what failed instead.
   | { kind: 'constraint'; text: string }
   // Overlay the prompt's example voicing (and the staff, once it exists). By
-  // ear it still says what was played, when that was a chord (§6.7).
-  | { kind: 'reveal'; notes: number[]; played?: string }
+  // ear it still says what was played, when that was a chord (§6.7), and in
+  // Smooth that it was the right one (§6.10).
+  | { kind: 'reveal'; notes: number[]; played?: string; farther?: true }
   // By ear: the chord that was played instead, null when it was none (§6.7).
   | { kind: 'played'; name: string | null }
+  // The right chord, but not in a shape that was asked (§6.10): short of right
+  // rather than wrong.
+  | { kind: 'farther'; text: string }
 
 // Held keys whose pitch class isn't in the chord, ascending. The wrong-keys
 // stage of computeHint, and Song mode's always-on marking (§6.5) — advisory

@@ -113,6 +113,8 @@ describe('comboKeySide (§8)', () => {
   it('counts chords by ear apart from the chords side they are played on', () => {
     expect(comboKeySide('e:0:maj:any')).toBe('chords')
     expect(comboKeyBucket('e:0:maj:any')).toBe('ear')
+    expect(comboKeySide('n:0:maj:any')).toBe('chords')
+    expect(comboKeyBucket('n:0:maj:any')).toBe('smooth')
     expect(comboKeyBucket('0:maj:any')).toBe('chords')
     expect(comboKeyBucket('s:0:major:up-1')).toBe('scales')
   })
@@ -183,6 +185,12 @@ describe('ear keys (§6.7)', () => {
     expect(comboKey(heard)).toBe('e:0:min7:any')
     expect(parseComboKey('e:0:min7:any')).toEqual(heard)
     expect(parseComboKey('0:min7:any')).toEqual(byName)
+    // A smooth change is a third (§6.10).
+    const smooth: Combo = { ...byName, smooth: true }
+    expect(comboKey(smooth)).toBe('n:0:min7:any')
+    expect(parseComboKey('n:0:min7:any')).toEqual(smooth)
+    expect(comboKey({ ...smooth, hand: 'lh' })).toBe('n:0:min7:any')
+    expect(parseComboKey('lh:n:0:min7:any')).toBeNull()
   })
 
   it('keep a custom voicing id with colons whole', () => {

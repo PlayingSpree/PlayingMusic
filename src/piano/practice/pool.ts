@@ -61,6 +61,7 @@ import {
 } from './prompts'
 import { passedChordKeys } from './daily'
 import { byEar, earOffer, type EarOffer } from './ear'
+import { smoothOffer, type SmoothOffer } from './smooth'
 import { inversionName, soundsOnOneBass, type EarSample } from './earSounds'
 import { songChordLabel } from './song'
 import {
@@ -74,7 +75,7 @@ import {
 } from './stats'
 import type { Rng } from './generator'
 import type { ReportChord } from './report'
-import type { SessionEvent } from './session'
+import { MODE_POLICY, type SessionEvent, type SessionMode } from './session'
 import {
   chordRootNames,
   getChordType,
@@ -140,6 +141,7 @@ export class Pool {
   // every prompt — the whole reason a progress change builds a new Pool.
   #inPlay: readonly Combo[] | null = null
   #ear: EarOffer | null = null
+  #smooth: SmoothOffer | null = null
 
   constructor(parts: PoolParts) {
     this.preset = parts.preset
@@ -246,6 +248,26 @@ export class Pool {
       this.#voicings,
     )
     return this.#ear
+  }
+
+  // What Smooth deals from this pool (§6.10), or why it can't: the passed chords
+  // one hand can hold.
+  get smooth(): SmoothOffer {
+    this.#smooth ??= smoothOffer(
+      this.combos,
+      passedChordKeys(this.chordOrder, this.progressRecord),
+    )
+    return this.#smooth
+  }
+
+  // Has this mode anything to deal from this pool? Ear and Smooth draw on what
+  // is passed; every other mode always has.
+  canRun(mode: SessionMode): boolean {
+    const { byEar: ear, smooth } = MODE_POLICY[mode]
+    return (
+      (!ear || this.ear.blocked === null) &&
+      (!smooth || this.smooth.blocked === null)
+    )
   }
 
   // What Ear would deal, each sound once on one bass note: the Ready? panel's

@@ -130,7 +130,8 @@ export function ProgressView({
           r.prompts > 0 ||
           r.activeMinutes > 0 ||
           dailyCounts(r, 'scales').prompts > 0 ||
-          dailyCounts(r, 'ear').prompts > 0,
+          dailyCounts(r, 'ear').prompts > 0 ||
+          dailyCounts(r, 'smooth').prompts > 0,
       ).length,
       totalPrompts: Object.values(sideRecords).reduce(
         (sum, r) => sum + r.prompts,

@@ -14,13 +14,15 @@ import {
 // On-screen keyboard (~3 octaves, PIANO.md §7) showing currently held notes
 // live, plus the §6.4 hint overlays. Every state pairs color with a shape:
 // held = filled dot, wrong = ✕, expected (reveal) = hollow ring, and for a
-// scale run (§6.6) played-so-far = ✓ and Learn's next key = ▲. A shown run's
-// thumb keys also carry a `1` above whichever of those they show.
+// scale run (§6.6) played-so-far = ✓ and Learn's next key = ▲. In Smooth
+// (§6.10) the keys to move from = a bar. A shown run's thumb keys also carry a
+// `1` above whichever of those they show.
 // Wrong marks win over held (the offending keys are usually still down when
 // the miss latches); a revealed key that gets played shows as plain held —
 // visible progress through the example voicing. On a run, Learn's next key
 // wins over the notes already played, which an up-and-down run revisits.
-type KeyState = 'idle' | 'held' | 'wrong' | 'next' | 'done' | 'expected'
+type KeyState =
+  'idle' | 'held' | 'wrong' | 'next' | 'done' | 'expected' | 'from'
 
 interface Marks {
   held: ReadonlySet<number>
@@ -28,6 +30,7 @@ interface Marks {
   next: ReadonlySet<number>
   done: ReadonlySet<number>
   expected: ReadonlySet<number>
+  from: ReadonlySet<number>
 }
 
 function keyState(midi: number, marks: Marks): KeyState {
@@ -36,6 +39,7 @@ function keyState(midi: number, marks: Marks): KeyState {
   if (marks.next.has(midi)) return 'next'
   if (marks.done.has(midi)) return 'done'
   if (marks.expected.has(midi)) return 'expected'
+  if (marks.from.has(midi)) return 'from'
   return 'idle'
 }
 
@@ -56,6 +60,11 @@ function foldOffset(notes: readonly number[], { low, high }: Range): number {
   while (min + offset < low) offset += 12
   while (max + offset > high && min + offset - 12 >= low) offset -= 12
   return offset
+}
+
+// The octaves that bring this height into the middle one of the drawn range.
+function centring(height: number, { low, high }: Range): number {
+  return Math.round(((low + high) / 2 - height) / 12) * 12
 }
 
 // A shape wider than the drawn range can't fully fit even after the shift;
@@ -119,6 +128,7 @@ export function KeyboardView() {
       next: learn && next !== undefined ? new Set([next]) : NO_NOTES,
       done: new Set(runNotes.slice(0, run.played)),
       expected,
+      from: NO_NOTES,
     }
     // Thumb marks ride the answer overlay (§6.6): the whole run in Learn, the
     // rest of it after a reveal, and nothing before — they would give away
@@ -142,6 +152,24 @@ export function KeyboardView() {
     return <Keys range={range} marks={marks} thumbs={thumbs} />
   }
 
+  // A Smooth chain (§6.10) is drawn at one height from start to end, with the
+  // place it began in the middle: it moves key by key, so nothing may jump an
+  // octave on its own.
+  const chain = prompt?.kind === 'chord' ? prompt.smooth?.from : null
+  if (chain) {
+    const offset = centring(chain.home, range)
+    const shifted = (notes: readonly number[]) => foldSet(notes, offset, range)
+    const marks: Marks = {
+      held: shifted([...heldNotes]),
+      wrong: shifted(wrongNotes),
+      next: NO_NOTES,
+      done: NO_NOTES,
+      expected: hint?.kind === 'reveal' ? shifted(hint.notes) : NO_NOTES,
+      from: shifted(chain.notes),
+    }
+    return <Keys range={range} marks={marks} thumbs={NO_NOTES} />
+  }
+
   // Learn mode shows the example voicing from the start (§7) — the same
   // overlay Practice earns at the miss-3 reveal (§6.4). Song mode overlays
   // each bar's example too while its show-example setting is on (§6.5).
@@ -161,6 +189,7 @@ export function KeyboardView() {
     next: NO_NOTES,
     done: NO_NOTES,
     expected,
+    from: NO_NOTES,
   }
   return <Keys range={range} marks={marks} thumbs={NO_NOTES} />
 }
@@ -214,7 +243,8 @@ export function Keys({
 
 // Prototype key colors (§7.3): a warm off-white bed, green held, red wrong,
 // pale-green expected; a run's played notes a muted green and Learn's next
-// key sky, the expected-key accent the staff uses too. Feedback never rides
+// key sky, the expected-key accent the staff uses too; violet for the keys a
+// smooth change starts from. Feedback never rides
 // on color alone — each state also carries a mark (dot / ✕ / ring / ✓ / ▲).
 // The thumb `1` is fingering, not a state, so it stacks over the mark.
 const KEY_BG = {
@@ -225,6 +255,7 @@ const KEY_BG = {
     next: 'bg-[#7dd3fc]',
     done: 'bg-[#c3dfb0]',
     expected: 'bg-[#d9f2c4]',
+    from: 'bg-[#b9b4e8]',
   },
   black: {
     idle: 'bg-track',
@@ -233,6 +264,7 @@ const KEY_BG = {
     next: 'bg-[#0369a1]',
     done: 'bg-[#3d5a2b]',
     expected: 'bg-[#41682a]',
+    from: 'bg-[#6660ab]',
   },
 } as const
 
@@ -280,6 +312,11 @@ function Key({
       {state === 'wrong' && <span className={text}>✕</span>}
       {state === 'done' && <span className={text}>✓</span>}
       {state === 'next' && <span className={text}>▲</span>}
+      {state === 'from' && (
+        <span
+          className={`block h-1 w-3 rounded-full ${onWhite ? 'bg-slate-900' : 'bg-slate-100'}`}
+        />
+      )}
       {state === 'expected' && (
         <span
           className={`block h-2 w-2 rounded-full border-2 ${onWhite ? 'border-slate-900' : 'border-slate-100'}`}

@@ -8,6 +8,7 @@ import {
   type ComboGrade,
   type ReportEar,
   type ReportProgression,
+  type ReportSmooth,
   type ReportSongsByEar,
   type SessionReport,
   type Side,
@@ -178,32 +179,33 @@ export function ReportView({
           <SongsByEarResults songs={report.songsByEar} />
         )}
 
-        {!learn && report.ear === null && report.songsByEar === null && (
-          <div className="grid grid-cols-2 gap-3 text-[15px]">
-            {report.progressions.length > 0 ? (
-              <LandedByKey progressions={report.progressions} />
-            ) : (
-              <div>
-                <SectionLabel>{Noun(side)} passed</SectionLabel>
-                <div className="mt-1 font-semibold text-ink-soft">
-                  {report.passedLabels.length > 0
-                    ? report.passedLabels.join(' · ')
-                    : '— none'}
+        {report.smooth !== null && (
+          <SmoothResults smooth={report.smooth} shaky={report.shaky} />
+        )}
+
+        {!learn &&
+          report.ear === null &&
+          report.songsByEar === null &&
+          report.smooth === null && (
+            <div className="grid grid-cols-2 gap-3 text-[15px]">
+              {report.progressions.length > 0 ? (
+                <LandedByKey progressions={report.progressions} />
+              ) : (
+                <div>
+                  <SectionLabel>{Noun(side)} passed</SectionLabel>
+                  <div className="mt-1 font-semibold text-ink-soft">
+                    {report.passedLabels.length > 0
+                      ? report.passedLabels.join(' · ')
+                      : '— none'}
+                  </div>
                 </div>
-              </div>
-            )}
-            <div>
-              <SectionLabel>Still shaky</SectionLabel>
-              <div className="mt-1 font-semibold text-ink-soft">
-                {report.shaky.length > 0
-                  ? report.shaky
-                      .map((s) => `${s.label} (${s.misses})`)
-                      .join(' · ')
-                  : '— none'}
+              )}
+              <div>
+                <SectionLabel>Still shaky</SectionLabel>
+                <Shaky shaky={report.shaky} />
               </div>
             </div>
-          </div>
-        )}
+          )}
 
         <p className="text-[15px] font-extrabold text-info-light">
           {goalLine(report.goal.todayMinutes, goalMinutes, report.goal.streak)}
@@ -352,6 +354,50 @@ function SongsByEarResults({
             ))}
           </ul>
         )}
+      </div>
+    </div>
+  )
+}
+
+function Shaky({ shaky }: { shaky: SessionReport['shaky'] }) {
+  return (
+    <div className="mt-1 font-semibold text-ink-soft">
+      {shaky.length > 0
+        ? shaky.map((s) => `${s.label} (${s.misses})`).join(' · ')
+        : '— none'}
+    </div>
+  )
+}
+
+// What the first answer to each change was, and the changes that took more
+// than one (§7.4). Smooth passes nothing, and a chord alone isn't what was shaky.
+function SmoothResults({
+  smooth,
+  shaky,
+}: {
+  smooth: ReportSmooth
+  shaky: SessionReport['shaky']
+}) {
+  const rows = [
+    ['Nearest shape', smooth.nearest],
+    ['Right chord, farther off', smooth.farther],
+    ['Wrong chord', smooth.wrong],
+  ] as const
+  return (
+    <div className="grid grid-cols-2 gap-3 text-[15px]">
+      <div>
+        <SectionLabel>First answers</SectionLabel>
+        <ul className="mt-1 flex flex-col gap-1 font-semibold text-ink-soft">
+          {rows.map(([name, count]) => (
+            <li key={name}>
+              {name} <span className="text-ink-muted">{count}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <SectionLabel>Changes to go over</SectionLabel>
+        <Shaky shaky={shaky} />
       </div>
     </div>
   )

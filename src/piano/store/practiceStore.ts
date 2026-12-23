@@ -4,6 +4,7 @@ import {
   ActiveTimeTracker,
   asDealt,
   atStep,
+  changeLabel,
   builtInPresets,
   builtInScalePresets,
   isScaleCombo,
@@ -62,6 +63,11 @@ import {
   type SongsByEar,
   type EarSample,
   type EarSound,
+  isSmoothPrompt,
+  smoothChain,
+  smoothFollowers,
+  smoothly,
+  type SmoothChain,
   type ComboStatsSource,
   type ComboGrade,
   type LifecycleState,
@@ -87,6 +93,7 @@ import {
 } from '../practice'
 import {
   BUILT_IN_VOICING_LIBRARY,
+  heldShape,
   keyName,
   keySignatureTonic,
   voicingLibrary,
@@ -333,7 +340,7 @@ export interface PracticeStoreState {
   // pass bar (§5.4)? Learn's counterpart to justPassed.
   justRehearsed: boolean
   // Session length (§7.2): prompts or active minutes, ∞ for unlimited.
-  // Session-only (not persisted). Applies to free practice and Ear; Song
+  // Session-only (not persisted). Applies to free practice, Ear and Smooth; Song
   // ignores it and daily practice runs to its persisted cap instead (§5.3).
   sessionLength: SessionLength
   // Reps this session has completed — counted on the ✔, Learn's included — the
@@ -533,6 +540,14 @@ export function createPracticeStore({
   // Which selected chords have reached the pass bar on those reps, and their
   // labels in the order they got there — the Stage counter and the Report list.
   let learnRehearsed: ReadonlySet<string> = new Set()
+  // Where the hand is in Smooth (§6.10): the shape just played, which the next
+  // chord starts from. Null until the first chord is down, and again after a
+  // break, when the hand has left it.
+  let chain: SmoothChain | null = null
+  // Was the first miss of the change on screen the right chord farther off?
+  let wentFarther = false
+  // The keys down, for reading the shape that was just judged right.
+  let heldNow: ReadonlySet<number> = new Set()
   // Buffered active time, deliberately *not* session-scoped: a partial flush
   // survives into the next session, so it outlives the run beside it (§7.6).
   let pendingActiveMs = 0
@@ -801,10 +816,11 @@ export function createPracticeStore({
         // (passedChordCount); the in-play pool behind it is defensive.
         return [currentDailyPool(), pool.inPlay]
       }
-      if (MODE_POLICY[state.mode].byEar) {
-        // Offered only when it has something to deal; what is in play stands
-        // behind it, as for daily.
-        return [pool.ear.combos, pool.inPlay]
+      // Offered only when they have something to deal; what is in play stands
+      // behind it, as for daily.
+      if (MODE_POLICY[state.mode].byEar) return [pool.ear.combos, pool.inPlay]
+      if (MODE_POLICY[state.mode].smooth) {
+        return [pool.smooth.combos, pool.inPlay]
       }
       const narrowings: (readonly Combo[])[] = []
       if (MODE_POLICY[state.mode].supportsWorstOnly && state.worstOnly) {
@@ -824,13 +840,20 @@ export function createPracticeStore({
         finder.start()
         return
       }
-      const { byEar } = MODE_POLICY[get().mode]
+      const { byEar, smooth } = MODE_POLICY[get().mode]
       const naming = namingPool()
-      const { combo, upcoming } = dealer.deal(candidates(), byEar, (c) =>
-        settings().randomRootNames ? naming.randomlyNamed(c, rng) : c,
+      const { combo, upcoming } = dealer.deal(
+        candidates(),
+        byEar,
+        (c) => (settings().randomRootNames ? naming.randomlyNamed(c, rng) : c),
+        smooth
+          ? (from, ahead) => smoothFollowers(from, ahead, chain)
+          : undefined,
       )
       currentCombo = combo
-      const prompt = naming.promptFor(combo)
+      const dealt = naming.promptFor(combo)
+      const prompt =
+        smooth && dealt.kind === 'chord' ? smoothly(dealt, chain) : dealt
       set({
         prompt,
         justPassed: false,
@@ -912,6 +935,22 @@ export function createPracticeStore({
     // switch, End, a pause) finds the rep already counted.
     const recordRep = (next: LifecycleState) => {
       if (currentCombo === null) return
+      const { prompt } = get()
+      const change = prompt !== null && isSmoothPrompt(prompt) ? prompt : null
+      if (change !== null) {
+        const shape = heldShape(heldNow, change.chord)
+        if (shape !== null) {
+          chain = smoothChain(
+            chain,
+            comboKey(currentCombo),
+            change.displayName,
+            shape,
+          )
+        }
+        // The chord that starts a chain is no change yet (§6.10).
+        if (change.smooth.from === null) return
+        if (next.missCount > 0 && wentFarther) run.noteFarther()
+      }
       const result = completeRep(next, currentCombo, {
         mode: get().mode,
         pool: namingPool(),
@@ -921,7 +960,14 @@ export function createPracticeStore({
         learnRehearsed,
       })
       if (result.progress !== null) applyRepProgress(result.progress)
-      if (result.event !== null) run.logEvent(result.event)
+      if (result.event !== null) {
+        const from = change?.smooth.from?.key
+        run.logEvent(
+          change === null || from === undefined
+            ? result.event
+            : { ...result.event, label: changeLabel(change), from },
+        )
+      }
       publishLearnProgress()
       // A climb comes back as a candidate: whether it is *worth* saying is
       // about the rep, whether it has already been said is about the session
@@ -964,6 +1010,9 @@ export function createPracticeStore({
       onState: (state) => {
         // Both read the pre-transition state, so they run before the set()
         applyStreak(state)
+        if (state.missCount === 1 && get().missCount === 0) {
+          wentFarther = state.hint?.kind === 'farther'
+        }
         if (state.phase === 'advancing' && get().phase !== 'advancing') {
           recordRep(state)
         }
@@ -1211,6 +1260,7 @@ export function createPracticeStore({
 
     const resetSession = () => {
       run = new SessionRun()
+      chain = null
       dealer = newDealer() // last session's unlocks are this one's pool
       songsDealt = []
       // A fresh loop grades from nothing (§5.4): last session's reps are gone,
@@ -1240,12 +1290,13 @@ export function createPracticeStore({
     // from the pool it was drawn from. The run merges its own tallies in.
     const reportContext = (): SessionRunContext => {
       // Baselines and Total prompts are the session's side's, or a mode by ear's
-      // own;
+      // or Smooth's own;
       // Total time is shared, and recordsForSide keeps active minutes whole
       // (§7.4).
       const { mode } = get()
+      const { byEar, smooth } = MODE_POLICY[mode]
       const bucket: StatBucket =
-        mode === 'songsByEar' ? mode : MODE_POLICY[mode].byEar ? 'ear' : side
+        mode === 'songsByEar' ? mode : byEar ? 'ear' : smooth ? 'smooth' : side
       const records = recordsForSide(activity.records(), bucket)
       let lifetimePrompts = 0
       let lifetimeActiveMinutes = 0
@@ -1420,6 +1471,7 @@ export function createPracticeStore({
 
       onHeldChange(held: ReadonlySet<number>) {
         touchActivity()
+        heldNow = held
         // Any note answers the ready gate (§7.3). The machine still sees the
         // held set first — it judges nothing while idle, but knowing what's
         // down means the prompt the gate deals arms only once that key is
@@ -1449,7 +1501,7 @@ export function createPracticeStore({
         const id = chosen[next] ?? sidePresets(next, get().diatonicKey)[0]?.id
         if (id === undefined) return
         side = next
-        // No Song or Ear on the Scales side (§7.1).
+        // No Song, Ear or Smooth on the Scales side (§7.1).
         if (side === 'scales' && MODE_POLICY[get().mode].chordsOnly) {
           set({ mode: 'free' })
         }
@@ -1571,6 +1623,7 @@ export function createPracticeStore({
       pause() {
         flushActivity() // the session's own minutes, while it still is
         paused = sessionLive
+        chain = null
         stopPreview()
         if (get().find !== null) {
           // The song waits where it is: start() plays it again.

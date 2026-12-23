@@ -9,6 +9,15 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.14.0 — 2026-12-23 — Smooth chord changes
+
+- **Smooth**, a new mode on the Chords side: a chain of a preset's passed chords, each
+  played in the inversion nearest to the shape just played, whose keys stay marked. A right
+  chord in a farther shape is asked again without being called wrong (PIANO.md §6.10).
+- Its Report counts the first answers (nearest shape, right chord farther off, wrong chord)
+  and names the changes to go over. Results are kept apart from the grades by name
+  (PIANO.md §7.4, §8).
+
 ## 1.13.0 — 2026-12-23 — A hand for chords
 
 - **Hand** for chords: Any, RH, LH or Both, in the session sheet and in Settings. It starts

@@ -10,6 +10,7 @@ export const MODE_LABELS: Record<SessionMode, string> = {
   song: '♪ Song',
   ear: '👂 Ear',
   songsByEar: '🎧 Songs by ear',
+  smooth: '≈ Smooth',
 }
 
 // The modes beside the selected preset, in selector order — Home's
@@ -22,6 +23,7 @@ export const PRESET_MODE_ORDER: readonly SessionMode[] = [
   'song',
   'ear',
   'songsByEar',
+  'smooth',
 ]
 
 export const START_LABEL: Record<SessionMode, string> = {
@@ -31,4 +33,5 @@ export const START_LABEL: Record<SessionMode, string> = {
   song: 'Start song ▶',
   ear: 'Start listening ▶',
   songsByEar: 'Start listening ▶',
+  smooth: 'Start smooth changes ▶',
 }

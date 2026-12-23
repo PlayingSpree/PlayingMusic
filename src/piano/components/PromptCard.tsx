@@ -97,28 +97,33 @@ export function PromptCard() {
   // the ✔ or the reveal. The staff would spell the answer out, so it stays off.
   const ear = chordPrompt?.ear ?? null
   const named = ear === null || earNameShown(phase, missCount)
+  // From the last shape to the nearest one (§6.10), which the staff would show.
+  const smooth = chordPrompt?.smooth ?? null
 
   // Grand staff (§3.4), under the prompt, or beside a song's bars where it would
   // push the keyboard off the screen. The fallback mirrors the card so the
   // chunk/font load never jumps the layout.
-  const staff = staffEnabled && chordPrompt !== null && ear === null && (
-    <Suspense
-      fallback={
-        <div
-          aria-hidden="true"
-          className="h-[240px] w-[320px] rounded-lg bg-slate-100 shadow-inner"
+  const staff = staffEnabled &&
+    chordPrompt !== null &&
+    ear === null &&
+    smooth === null && (
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="h-[240px] w-[320px] rounded-lg bg-slate-100 shadow-inner"
+          />
+        }
+      >
+        <StaffView
+          chord={chordPrompt.chord}
+          notes={chordPrompt.example}
+          root={chordPrompt.rootSpelling}
+          withKeySignature={staffKeyEnabled}
+          signatureTonic={chordPrompt.signatureTonic}
         />
-      }
-    >
-      <StaffView
-        chord={chordPrompt.chord}
-        notes={chordPrompt.example}
-        root={chordPrompt.rootSpelling}
-        withKeySignature={staffKeyEnabled}
-        signatureTonic={chordPrompt.signatureTonic}
-      />
-    </Suspense>
-  )
+      </Suspense>
+    )
 
   return (
     <section className="flex flex-col items-center gap-4 text-center">
@@ -180,6 +185,14 @@ export function PromptCard() {
             {chordPrompt.voicing.id !== 'any' && chordPrompt.voicing.name}
           </p>
         )}
+
+      {smooth !== null && (
+        <p className="text-xl text-ink-muted">
+          {smooth.from === null
+            ? 'start in any shape, within an octave'
+            : `from ${smooth.from.name}, in the nearest shape`}
+        </p>
+      )}
 
       {/* The tags ride the shape's line rather than the name, so the name
           row stays name + preview; for `up-1` they stand alone there. A run
@@ -282,6 +295,22 @@ function FeedbackPill() {
             🔥 {firstTryStreak} combo
           </span>
         )}
+      </span>
+    )
+  } else if (phase === 'advancing') {
+    // The chord that starts a Smooth chain (§6.10): right, and nothing to time.
+    content = (
+      <span className={cx(base, 'bg-primary-tint text-lg text-primary-light')}>
+        ✓ now move from here
+      </span>
+    )
+  } else if (
+    hint?.kind === 'farther' ||
+    (hint?.kind === 'reveal' && hint.farther)
+  ) {
+    content = (
+      <span className={cx(base, 'bg-warn-tint text-lg text-warn')}>
+        ↔ {hintText(hint, prompt)}
       </span>
     )
   } else if (hint !== null) {
@@ -529,6 +558,7 @@ function hintText(hint: Hint, prompt: Prompt | null): string {
         ? 'wrong key marked — play the right one'
         : 'wrong keys marked — lift and retry'
     case 'constraint':
+    case 'farther':
       return hint.text
     case 'played':
       return hint.name === null
@@ -538,6 +568,7 @@ function hintText(hint: Hint, prompt: Prompt | null): string {
       if (hint.played !== undefined) {
         return `You played ${hint.played} — answer shown on the keyboard`
       }
+      if (hint.farther) return 'Right chord, nearest shape shown below'
       return run
         ? 'rest of the run shown on the keyboard'
         : 'answer shown on the keyboard'

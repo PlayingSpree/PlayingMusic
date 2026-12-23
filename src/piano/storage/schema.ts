@@ -96,6 +96,8 @@ export interface DailyRecord {
   ear?: DailyCounts
   // The chords of songs by ear (§6.7), likewise; none is timed.
   songsByEar?: DailyCounts
+  // Smooth changes (§6.10), likewise.
+  smooth?: DailyCounts
   // Daily practice's active minutes per side (§5.3) — what a Daily leg has
   // already played today, so one ended early resumes with its remainder and a
   // finished one doesn't run again. Also counted in `activeMinutes`. Added
@@ -124,7 +126,7 @@ export const EMPTY_DAILY_COUNTS: DailyCounts = {
   timeToCorrectMs: 0,
 }
 
-// The daily records as one side — or a mode by ear — sees them (§7.4, §7.5): each day's
+// The daily records as one side, a mode by ear or Smooth sees them (§7.4, §7.5): each day's
 // prompt counters are that bucket's, active minutes the shared figure — so
 // every reader written against the top-level counters reads any unchanged.
 export function recordsForSide(
@@ -312,6 +314,7 @@ export function sanitizeDailyRecords(
     const scales = sanitizeDailyCounts(asRecord(record.scales))
     const ear = sanitizeDailyCounts(asRecord(record.ear))
     const songsByEar = sanitizeDailyCounts(asRecord(record.songsByEar))
+    const smooth = sanitizeDailyCounts(asRecord(record.smooth))
     const dailyMinutes = sanitizeDailyMinutes(asRecord(record.dailyMinutes))
     // The record's own date is canonical — a mismatched map key self-heals.
     records[date] = {
@@ -321,6 +324,7 @@ export function sanitizeDailyRecords(
       ...(scales !== null ? { scales } : {}),
       ...(ear !== null ? { ear } : {}),
       ...(songsByEar !== null ? { songsByEar } : {}),
+      ...(smooth !== null ? { smooth } : {}),
       ...(dailyMinutes !== null ? { dailyMinutes } : {}),
     }
   }

@@ -11,6 +11,12 @@ import type { MixUp } from './earSounds'
 import { computeHint, REVEAL_AFTER_MISSES, type Hint } from './hints'
 import type { Prompt } from './prompts'
 import type { PracticeSettings } from './settings'
+import {
+  isSmoothPrompt,
+  mayStayDown,
+  smoothHint,
+  smoothMatches,
+} from './smooth'
 
 // The §6.2 attempt lifecycle as an explicit state machine — pure TS, no
 // DOM/MIDI; timers are plain setTimeout/clearTimeout so tests drive it with
@@ -20,6 +26,8 @@ import type { PracticeSettings } from './settings'
 //
 // - 'awaiting-release': prompt shown, keys still down — arms only once all
 //   keys are released, so held-over notes never judge the new prompt (step 1).
+//   A smooth change waits only for those the new chord doesn't have, here and
+//   after a miss (§6.10).
 // - 'armed': judged on every held-set change (step 2). Releasing all keys
 //   before any judgment abandons the attempt silently (step 3).
 // - 'missed': ✘ latched, hint shown per stage (§6.4); input is ignored until
@@ -71,6 +79,9 @@ export class AttemptLifecycle {
   private readonly host: LifecycleHost
   private prompt: Prompt | null = null
   private held: ReadonlySet<number> = new Set()
+  // Those still down of the keys an attempt began with, which only a smooth
+  // change begins with any (§6.10).
+  private kept: ReadonlySet<number> = new Set()
   private shownAt = 0
   private phase: AttemptPhase = 'idle'
   private reactionMs: number | null = null
@@ -101,6 +112,7 @@ export class AttemptLifecycle {
     this.missCount = 0
     this.hint = null
     this.reactionMs = null
+    this.kept = new Set()
     // §6.2 step 1: arm only once all keys are released.
     this.phase = this.held.size === 0 ? 'armed' : 'awaiting-release'
     this.emit()
@@ -114,9 +126,18 @@ export class AttemptLifecycle {
         return
       case 'awaiting-release':
       case 'missed': // releasing all keys starts a new attempt (step 3)
-        if (held.size === 0) {
+        // A smooth change keeps the notes both chords share down (§6.10), so
+        // letting go of the others is release enough.
+        if (
+          held.size === 0 ||
+          (this.prompt !== null &&
+            isSmoothPrompt(this.prompt) &&
+            mayStayDown(held, this.prompt))
+        ) {
           this.phase = 'armed'
+          this.kept = held
           this.emit()
+          this.judge(held)
         }
         return
       case 'armed':
@@ -143,10 +164,13 @@ export class AttemptLifecycle {
     const prompt = this.prompt
     if (!prompt) return
     this.clearStall() // any change restarts the stall clock
+    if (this.kept.size > 0) {
+      this.kept = new Set([...this.kept].filter((note) => held.has(note)))
+    }
     if (held.size === 0) return // silent abandon: no judgment, no hint stage
     const settings = this.host.settings()
 
-    if (heldMatches(held, prompt, settings)) {
+    if (heldMatches(held, prompt, settings, this.missCount)) {
       this.reactionMs = this.host.now() - this.shownAt
       this.hint = null // the ✔ flash replaces any hint overlay
       this.phase = 'advancing'
@@ -157,6 +181,9 @@ export class AttemptLifecycle {
       this.emit()
       return
     }
+
+    // Nothing played yet, only kept down: no wrong answer.
+    if (this.kept.size === held.size) return
 
     if (heldIsDefinitivelyUnsatisfiable(held, prompt, settings)) {
       this.miss(settings)
@@ -183,7 +210,9 @@ export class AttemptLifecycle {
       (this.host.revealOnMisses?.() ?? true)
         ? this.missCount
         : Math.min(this.missCount, REVEAL_AFTER_MISSES - 1)
-    this.hint = computeHint(stage, this.held, this.prompt, settings)
+    this.hint = isSmoothPrompt(this.prompt)
+      ? smoothHint(stage, this.held, this.prompt, settings)
+      : computeHint(stage, this.held, this.prompt, settings)
     this.phase = 'missed'
     this.emit()
   }
@@ -207,13 +236,18 @@ export class AttemptLifecycle {
   }
 }
 
-// The set judged against its prompt: a chord's voicing rule (§6.3), or a
-// block scale's own rule. A run never reaches this machine (judge.ts).
+// The set judged against its prompt: a chord's voicing rule (§6.3), the shapes
+// nearest to the last one (§6.10), or a block scale's own rule. A run never
+// reaches this machine (judge.ts).
 function heldMatches(
   held: ReadonlySet<number>,
   prompt: Prompt,
   settings: PracticeSettings,
+  missCount: number,
 ): boolean {
+  if (isSmoothPrompt(prompt)) {
+    return smoothMatches(held, prompt, settings, missCount)
+  }
   return prompt.kind === 'chord'
     ? matches(held, prompt.chord, prompt.voicing, settings)
     : matchesScaleBlock(held, prompt.scale)

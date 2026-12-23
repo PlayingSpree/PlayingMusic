@@ -11,8 +11,10 @@ import { gradeScaleOf, type PromptOutcome } from './stats'
 // **Ear** (§6.7) plays a chord instead of naming it, over the preset's passed
 // chords, and keeps its results apart. **songsByEar** (§6.7) plays a whole
 // progression in a key, whatever the preset, to be found chord by chord.
+// **Smooth** (§6.10) goes from one passed chord to the nearest inversion of
+// the next.
 export type SessionMode =
-  'learn' | 'daily' | 'free' | 'song' | 'ear' | 'songsByEar'
+  'learn' | 'daily' | 'free' | 'song' | 'ear' | 'songsByEar' | 'smooth'
 
 // What each mode *does*, as data (§7). The modes differ at a couple of dozen
 // decision points — whether a rep moves the unlock queue, which stats it lands
@@ -59,7 +61,8 @@ export interface ModePolicy {
   // Does the mode offer "worst chords only" (§5/§7)?
   supportsWorstOnly: boolean
   // Is a chord asked of the hand the player declared (§3.3)? Not in Song, where
-  // the hands share the work, nor by ear, which is about the sound.
+  // the hands share the work, nor by ear, which is about the sound, nor in
+  // Smooth, which is about the shape.
   asksHand: boolean
   // Does the mode run the learn loop (§5.4): a chosen chord set, graded on the
   // session's own reps, that ends the session once it is rehearsed?
@@ -71,6 +74,9 @@ export interface ModePolicy {
   // and compared apart, nothing coming up is shown, and the same chord may
   // come twice running, or a small pool would give the next one away.
   byEar: boolean
+  // Does each chord start from the shape just played (§6.10)? Results are
+  // counted and compared apart, as by ear.
+  smooth: boolean
   // Is it for chords alone, off the Scales side (§7.1)?
   chordsOnly: boolean
 }
@@ -92,6 +98,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     hasLearnLoop: true,
     clockPaced: false,
     byEar: false,
+    smooth: false,
     chordsOnly: false,
   },
   daily: {
@@ -110,6 +117,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     hasLearnLoop: false,
     clockPaced: false,
     byEar: false,
+    smooth: false,
     chordsOnly: false,
   },
   free: {
@@ -128,6 +136,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     hasLearnLoop: false,
     clockPaced: false,
     byEar: false,
+    smooth: false,
     chordsOnly: false,
   },
   song: {
@@ -146,6 +155,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     hasLearnLoop: false,
     clockPaced: true,
     byEar: false,
+    smooth: false,
     chordsOnly: true,
   },
   ear: {
@@ -166,6 +176,28 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     hasLearnLoop: false,
     clockPaced: false,
     byEar: true,
+    smooth: false,
+    chordsOnly: true,
+  },
+  smooth: {
+    length: 'drafted',
+    statsSource: 'persisted',
+    // Its first chord only places the hand and isn't timed, which is the gate.
+    gatesOnReady: false,
+    streaks: false,
+    graded: true,
+    revealsAnswer: false,
+    movesUnlockProgress: false,
+    announcesPassed: false,
+    // As by ear: "C maj grade up" would read as the letter Home shows.
+    announcesGradeUp: false,
+    announcesRehearsed: false,
+    supportsWorstOnly: false,
+    asksHand: false,
+    hasLearnLoop: false,
+    clockPaced: false,
+    byEar: false,
+    smooth: true,
     chordsOnly: true,
   },
   songsByEar: {
@@ -185,6 +217,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     clockPaced: false,
     // Its chords don't come from the preset, which is what this is about.
     byEar: false,
+    smooth: false,
     chordsOnly: true,
   },
 }
@@ -193,7 +226,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
 // the same minutes the daily goal measures (§7.6), so a session that is only
 // half played out doesn't run out while nobody is at the keyboard. `null` is
 // unlimited (∞) either way. Session-only (resets on reload), applies to free
-// practice and Ear; Song ignores it (it runs until ended) and daily practice
+// practice, Ear and Smooth; Song ignores it (it runs until ended) and daily practice
 // takes its cap from the persisted setting instead (§5.3).
 export type SessionLengthUnit = 'prompts' | 'minutes'
 
@@ -248,8 +281,8 @@ export const UNLIMITED_LENGTH: SessionLength = { unit: 'prompts', value: null }
 // it: daily practice runs to what is left of its leg, in active minutes, or
 // without a length once today's legs are done (§5.3 — passed in, null for
 // the latter), Learn
-// to its chord set (§5.4) and Song to the End button, so only free practice
-// and Ear take the drafted length. Shared by the store's between-prompts check and the
+// to its chord set (§5.4) and Song to the End button, so only free practice,
+// Ear and Smooth take the drafted length. Shared by the store's between-prompts check and the
 // Stage's progress readout, which would otherwise each carry the rule.
 export function effectiveLength(
   mode: SessionMode,
@@ -284,6 +317,8 @@ export interface SessionEvent {
   // A bar of a real progression (§6.5): the progression and the key it was in,
   // as the Report names them.
   inKey?: { progression: string; key: string }
+  // The record of the chord a smooth change came from (§6.10).
+  from?: string
 }
 
 // The §7 end-of-session summary: prompts played, first-try successes and the

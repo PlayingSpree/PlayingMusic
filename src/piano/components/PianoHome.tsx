@@ -17,6 +17,7 @@ import {
 } from '../practice'
 import { EarLine } from './EarLine'
 import { HandTag } from './HandControls'
+import { SmoothLine } from './SmoothLine'
 import { MODE_LABELS, START_LABEL } from './modes'
 import { SongLine } from './SongLine'
 import { SongsByEarLine } from './SongsByEarLine'
@@ -131,10 +132,11 @@ export function PianoHome({
     [presetId, diatonicKey, learnSet, progress, customRules],
   )
 
-  // Can this preset be practiced by ear (§6.7)? Its chip dims when not, and
-  // still opens, since the line under it says why.
-  const earReady = useMemo(
-    () => resolveAppPool(presetId, diatonicKey).ear.blocked === null,
+  // Which modes have something to deal from this preset (Ear §6.7, Smooth §6.10)?
+  // A chip dims when its mode doesn't, and still opens, since the line under it
+  // says why.
+  const activePool = useMemo(
+    () => resolveAppPool(presetId, diatonicKey),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [presetId, diatonicKey, progress, customRules],
   )
@@ -407,7 +409,7 @@ export function PianoHome({
               onClick={() => setMode(id)}
               className={cx(
                 'px-4 py-2.5 text-base',
-                MODE_POLICY[id].byEar && !earReady && 'opacity-50',
+                !activePool.canRun(id) && 'opacity-50',
               )}
             >
               {MODE_LABELS[id]}
@@ -447,11 +449,17 @@ export function PianoHome({
           </p>
         )}
 
+        {MODE_POLICY[presetMode].smooth && (
+          <p className="text-[15px] text-ink-muted">
+            <SmoothLine presetId={presetId} diatonicKey={diatonicKey} />
+          </p>
+        )}
+
         <RaisedButton
           variant="primary"
           size="lg"
           className="w-full"
-          disabled={MODE_POLICY[presetMode].byEar && !earReady}
+          disabled={!activePool.canRun(presetMode)}
           onClick={startPresetMode}
         >
           {START_LABEL[presetMode]}
