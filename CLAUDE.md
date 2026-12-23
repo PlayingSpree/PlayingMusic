@@ -122,6 +122,10 @@ https://playingspree.github.io/PlayingMusic/.
   read-only work (answering questions, exploring or explaining code, running
   tests) can proceed without confirmation.
 - In design talks, recommend one shape rather than a battery of options.
+- A feature whose shape is still open is designed with the global `design-feature` skill
+  (`~/.claude/skills/design-feature/`). It reads [.claude/design-feature.md](.claude/design-feature.md)
+  first: this app's sources, extra checks, where briefs go and how past interviews went. A
+  lesson about this app goes there, one for any project into the skill.
 
 ## Task tracker (TickTick)
 
