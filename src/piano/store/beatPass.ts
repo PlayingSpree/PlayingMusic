@@ -38,6 +38,7 @@ interface Cue {
 }
 
 export interface BeatMoment {
+  atMs: number // from the first bar
   follow: BeatState
   count: number // the beat of the count-in; 0 once it is over
   over: boolean
@@ -98,6 +99,11 @@ export class BeatPass {
     return this.follower.pressedAt > -Infinity
   }
 
+  // When the last key went down, in ms from the first bar.
+  get pressedAt(): number {
+    return this.follower.pressedAt
+  }
+
   // The last spot whose time had come at the last key.
   get lastPlayed(): number {
     return this.timed.spots.findLastIndex(
@@ -146,6 +152,7 @@ export class BeatPass {
       ({ atMs, click }) => atMs <= at && click !== 'between',
     )
     return {
+      atMs: at,
       follow,
       count: at < 0 ? ((counted ?? this.timed.countIn[0])?.count ?? 0) : 0,
       over: at >= this.timed.endMs && follow.done,

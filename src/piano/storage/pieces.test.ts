@@ -60,10 +60,13 @@ describe('choices and marks', () => {
   it('are read back as written', () => {
     const more = {
       choices: {
+        ...NEW_PIECE,
         hands: 'right' as const,
         bars: { from: 1, to: 2 },
         pace: 'time' as const,
         speed: 85,
+        climbs: true,
+        repeats: true,
       },
       marks: [
         { bar: 1, slips: 3, clean: 2 },
@@ -84,6 +87,16 @@ describe('choices and marks', () => {
       const choices = { hands: 'left', bars: null, pace: 'soon', speed }
       expect(read({ choices })?.choices).toEqual(read60)
     }
+  })
+
+  it('have no option on that isn’t said to be, as before there were any', () => {
+    const before = { hands: 'left', bars: null, pace: 'time', speed: 75 }
+    expect(read({ choices: before })?.choices).toEqual({
+      ...NEW_PIECE,
+      ...before,
+    })
+    const odd = { ...before, climbs: 1, earlyLate: 'yes', stallWaits: null }
+    expect(read({ choices: odd })?.choices).toEqual({ ...NEW_PIECE, ...before })
   })
 
   it('are mended or dropped where they make no sense', () => {

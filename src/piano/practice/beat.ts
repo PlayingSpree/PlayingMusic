@@ -42,12 +42,18 @@ export interface BeatState {
   hit: ReadonlySet<number>
   missed: ReadonlySet<number>
   missing: ReadonlyMap<number, readonly number[]> // the keys of those missed
+  // How far off those hit were, negative is early: the worst of a chord's notes,
+  // but the first of a rolled one.
+  offs: ReadonlyMap<number, number>
   wrong: readonly number[] // at the position
   slips: number
   done: boolean
 }
 
 export const isBeat = (state: object): state is BeatState => 'entered' in state
+
+const worst = (offs: readonly number[]): number =>
+  offs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
 
 interface Played {
   off: Map<number, number>
@@ -170,12 +176,17 @@ export class BeatFollower {
     const hit = new Set<number>()
     const missed = new Set<number>()
     const missing = new Map<number, readonly number[]>()
+    const offs = new Map<number, number>()
     let closed = -Infinity
     let entered = -1
     this.spots.forEach((spot, i) => {
       const { off } = this.played[i] ?? { off: new Map<number, number>() }
-      if (spot.notes.every((note) => off.has(note))) hit.add(i)
-      else if (this.now > this.closesAt(spot, i)) {
+      if (spot.notes.every((note) => off.has(note))) {
+        hit.add(i)
+        const [first = 0] = off.values()
+        const rolled = spot.rollEndsMs !== undefined
+        offs.set(i, rolled ? first : worst([...off.values()]))
+      } else if (this.now > this.closesAt(spot, i)) {
         missed.add(i)
         missing.set(
           i,
@@ -193,6 +204,7 @@ export class BeatFollower {
       hit,
       missed,
       missing,
+      offs,
       wrong: [...wrong],
       slips: wrong.length > 0 ? 1 : 0,
       done: this.now > closed || this.spots.length === 0,
@@ -204,10 +216,7 @@ export class BeatFollower {
       const { off, wrong } = this.played[i] ?? { off: new Map(), wrong: [] }
       const offs: number[] = [...off.values()]
       return {
-        offMs:
-          offs.length === 0
-            ? null
-            : offs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)),
+        offMs: offs.length === 0 ? null : worst(offs),
         missing: spot.notes.filter((note) => !off.has(note)),
         wrong: [...wrong],
       }

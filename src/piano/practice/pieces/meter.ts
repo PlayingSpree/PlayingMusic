@@ -72,7 +72,9 @@ function fullBar(bar: WrittenBar | undefined): Beat[] {
 
 // How far into its meter a bar begins: a pickup is the end of a bar, and so is the
 // second half of one that a repeat or a line has split.
-function upbeat(bars: readonly WrittenBar[], bar: number): number {
+export function upbeat(bars: readonly WrittenBar[], bar: number): number {
+  const known = bars[bar]?.upbeat
+  if (known !== undefined) return known
   const missing = (i: number) =>
     Math.max(0, barOf(bars[i]) - barLength(bars, i))
   const here = missing(bar)

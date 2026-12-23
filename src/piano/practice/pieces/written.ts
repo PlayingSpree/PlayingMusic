@@ -19,6 +19,8 @@ export interface WrittenNote {
   // tremolo the note again.
   ornament: 'trill' | 'tremolo' | null
   rolled: boolean
+  // Where repeats are played out (repeats.ts): the note on the page.
+  page?: WrittenNote
 }
 
 export interface WrittenBar {
@@ -29,6 +31,8 @@ export interface WrittenBar {
   length?: number // in whole notes; a pickup's is less than its meter's
   // 4 beats of a unit of 4, or 8 of 8 in groups of 3, 3 and 2.
   meter?: { beats: number; unit: number; groups?: readonly number[] }
+  // Where repeats are played out: how far into its meter the bar begins.
+  upbeat?: number
   fifths: number // the key signature: sharps, or flats below 0
   // As printed, where the file counts its bars in a way of its own: a pickup is
   // often bar 0.
@@ -47,6 +51,8 @@ export interface WrittenPiece {
   notes: readonly WrittenNote[]
   bars: readonly WrittenBar[]
   parts: readonly WrittenPart[]
+  // The bars as they are played, where the score has repeats.
+  order?: readonly number[]
 }
 
 // The part most likely the piano's: called one, else the first on two staves.

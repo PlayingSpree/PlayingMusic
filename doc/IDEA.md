@@ -6,8 +6,6 @@ Nothing is waiting in line: what was here is built.
 
 ## Under way
 
-- **Pieces**, part 4 — options for playing in time. Adding a piece, playing it at your own
-  pace or in time, and looping its hard bars are in (PIANO.md §6.9).
 - **Course** — section 1's rhythms and chords are in (PIANO.md §6.11). Next: a planned sitting
   with review and tunes, then the interludes and blues, then inversions and the remaining
   chords.

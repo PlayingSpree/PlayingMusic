@@ -16,30 +16,39 @@ import {
   atSpeed,
   barPasses,
   beatPasses,
+  canClimb,
   CLEAN_PASSES,
+  climb,
   hasSlips,
   inBars,
   keyRange,
   leadIn,
   needsKeyboardSize,
   NEW_PIECE,
+  pageBar,
   PieceFollower,
   pieceSound,
   pieceSpots,
   playerSpeed,
+  playOut,
   readScoreFile,
   spotKeys,
+  stalledBar,
   timeCountIn,
   timePiece,
   worstBars,
+  writtenPasses,
   type BarMark,
+  type BarPass,
   type BarRange,
   type Choices,
   type Hands,
+  type InTimeOption,
   type KeyboardSize,
   type KeyRange,
   type Pace,
   type PieceSpot,
+  type PlayedPiece,
   type ScoreContent,
   type WrittenNote,
   type WrittenPiece,
@@ -63,6 +72,9 @@ export const LOOP_PAUSE_MS = 1000
 
 // One pass through the bars being practiced.
 export interface PieceSession {
+  // What is played. Its bars, and so the spots', go by the order of playing where
+  // the repeats are played out: pageBar has the written one.
+  piece: PlayedPiece
   spots: readonly PieceSpot[]
   range: KeyRange
   hands: Hands
@@ -70,6 +82,14 @@ export interface PieceSession {
   keys: readonly number[] // every key the piece has, whatever is picked
   follow: FollowState | BeatState
   clock: BeatClock | null // null where the music waits
+  // What the count-in is for, where it isn't just the next pass.
+  because: 'stalled' | 'climbed' | null
+  // Clean passes in a row so far, of the CLEAN_PASSES that make this loop faster
+  // or finish it; null where it doesn't climb.
+  runs: number | null
+  // How the pass before this one was played, there to look at while the next is
+  // counted in.
+  before: Pick<PieceSession, 'spots' | 'follow'> | null
 }
 
 export interface OpenPiece {
@@ -87,6 +107,9 @@ export interface OpenPiece {
   // What the map suggested and the player took, in place of the bars they picked
   // themselves. Never saved, so their own choice comes back.
   suggested: { bars: BarRange | null } | null
+  // The speed a loop has climbed to. Never saved either: it is that loop's, and
+  // another one, or the whole piece, starts at the speed picked.
+  climbed: number | null
   // Null while something is asked.
   session: PieceSession | null
   // The bar map is up, with the bars to go on with; null is the whole piece.
@@ -117,6 +140,10 @@ export interface PiecesStoreState {
   pickHands(hands: Hands): void
   pickPace(pace: Pace): void
   pickSpeed(speed: number): void
+  // At the same place on the page.
+  pickRepeats(repeats: boolean): void
+  // At once, without stopping anything.
+  pickOption(option: InTimeOption, on: boolean): void
   // A loop, or null for the whole piece. Starts at its first bar.
   pickBars(bars: BarRange | null): void
   // Back to the first note of what the player picked, or of what they took from
@@ -176,6 +203,11 @@ export function createPiecesStore({
   // The marks when this pass began, and the bars of it without any notes.
   let marksBefore: readonly BarMark[] = []
   let restBars: readonly number[] = []
+  // What this pass did before the music stopped for the player, once they have
+  // played on.
+  let carried: readonly BarPass[] = []
+  let cleanRuns = 0 // clean passes in a row through a whole loop at this speed
+  let wholeLoop = false // this pass is one, from its first bar
   let speed = 1
   let played = false // anything since the piece was opened, or the last map
   let handsUp = false // since the map came up
@@ -232,7 +264,17 @@ export function createPiecesStore({
       from = 0,
       after = LOOP_PAUSE_MS,
       before,
-    }: { from?: number; after?: number | null; before?: BeatPass } = {}) => {
+      because = null,
+      goesOnFrom,
+    }: {
+      from?: number
+      after?: number | null
+      before?: BeatPass
+      because?: PieceSession['because']
+      // The same pass, with this much of it done.
+      goesOnFrom?: readonly BarPass[]
+    } = {}) => {
+      const last = get().open?.session
       stopResting()
       follower = null
       pass = null
@@ -242,14 +284,15 @@ export function createPiecesStore({
         patchOpen({ asks: 'part', session: null })
         return
       }
-      const notes = partNotes(open)
+      const piece = playedPiece(open)
+      const { notes, bars: written } = piece
       if (keyboard === null && needsKeyboardSize(notes)) {
         patchOpen({ asks: 'keyboard', session: null })
         return
       }
       const range = keyRange(keyboard)
       const hands = handsOf(open)
-      const bars = barsOf(open)
+      const bars = playedBars(open, piece)
       const within = (first: number) => {
         const part = notes.filter(
           ({ bar }) => bar >= first && inBars(bar, bars),
@@ -263,12 +306,14 @@ export function createPiecesStore({
       beganAt = first
       const both = pieceSpots(notes, range)
       const withNotes = new Set(both.map(({ bar }) => bar))
-      restBars = open.written.bars.flatMap((_, bar) =>
+      wholeLoop = first === bars.from
+      restBars = written.flatMap((_, bar) =>
         bar >= first && inBars(bar, bars) && !withNotes.has(bar) ? [bar] : [],
       )
-      marksBefore = marks(open.id)
-      const { pace, speed: percent } = open.choices
-      const written = open.written.bars
+      if (goesOnFrom === undefined) marksBefore = marks(open.id)
+      carried = goesOnFrom ?? []
+      const { pace } = open.choices
+      const percent = speedOf(open)
       let follow: FollowState | BeatState
       if (pace === 'time') {
         const timed = timePiece({
@@ -291,13 +336,18 @@ export function createPiecesStore({
         asks: null,
         map: null,
         session: {
+          piece,
           spots,
           range,
           hands,
-          bars,
+          bars: barsOf(open),
           keys: [...new Set(both.flatMap(spotKeys))],
           follow,
           clock: pass === null ? null : pass.running ? counting(pass) : READY,
+          because,
+          runs: climbing(open, cleanRuns) ? cleanRuns : null,
+          before:
+            before && last ? { spots: last.spots, follow: last.follow } : null,
         },
       })
       if (pass !== null) return
@@ -310,6 +360,7 @@ export function createPiecesStore({
 
     const startOver = (from?: number) => {
       quiet()
+      cleanRuns = 0
       begin({ from })
     }
 
@@ -331,6 +382,11 @@ export function createPiecesStore({
       patchOpen({ session: { ...session, clock: counting(pass) } })
     }
 
+    const playing = () => ({
+      wrong: pass?.wrongAt ?? (() => false),
+      lastPlayed: pass?.lastPlayed ?? -1,
+    })
+
     const mark = (
       session: PieceSession,
       follow: FollowState | BeatState,
@@ -338,14 +394,17 @@ export function createPiecesStore({
     ) => {
       const { open } = get()
       if (open === null) return
-      const passes = !isBeat(follow)
+      const here = !isBeat(follow)
         ? barPasses(session.spots, follow, restBars)
-        : beatPasses(session.spots, follow, {
-            wrong: pass?.wrongAt ?? (() => false),
-            lastPlayed: pass?.lastPlayed ?? -1,
-            over,
-            resting: restBars,
-          })
+        : [
+            ...(pass?.touched ? carried : []),
+            ...beatPasses(session.spots, follow, {
+              ...playing(),
+              over,
+              resting: restBars,
+            }),
+          ]
+      const passes = writtenPasses(here, session.piece)
       const now = afterPass(marksBefore, passes)
       const touched = new Set(passes.map(({ bar }) => bar))
       // Another window may have marked others.
@@ -378,13 +437,21 @@ export function createPiecesStore({
     }
 
     // Whether the map follows this pass, not another one. A loop the player
-    // picked is theirs to stop; a suggested one is over with its marks.
-    const mapNext = (open: OpenPiece, now = marks(open.id)) => {
+    // picked is theirs to stop; a suggested one is over with its marks, and where
+    // it climbs, once it has been clean at full speed. `runs` are its clean passes
+    // in a row.
+    const mapNext = (
+      open: OpenPiece,
+      now = marks(open.id),
+      runs = cleanRuns,
+    ) => {
       const loop = (open.suggested ?? open.choices).bars
       if (loop === null || open.session === null) return true
       const bars = new Set(passSpots(open, open.session).map(({ bar }) => bar))
       return (
-        open.suggested !== null && !hasSlips(now, loop, (bar) => bars.has(bar))
+        open.suggested !== null &&
+        !climbing(open, runs) &&
+        !hasSlips(now, loop, (bar) => bars.has(bar))
       )
     }
 
@@ -399,8 +466,12 @@ export function createPiecesStore({
       }, soundsFor + LOOP_PAUSE_MS)
     }
 
+    const isClean = ({ spots }: PieceSession, follow: BeatState) =>
+      follow.missed.size === 0 && !spots.some((_, i) => playing().wrong(i))
+
     // In time a loop's next count-in is on its way before the last note is
-    // judged. It isn't when that note could still make this the last pass.
+    // judged. It isn't when that note could still make this the last pass, or the
+    // next one faster.
     const goesOn = () => {
       const { open } = get()
       if (!open?.session || pass?.touched !== true) return false
@@ -410,7 +481,14 @@ export function createPiecesStore({
           before?.slips === mark.slips && before.clean >= CLEAN_PASSES - 1
         return nearly ? { ...mark, slips: 0 } : mark
       })
-      return !mapNext(open, atBest)
+      const { session } = open
+      const { follow } = session
+      const runs =
+        wholeLoop && isBeat(follow) && isClean(session, follow)
+          ? cleanRuns + 1
+          : 0
+      if (climbsAfter(open, runs)) return false
+      return !mapNext(open, atBest, runs)
     }
 
     // The last bar is over, in time.
@@ -423,8 +501,39 @@ export function createPiecesStore({
       }
       const { open } = get()
       if (open === null) return
-      if (mapNext(open)) passOver(0)
-      else begin({ before: pass })
+      cleanRuns = wholeLoop && isClean(session, follow) ? cleanRuns + 1 : 0
+      if (mapNext(open)) {
+        passOver(0)
+        return
+      }
+      const faster = climbsAfter(open, cleanRuns)
+      if (faster) {
+        patchOpen({ climbed: climb(speedOf(open)) })
+        cleanRuns = 0
+      }
+      begin({ before: pass, because: faster ? 'climbed' : null })
+    }
+
+    // The player has stopped in this bar, so the music does, and counts back in
+    // from it. Once: who isn't there for that either has to press a key.
+    const stall = (session: PieceSession, follow: BeatState, bar: number) => {
+      if (pass?.touched !== true) {
+        startOver(bar)
+        return
+      }
+      // Up to there they went on, so what they missed on the way counts.
+      const until = session.spots.findIndex((spot) => spot.bar === bar) - 1
+      const done = beatPasses(session.spots, follow, {
+        ...playing(),
+        lastPlayed: until,
+        over: false,
+        resting: restBars,
+      })
+      const goesOnFrom = [...carried, ...done]
+      quiet()
+      cleanRuns = 0
+      begin({ from: bar, because: 'stalled', goesOnFrom })
+      startCount()
     }
 
     const pick = (choices: Partial<Choices>) => {
@@ -489,6 +598,7 @@ export function createPiecesStore({
           part: piece.parts > 1 ? piece.part : 0,
           choices: piece.choices ?? NEW_PIECE,
           suggested: null,
+          climbed: null,
           session: null,
           map: null,
         }
@@ -541,6 +651,7 @@ export function createPiecesStore({
 
       pickHands(hands) {
         const at = barPlaying()
+        patchOpen({ climbed: null })
         pick({ hands })
         startOver(at)
       },
@@ -553,12 +664,27 @@ export function createPiecesStore({
 
       pickSpeed(speed) {
         const at = barPlaying()
+        patchOpen({ climbed: null })
         pick({ speed })
         startOver(at)
       },
 
+      pickRepeats(repeats) {
+        const { open } = get()
+        const at = barPlaying()
+        const page =
+          at === undefined || !open?.session
+            ? 0
+            : pageBar(open.session.piece, at)
+        pick({ repeats })
+        const order = repeats ? open?.written?.order : undefined
+        startOver(order ? order.indexOf(page) : page)
+      },
+
+      pickOption: (option, on) => pick({ [option]: on }),
+
       pickBars(bars) {
-        patchOpen({ suggested: null })
+        patchOpen({ suggested: null, climbed: null })
         pick({ bars })
         startOver()
       },
@@ -574,12 +700,12 @@ export function createPiecesStore({
       playNext() {
         const { open } = get()
         if (!open?.map) return
-        patchOpen({ suggested: { bars: open.map.next } })
+        patchOpen({ suggested: { bars: open.map.next }, climbed: null })
         startOver()
       },
 
       playAgain() {
-        patchOpen({ suggested: null })
+        patchOpen({ suggested: null, climbed: null })
         startOver()
       },
 
@@ -593,11 +719,12 @@ export function createPiecesStore({
           begin({ from: resting === undefined ? barPlaying() : undefined })
           silence()
         }
-        const bars = barsOf(open)
+        const piece = playedPiece(open)
+        const bars = playedBars(open, piece)
         const sound = pieceSound(
-          partNotes(open).filter(({ bar }) => inBars(bar, bars)),
-          open.written.bars,
-          open.written.bars[bars.from]?.at,
+          piece.notes.filter(({ bar }) => inBars(bar, bars)),
+          piece.bars,
+          piece.bars[bars.from]?.at,
         )
         set({ listening: true })
         // On an iPhone this tap may be the first that lets sound out, and notes
@@ -683,7 +810,7 @@ export function createPiecesStore({
         patchOpen({ session: { ...session, follow } })
         mark(session, follow)
         if (follow.position === was.position) return
-        const bars = open.written?.bars ?? []
+        const { bars } = session.piece
         speed = playerSpeed(session.spots, follow, bars, speed)
         const finished = session.spots[was.position]
         const sound = atSpeed(
@@ -705,7 +832,7 @@ export function createPiecesStore({
           startOver(barPlaying())
           return
         }
-        const { follow, count, over } = moment
+        const { atMs, follow, count, over } = moment
         const was = session.follow
         const moved =
           !isBeat(was) ||
@@ -719,6 +846,16 @@ export function createPiecesStore({
           patchOpen({ session: { ...session, follow, clock } })
         }
         if (moved) mark(session, follow)
+        if (get().open?.choices.stallWaits) {
+          const { spots } = session
+          const { pressedAt, timed } = pass
+          const keys = { ...playing(), pressedAt }
+          const bar = stalledBar(spots, timed, follow, keys, atMs)
+          if (bar !== null) {
+            stall(session, follow, bar)
+            return
+          }
+        }
         if (over) beatOver(session, follow)
       },
 
@@ -742,6 +879,37 @@ const passSpots = (open: OpenPiece, { range, hands, bars }: PieceSession) =>
     range,
     hands,
   )
+
+// With its repeats played out, if the player wants that. A loop is only its bars.
+function playedPiece(open: OpenPiece): PlayedPiece {
+  const { written, choices, suggested } = open
+  const notes = partNotes(open)
+  const bars = written?.bars ?? []
+  const loop = (suggested ?? choices).bars
+  return choices.repeats && loop === null && written?.order
+    ? playOut({ notes, bars }, written.order)
+    : { notes, bars, order: null }
+}
+
+const playedBars = (open: OpenPiece, { order }: PlayedPiece): BarRange =>
+  order === null ? barsOf(open) : { from: 0, to: order.length - 1 }
+
+// Percent of the written tempo, in time.
+export const speedOf = ({ choices, climbed }: OpenPiece): number =>
+  climbed ?? choices.speed
+
+const climbs = ({ choices, suggested }: OpenPiece): boolean =>
+  choices.pace === 'time' &&
+  choices.climbs &&
+  (suggested ?? choices).bars !== null
+
+// Whether there is still something to climb: a faster speed, or full speed clean.
+const climbing = (open: OpenPiece, runs: number): boolean =>
+  climbs(open) &&
+  (canClimb(speedOf(open)) || (open.climbed !== null && runs < CLEAN_PASSES))
+
+const climbsAfter = (open: OpenPiece, runs: number): boolean =>
+  climbs(open) && canClimb(speedOf(open)) && runs >= CLEAN_PASSES
 
 const counting = ({ timed }: BeatPass): BeatClock => ({
   phase: 'counting',

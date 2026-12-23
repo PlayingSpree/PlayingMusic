@@ -13,6 +13,7 @@ import {
 } from '../melodies/storage'
 import type { KeyValueStore } from '../shared/kv'
 import { fakeFiles } from '../shared/testing'
+import { NEW_PIECE } from '../piano/practice/pieces/choices'
 import { exportAppBackup, parseAppBackup } from './backup'
 import { goalDown, goalUp } from './goalSteps'
 import { defaultPart } from './part'
@@ -100,6 +101,10 @@ describe('backup', () => {
             bars: { from: 4, to: 5 },
             pace: 'time',
             speed: 75,
+            repeats: true,
+            climbs: true,
+            earlyLate: true,
+            stallWaits: true,
           },
           marks: [{ bar: 4, slips: 2, clean: 1 }],
         },
@@ -117,17 +122,21 @@ describe('backup', () => {
     )
     expect(parsed(json).pieces?.state).toEqual(practiced)
 
-    // One from before pieces could be played in time.
-    const older = json.replace(/,\s*"pace":\s*"time",\s*"speed":\s*75/, '')
-    expect(older).not.toBe(json)
-    expect(parsed(older).pieces?.state.pieces[0]).toMatchObject({
-      choices: {
-        hands: 'left',
-        bars: { from: 4, to: 5 },
-        pace: 'waits',
-        speed: 60,
-      },
-      marks: [{ bar: 4, slips: 2, clean: 1 }],
+    // One from before there were options, and one from before pieces could be
+    // played in time.
+    const [three] = json.match(/,\s*"repeats":\s*true[^}]*/) ?? []
+    const [two] = json.match(/,\s*"pace":\s*"time"[^}]*/) ?? []
+    const from = (cut = 'nothing found') =>
+      parsed(json.replace(cut, '')).pieces?.state.pieces[0]
+    const loop = { hands: 'left', bars: { from: 4, to: 5 } }
+    const marks = [{ bar: 4, slips: 2, clean: 1 }]
+    expect(from(three)).toMatchObject({
+      choices: { ...NEW_PIECE, ...loop, pace: 'time', speed: 75 },
+      marks,
+    })
+    expect(from(two)).toMatchObject({
+      choices: { ...NEW_PIECE, ...loop },
+      marks,
     })
   })
 

@@ -98,8 +98,8 @@ body {
    glyphs with attributes, which this outranks. */
 .reading-done,
 .reading-done * {
-  fill: #3f8f0a;
-  stroke: #3f8f0a;
+  fill: var(--note-ahead, #3f8f0a);
+  stroke: var(--note-ahead, #3f8f0a);
 }
 
 /* A hand the app plays (PIANO.md §6.9): there to read, not to play. */
@@ -112,8 +112,14 @@ body {
 /* A note a beat went past. */
 .reading-missed,
 .reading-missed * {
-  fill: #dc2626;
-  stroke: #dc2626;
+  fill: var(--note-ahead, #dc2626);
+  stroke: var(--note-ahead, #dc2626);
+}
+
+/* The same notes in a look at the bars to come: how they went the last time
+   around isn't news. */
+.piece-ahead {
+  --note-ahead: #000;
 }
 
 /* Bars vanish: gone from the eye, but the staff keeps its place. */

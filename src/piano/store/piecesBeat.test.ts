@@ -18,7 +18,8 @@ import {
   ON_BEAT_MS,
 } from '../practice/tolerances'
 import { PiecesStorage } from '../storage'
-import { createPiecesStore, LOOP_PAUSE_MS } from './piecesStore'
+import { isBeat } from '../practice/beat'
+import { createPiecesStore, LOOP_PAUSE_MS, speedOf } from './piecesStore'
 
 const XML = new TextEncoder().encode('<score-partwise/>')
 const PIANO = { name: 'Piano', staves: 2 }
@@ -195,11 +196,13 @@ describe('a player with perfect time', () => {
   const bars: WrittenBar[] = []
   const notes: WrittenNote[] = []
   const moments: { ms: number; keys: number[] }[] = []
+  const barStarts: number[] = []
   let at = 0
   let ms = 0
   PLAN.forEach((plan, bar) => {
     const { then } = plan
     const start = at
+    barStarts.push(ms)
     let tempo = plan.tempo
     let changes: WrittenBar['tempos']
     plan.moments.forEach(([quarters, keys, more], i) => {
@@ -226,6 +229,19 @@ describe('a player with perfect time', () => {
   })
   const piece = { notes, bars, parts: [PIANO] }
   const endMs = ms
+  // The same with bars 1 to 3 repeated, the last of them as a first ending, and
+  // then all of it from the pickup, as after a D.C.
+  const ORDER = [0, 1, 2, 3, 1, 2, 4, 0, 1, 2, 4, 5]
+  const starts = [...barStarts, endMs]
+  let repeatedMs = 0
+  const repeated = ORDER.flatMap((bar) => {
+    const [from = 0, to = 0] = [starts[bar], starts[bar + 1]]
+    const begins = repeatedMs
+    repeatedMs += to - from
+    return moments
+      .filter(({ ms }) => ms > from - 1 && ms < to - 1)
+      .map(({ ms, keys }) => ({ ms: begins + ms - from, keys }))
+  })
   // The pickup's bar is filled up: three beats at 96.
   const COUNT_MS = (3 * 60_000) / 96
   const CLEAN = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
@@ -258,6 +274,27 @@ describe('a player with perfect time', () => {
       ),
     )
   })
+
+  it.each([20, 60, 85, 100, 120])(
+    'nor through repeats and endings at %i%%',
+    async (speed) => {
+      const run = await setup({ ...piece, order: ORDER })
+      run.state().pickPace('time')
+      run.state().pickSpeed(speed)
+      run.state().pickRepeats(true)
+      const scale = 100 / speed
+      const zero = run.start(COUNT_MS * scale)
+      for (const { ms, keys } of repeated) {
+        run.press(zero + ms * scale, ...keys)
+      }
+      expect(run.open().session?.follow.slips).toBe(0)
+      run.until(zero + repeatedMs * scale + 500)
+      expect(run.slips()).toEqual(CLEAN)
+      // A pickup is a fourth beat, however often it comes.
+      const strong = run.clicks.filter(({ kind }) => kind === 'bar')
+      expect(strong).toHaveLength(1 + ORDER.filter((bar) => bar > 0).length)
+    },
+  )
 
   it.each([20, 60, 100, 120])(
     'nor one who wobbles inside the tolerance at %i%%',
@@ -309,6 +346,9 @@ async function right(from?: number, to = from) {
   const first = from ?? 0
   return {
     ...run,
+    // When the first bar comes that is being counted in now.
+    backIn: () =>
+      (run.clicks.findLast(({ kind }) => kind === 'bar')?.at ?? NaN) + 4000,
     // Bars played right, but for the notes left out.
     play: (zero: number, count = 1, without: number[] = []) => {
       for (let i = 0; i < count * 4; i++) {
@@ -578,5 +618,436 @@ describe('changes and stops', () => {
     expect(state().end()).toBe(true)
     expect(open().map).toEqual({ next: null })
     expect(slips()).toEqual({ 0: 0 })
+  })
+})
+
+describe('Speed climbs', () => {
+  const climbing = async (bars: [from: number, to?: number]) => {
+    const run = await right(...bars)
+    run.state().pickSpeed(90)
+    run.state().pickOption('climbs', true)
+    const speed = () => speedOf(run.open())
+    // The first bar of the pass after the one from `zero`: on the beat, a bar later
+    // at the speed of that one, whether it is the same or not.
+    const next = (zero: number) => {
+      const end = zero + 4000 / (speed() / 100)
+      run.until(run.time() + 300)
+      return end + 4000 / (speed() / 100)
+    }
+    const bar = (zero: number, without: number[] = []) => {
+      const quarter = 1000 / (speed() / 100)
+      const first = bars[0] * 4
+      for (let i = 0; i < 4; i++) {
+        const key = KEYS[first + i]!
+        if (!without.includes(i)) run.press(zero + i * quarter, key)
+      }
+      run.until(zero + 4 * quarter - 60)
+    }
+    return { ...run, speed, next, bar }
+  }
+
+  it('goes 5% faster after three clean passes, up to 100%', async () => {
+    const { start, bar, next, speed, open, until, clicks } = await climbing([1])
+    let zero = start(4000 / 0.9)
+    const speeds: number[] = []
+    for (let i = 0; i < 9; i++) {
+      bar(zero)
+      zero = next(zero)
+      speeds.push(speed())
+      // Its clicks are there too, all or all but the first.
+      const beat = 1000 / (speed() / 100)
+      until(zero - beat)
+      const heard = clicks.filter(
+        ({ at }) => at > zero - 3.5 * beat && at < zero,
+      )
+      expect(heard.map(({ at }) => (at - zero) / beat)).toEqual(
+        [-3, -2, -1].map((n) => expect.closeTo(n, 3) as number),
+      )
+      expect(open().session?.because).toBe(
+        i === 2 || i === 5 ? 'climbed' : null,
+      )
+    }
+    expect(speeds).toEqual([90, 90, 95, 95, 95, 100, 100, 100, 100])
+    expect(open().session?.clock?.phase).toBe('counting')
+  })
+
+  it('starts counting again after a slip', async () => {
+    const { start, bar, next, speed, open } = await climbing([1])
+    let zero = start(4000 / 0.9)
+    const speeds: number[] = []
+    const runs: (number | null | undefined)[] = []
+    for (const without of [[], [], [3], [], [], []]) {
+      bar(zero, without)
+      zero = next(zero)
+      speeds.push(speed())
+      runs.push(open().session?.runs)
+    }
+    expect(speeds).toEqual([90, 90, 90, 90, 90, 95])
+    // Which is what the count-in says.
+    expect(runs).toEqual([1, 2, 0, 1, 2, 0])
+  })
+
+  it('leaves the speed that was picked alone', async () => {
+    const run = await climbing([1])
+    let zero = run.start(4000 / 0.9)
+    for (let i = 0; i < 3; i++) {
+      run.bar(zero)
+      zero = run.next(zero)
+    }
+    expect(run.speed()).toBe(95)
+    expect(run.saved.state.pieces[0]?.choices?.speed).toBe(90)
+    // The next one is played from what it climbed to.
+    run.state().restart()
+    expect(run.speed()).toBe(95)
+    run.state().pickBars(null)
+    expect(run.speed()).toBe(90)
+  })
+
+  it('goes on from there when the player changes it', async () => {
+    const run = await climbing([1])
+    let zero = run.start(4000 / 0.9)
+    for (let i = 0; i < 3; i++) {
+      run.bar(zero)
+      zero = run.next(zero)
+    }
+    run.state().pickSpeed(run.speed() - 5)
+    expect(run.speed()).toBe(90)
+  })
+
+  it('does nothing in the whole piece, or without being asked to', async () => {
+    const { start, play, until, open } = await right(1)
+    const zero = start(4000)
+    for (let i = 0; i < 4; i++) play(zero + i * 8000)
+    until(zero + 28_100)
+    expect(speedOf(open())).toBe(100)
+    const whole = await right()
+    whole.state().pickOption('climbs', true)
+    whole.play(whole.start(4000), 4)
+    whole.until(whole.time() + 1100)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(whole.open().map).not.toBeNull()
+    expect(whole.open().climbed).toBeNull()
+  })
+
+  it('takes a suggested loop to full speed before the map comes back', async () => {
+    const run = await climbing([1])
+    run.state().pickBars(null)
+    run.state().pickSpeed(95)
+    // One slip, in bar 1.
+    const quarter = 1000 / 0.95
+    const whole = run.start(4 * quarter)
+    KEYS.forEach((key, i) => i !== 5 && run.press(whole + i * quarter, key))
+    run.until(run.time() + 1300)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(run.open().map).toEqual({ next: { from: 1, to: 1 } })
+    run.clicks.length = 0
+    let zero = run.start(4 * quarter)
+    const speeds: number[] = []
+    for (let i = 0; i < 6; i++) {
+      run.bar(zero)
+      if (i < 5) zero = run.next(zero)
+      speeds.push(run.speed())
+    }
+    // Its mark is gone after three, and it goes on.
+    expect(speeds).toEqual([95, 95, 100, 100, 100, 100])
+    run.until(run.time() + 400)
+    const { length } = run.clicks
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(run.open().map).toEqual({ next: null })
+    expect(run.clicks).toHaveLength(length)
+  })
+})
+
+describe('Early and late', () => {
+  it('says how far off each note was, and marks nothing for it', async () => {
+    const { start, press, until, open, slips } = await right(1)
+    const zero = start(4000)
+    const offs = [-150, 0, 150, 40]
+    offs.forEach((off, i) => press(zero + i * 1000 + off, KEYS[4 + i]!))
+    const { follow } = open().session!
+    if (!isBeat(follow)) throw new Error('not in time')
+    expect([...follow.offs.values()]).toEqual(offs)
+    until(zero + 4100)
+    expect(slips()).toEqual({ 1: 0 })
+    // Still there while the next pass is counted in.
+    const before = open().session?.before
+    expect(before && isBeat(before.follow) && before.follow.offs.size).toBe(4)
+  })
+
+  it('has nothing to say of a note that went by', async () => {
+    const { start, play, open } = await right(1)
+    play(start(4000), 1, [1])
+    const { follow } = open().session!
+    expect(isBeat(follow) && [...follow.offs.keys()]).toEqual([0, 2, 3])
+  })
+})
+
+describe('Wait when I stall', () => {
+  const stalling = async (...bars: [from?: number, to?: number]) => {
+    const run = await right(...bars)
+    run.state().pickOption('stallWaits', true)
+    return run
+  }
+
+  it('stops after a whole bar without a key, and counts back in from it', async () => {
+    const run = await stalling()
+    const { start, play, until, open, clock, slips, cancel, backIn } = run
+    const zero = start(4000)
+    // Lost in the first bar, and nothing in the second.
+    play(zero, 1, [2, 3])
+    until(zero + 7900)
+    expect(clock()?.phase).toBe('playing')
+    cancel.mockClear()
+    until(zero + 8040)
+    expect(cancel).toHaveBeenCalled()
+    expect(clock()).toEqual({ phase: 'counting', count: 1 })
+    expect(open().session?.because).toBe('stalled')
+    expect(open().session?.spots[0]?.bar).toBe(1)
+    // Nobody is marked for stopping, until they play on.
+    expect(slips()).toEqual({})
+    const again = backIn()
+    KEYS.slice(4).forEach((key, i) => {
+      run.press(again + i * 1000, key)
+      if (i === 0) expect(slips()).toEqual({ 0: 2 })
+    })
+    until(again + 12_100)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(open().map).toEqual({ next: { from: 0, to: 0 } })
+    expect(slips()).toEqual({ 0: 2, 1: 0, 2: 0, 3: 0 })
+  })
+
+  it('counts in once, and then stands still', async () => {
+    const { start, play, until, clock, open, slips, clicks } = await stalling()
+    const zero = start(4000)
+    play(zero, 1)
+    // 8 s, a bar counted in, and the bar again.
+    until(zero + 16_600)
+    expect(clock()).toEqual({ phase: 'ready', count: 0 })
+    expect(open().session?.spots[0]?.bar).toBe(1)
+    const { length } = clicks
+    until(zero + 40_000)
+    expect(clicks).toHaveLength(length)
+    expect(slips()).toEqual({ 0: 0 })
+  })
+
+  it('goes on for one note left out, or only wrong ones played', async () => {
+    const { start, play, until, press, clock, slips } = await stalling()
+    const zero = start(4000)
+    play(zero, 1, [3])
+    press(zero + 5000, 30)
+    until(zero + 8300)
+    expect(clock()?.phase).toBe('playing')
+    expect(slips()).toMatchObject({ 0: 1 })
+  })
+
+  it('goes on for a key ahead of all the notes of its bar', async () => {
+    // Only the third quarter of the second bar has a note.
+    const run = await setup({
+      ...TUNE,
+      notes: TUNE.notes.filter(({ at, bar }) => bar !== 1 || at === 1.5),
+    })
+    run.state().pickHands('right')
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    run.state().pickOption('stallWaits', true)
+    const zero = run.start(4000)
+    KEYS.slice(0, 4).forEach((key, i) => run.press(zero + i * 1000, key))
+    run.press(zero + 4300, 30)
+    run.until(zero + 8300)
+    expect(run.clock()?.phase).toBe('playing')
+  })
+
+  it('is no clean pass of a loop', async () => {
+    const run = await stalling(1, 2)
+    run.state().pickSpeed(95)
+    run.state().pickOption('climbs', true)
+    const quarter = 1000 / 0.95
+    const keys = KEYS.slice(4, 12)
+    const pass = (zero: number, from = 0, to = 8) =>
+      keys.forEach((key, i) => {
+        if (i >= from && i < to) run.press(zero + (i - from) * quarter, key)
+      })
+    let zero = run.start(4 * quarter)
+    for (let i = 0; i < 2; i++) {
+      pass(zero)
+      zero += 12 * quarter
+    }
+    pass(zero, 0, 4)
+    run.until(zero + 8 * quarter + 40)
+    expect(run.open().session?.because).toBe('stalled')
+    zero = run.backIn() - 4000 + 4 * quarter
+    pass(zero, 4)
+    run.until(zero + 4 * quarter + 300)
+    expect(run.open().session?.spots[0]?.bar).toBe(1)
+    expect(speedOf(run.open())).toBe(95)
+    expect(run.slips()).toEqual({ 1: 0, 2: 0 })
+  })
+
+  it('takes a sleep for a sleep', async () => {
+    const run = await stalling()
+    run.play(run.start(4000), 1)
+    run.sleep(9000)
+    run.until(run.time() + 50)
+    expect(run.clock()).toEqual({ phase: 'ready', count: 0 })
+    expect(run.open().session?.because).toBeNull()
+    expect(run.slips()).toEqual({ 0: 0 })
+  })
+
+  it('goes on without it', async () => {
+    const { start, play, until, clock } = await right()
+    const zero = start(4000)
+    play(zero, 1)
+    until(zero + 12_100)
+    expect(clock()?.phase).toBe('playing')
+  })
+})
+
+describe('Repeats', () => {
+  // Bars 0 and 1, then 0 again with the second ending, bar 2; and bar 3.
+  const REPEATED = { ...TUNE, order: [0, 1, 0, 2, 3] }
+  const PLAYED = [0, 1, 0, 2, 3].flatMap((bar) =>
+    KEYS.slice(bar * 4, bar * 4 + 4),
+  )
+  const repeating = async (pace: 'waits' | 'time') => {
+    const run = await setup(REPEATED)
+    run.state().pickHands('right')
+    run.state().pickSpeed(100)
+    run.state().pickPace(pace)
+    run.state().pickRepeats(true)
+    return run
+  }
+  const tap = (run: Awaited<ReturnType<typeof setup>>, ...keys: number[]) => {
+    for (const key of keys) {
+      run.sleep(400)
+      run.hold(key)
+      run.hold()
+    }
+  }
+
+  it('are played out only when asked for', async () => {
+    const run = await setup(REPEATED)
+    expect(
+      run
+        .open()
+        .session?.spots.map(({ bar }) => bar)
+        .at(-1),
+    ).toBe(3)
+    run.state().pickRepeats(true)
+    expect(run.saved.state.pieces[0]?.choices?.repeats).toBe(true)
+    expect(
+      run
+        .open()
+        .session?.spots.map(({ bar }) => bar)
+        .at(-1),
+    ).toBe(4)
+  })
+
+  it('wait for the player, with the right ending', async () => {
+    const run = await repeating('waits')
+    tap(run, ...PLAYED)
+    expect(run.open().session?.follow).toMatchObject({ done: true, slips: 0 })
+    vi.advanceTimersByTime(5000)
+    expect(run.open().map).toEqual({ next: null })
+    expect(run.slips()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 })
+  })
+
+  it('have one mark to a bar, whichever time it went wrong', async () => {
+    const run = await repeating('waits')
+    tap(run, ...PLAYED.slice(0, 8))
+    expect(run.slips()).toEqual({ 0: 0, 1: 0 })
+    tap(run, 61, ...PLAYED.slice(8))
+    expect(run.slips()).toEqual({ 0: 1, 1: 0, 2: 0, 3: 0 })
+    // Clean twice in one pass is one clean pass of three.
+    for (const clean of [1, 2, 0]) {
+      vi.advanceTimersByTime(5000)
+      run.state().playAgain()
+      tap(run, ...PLAYED)
+      expect(run.saved.state.pieces[0]?.marks?.[0]).toMatchObject({ clean })
+    }
+    expect(run.slips()[0]).toBe(0)
+  })
+
+  it('go by in time, count-in and all', async () => {
+    const run = await repeating('time')
+    const zero = run.start(4000)
+    PLAYED.forEach((key, i) => i !== 9 && run.press(zero + i * 1000, key))
+    run.until(zero + 20_100)
+    expect(run.slips()).toEqual({ 0: 1, 1: 0, 2: 0, 3: 0 })
+    // The left hand's, which the app plays, comes twice as well.
+    expect(run.notes.map(({ midi }) => midi)).toEqual([
+      ...[43, 50, 44, 50, 43, 50, 45, 50, 46, 50],
+    ])
+    expect(run.clicks.filter(({ kind }) => kind === 'bar')).toHaveLength(6)
+  })
+
+  it('have one mistake at their bar line mark one bar', async () => {
+    const run = await repeating('time')
+    const zero = run.start(4000)
+    // The last note before going back, played as the first one after it; and the
+    // last of the second ending so late that it lands in the next bar.
+    PLAYED.forEach((key, i) => {
+      const late = i === 15 ? 900 : 0
+      run.press(zero + i * 1000 + late, i === 7 ? 60 : key)
+    })
+    run.until(zero + 20_100)
+    expect(run.slips()).toEqual({ 0: 0, 1: 1, 2: 1, 3: 0 })
+  })
+
+  it('keep the bars a hand rests in when something is picked first', async () => {
+    const run = await setup({
+      ...REPEATED,
+      notes: TUNE.notes.filter(({ bar, staff }) => bar > 0 || staff === 1),
+    })
+    run.state().pickHands('right')
+    run.state().pickPace('time')
+    run.state().pickRepeats(true)
+    run.state().pickSpeed(100)
+    const zero = run.start(4000)
+    run.until(zero + 4000)
+    expect(run.notes[0]).toMatchObject({ midi: 43, at: zero })
+    expect(run.open().session?.follow.position).toBe(0)
+  })
+
+  it('are left out of a loop', async () => {
+    const run = await repeating('waits')
+    run.state().pickBars({ from: 0, to: 1 })
+    expect(run.open().session?.piece.order).toBeNull()
+    expect(run.open().session?.spots.map(({ bar }) => bar)).toEqual([
+      ...[0, 0, 0, 0, 1, 1, 1, 1],
+    ])
+    run.state().pickBars(null)
+    expect(run.open().session?.piece.order).toEqual(REPEATED.order)
+  })
+
+  it('come and go at the same place on the page', async () => {
+    const run = await repeating('waits')
+    tap(run, ...PLAYED.slice(0, 12))
+    // In the second ending: the fourth bar played, the third on the page.
+    const at = () => {
+      const { spots, follow } = run.open().session!
+      return spots[follow.position]?.bar
+    }
+    expect(at()).toBe(3)
+    run.state().pickRepeats(false)
+    expect(at()).toBe(2)
+    run.state().pickRepeats(true)
+    expect(at()).toBe(3)
+  })
+
+  it('stall in the bar played, and count it once', async () => {
+    const run = await repeating('time')
+    run.state().pickOption('stallWaits', true)
+    const zero = run.start(4000)
+    // The first bar right the first time, and not at all the second.
+    PLAYED.slice(0, 8).forEach((key, i) => run.press(zero + i * 1000, key))
+    run.until(zero + 12_040)
+    expect(run.open().session?.because).toBe('stalled')
+    expect(run.open().session?.spots[0]?.bar).toBe(2)
+    const again = run.clicks.findLast(({ kind }) => kind === 'bar')!.at + 4000
+    PLAYED.slice(8).forEach((key, i) =>
+      run.press(again + i * 1000, i === 0 ? 61 : key),
+    )
+    run.until(again + 12_100)
+    expect(run.slips()).toEqual({ 0: 1, 1: 0, 2: 0, 3: 0 })
   })
 })

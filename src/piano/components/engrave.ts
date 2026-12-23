@@ -3,6 +3,7 @@
 // and places on the page in pixels.
 
 import {
+  MusicPartManagerIterator,
   OpenSheetMusicDisplay,
   RhythmInstruction,
   TempoType,
@@ -11,6 +12,7 @@ import {
   type VexFlowGraphicalNote,
 } from 'opensheetmusicdisplay'
 import {
+  barOrder,
   likelyPiano,
   scoreText,
   type ScoreContent,
@@ -96,7 +98,7 @@ export class Engraving {
   }
 
   private drawn(note: WrittenNote): VexFlowGraphicalNote | undefined {
-    const source = this.sources.get(note)
+    const source = this.sources.get(note.page ?? note)
     return (
       source &&
       (this.display.EngravingRules.GNote(source) as
@@ -145,6 +147,11 @@ export class Engraving {
       bottom:
         (last.PositionAndShape.AbsolutePosition.y + last.StaffHeight) * scale,
     }
+  }
+
+  // The whole drawing, to show a part of it elsewhere as well.
+  get picture(): SVGSVGElement | null {
+    return this.host.querySelector('svg')
   }
 
   // Null for one that isn't drawn, as inside a rest of many bars.
@@ -297,7 +304,36 @@ function read(display: OpenSheetMusicDisplay): {
       }
     }
   })
-  return { written: { notes: [...sources.keys()], bars, parts }, sources }
+  const order = orderOf(display, bars.length)
+  return {
+    written: {
+      notes: [...sources.keys()],
+      bars,
+      parts,
+      ...(order && { order }),
+    },
+    sources,
+  }
+}
+
+// The library's playback knows repeats, endings, D.C. and D.S.
+function orderOf(
+  { Sheet }: OpenSheetMusicDisplay,
+  bars: number,
+): number[] | undefined {
+  function* places() {
+    const music = new MusicPartManagerIterator(Sheet)
+    for (; !music.EndReached; music.moveToNext()) {
+      const { CurrentMeasureIndex: bar, CurrentSourceTimestamp: at } = music
+      yield { bar, at: at.RealValue }
+    }
+  }
+  try {
+    return barOrder(places(), bars)
+  } catch {
+    // Without its repeats a piece can still be played.
+    return undefined
+  }
 }
 
 // The tempo changes in a bar. A metronome mark has its own; the library tells what

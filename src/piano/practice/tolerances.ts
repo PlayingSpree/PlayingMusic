@@ -19,6 +19,9 @@ export const ON_BEAT_MS = 200
 // so that a smear of keys isn't a run. But never less than this, or no hand
 // could play the fastest ones.
 export const LEAST_REACH_MS = 60
+// In a piece, a note this far off its moment says that it was early or late, if it
+// is asked to. Closer is as good as on it.
+export const EARLY_LATE_MS = 60
 // On a page of Reading, the least a note's moment reaches: pressed within it, the
 // key was read right even if it came early or late.
 export const MIN_REACH_MS = 450

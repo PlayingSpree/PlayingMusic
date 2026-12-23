@@ -9,6 +9,17 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.21.0 — 2026-12-23 — Pieces: options and repeats
+
+- Pieces, in time: **Speed climbs** makes a loop 5% faster after three clean passes in a row,
+  up to 100% (PIANO.md §6.9).
+- **Early, late** puts a sign under each rushed or dragged note. It never marks a bar.
+- **Wait when I stall** stops the music after a whole bar without a key and counts back in
+  from that bar.
+- **Repeats**, for a score that has any: played as written, with endings, D.C. and D.S. The
+  bar map keeps one cell per written bar. Before a jump to a line out of sight, a small card
+  shows the bars to come.
+
 ## 1.20.0 — 2026-12-23 — Course: rhythms hand by hand
 
 - **Course**, a new tab: the practice side of a piano course watched elsewhere. Its section 1

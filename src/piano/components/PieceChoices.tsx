@@ -6,10 +6,12 @@ import {
   SLOWEST_SPEED,
   SPEED_STEP,
   type Hands,
+  type InTimeOption,
 } from '../practice/pieces'
 import {
   barsOf,
   hasHands,
+  speedOf,
   usePieces,
   type OpenPiece,
 } from '../store/piecesStore'
@@ -20,6 +22,13 @@ const HAND_LABELS: Record<Hands, string> = {
   both: 'Both',
   right: 'Right',
 }
+
+// The second one says what the signs on the score are.
+const OPTIONS: readonly { option: InTimeOption; label: string }[] = [
+  { option: 'climbs', label: 'Speed climbs' },
+  { option: 'earlyLate', label: '◂ Early, late ▸' },
+  { option: 'stallWaits', label: 'Wait when I stall' },
+]
 
 // What is being practiced (PIANO.md §6.9), there to change at any time: small,
 // since the score needs the room.
@@ -38,7 +47,10 @@ export function PieceChoices({
   const pickBars = usePieces((s) => s.pickBars)
   const pickPace = usePieces((s) => s.pickPace)
   const pickSpeed = usePieces((s) => s.pickSpeed)
-  const { pace, speed } = open.choices
+  const pickRepeats = usePieces((s) => s.pickRepeats)
+  const pickOption = usePieces((s) => s.pickOption)
+  const { pace, repeats } = open.choices
+  const speed = speedOf(open)
   const loop = (open.suggested ?? open.choices).bars
   return (
     <div className="flex flex-wrap gap-x-2 gap-y-2 px-4 pb-3 sm:px-6">
@@ -74,6 +86,13 @@ export function PieceChoices({
             : `Loop ${barNumbers(open.written?.bars ?? [], barsOf(open))}`}
         </Choice>
       </Group>
+      {loop === null && open.written?.order && (
+        <Group label="Repeats">
+          <Choice picked={repeats} onPick={() => pickRepeats(!repeats)}>
+            Repeats
+          </Choice>
+        </Group>
+      )}
       {playable && (
         <Group label="Pace">
           <Choice picked={pace === 'waits'} onPick={() => pickPace('waits')}>
@@ -93,6 +112,19 @@ export function PieceChoices({
           decDisabled={speed <= SLOWEST_SPEED}
           incDisabled={speed >= FASTEST_SPEED}
         />
+      )}
+      {playable && pace === 'time' && (
+        <Group label="In time">
+          {OPTIONS.map(({ option, label }) => (
+            <Choice
+              key={option}
+              picked={open.choices[option]}
+              onPick={() => pickOption(option, !open.choices[option])}
+            >
+              {label}
+            </Choice>
+          ))}
+        </Group>
       )}
     </div>
   )
@@ -131,7 +163,7 @@ function Choice({
       aria-pressed={picked}
       onClick={onPick}
       className={cx(
-        'rounded-[10px] border-2 px-2 py-1 text-[13px] whitespace-nowrap sm:px-2.5 sm:text-sm',
+        'rounded-[10px] border-2 px-1 py-1 text-[13px] whitespace-nowrap min-[400px]:px-2 sm:px-2.5 sm:text-sm',
         picked
           ? 'border-primary bg-primary-tint font-extrabold text-primary-light'
           : 'border-transparent font-semibold text-ink-soft',

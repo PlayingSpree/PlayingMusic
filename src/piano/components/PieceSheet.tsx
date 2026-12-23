@@ -9,21 +9,26 @@ import {
 } from 'react'
 import {
   barNumber,
+  barsShown,
   inBars,
+  jumpAhead,
   nearestWritten,
   onKeyboard,
+  pageBar,
   playsStaff,
   type BarMark,
   type BarRange,
+  type Hands,
   type PieceSpot,
   type ScoreContent,
   type WrittenPiece,
 } from '../practice/pieces'
 import { spellInKey, spellSignatureTonic, staffStep } from '../theory'
 import { isBeat } from '../practice/beat'
+import { EARLY_LATE_MS } from '../practice/tolerances'
 import { cx } from '../../shared/ui/cx'
 import type { PieceSession } from '../store/piecesStore'
-import { Engraving } from './engrave'
+import { Engraving, type Box } from './engrave'
 
 // index.css
 const DONE = 'reading-done'
@@ -36,6 +41,14 @@ const BAND_REACH = 14
 // How far a bar can be tapped past its staves, which reaches ledger lines too.
 const BAR_REACH = 30
 const REDRAW_AFTER_MS = 150
+// Where the line being played is put, down from the top of what is in sight.
+const LINE_AT = 0.18
+// What is around the bars to come: their card's frame and heading, and the space
+// to what is next to it.
+const AHEAD_FRAME = 48
+const AHEAD_SPACE = 8
+// Smaller than this nobody can read it.
+const AHEAD_LEAST = 0.45
 
 // Notes as large as the page has room for, from a phone to a wide screen.
 const zoomFor = (width: number) => Math.min(1.5, Math.max(0.7, width / 850))
@@ -51,6 +64,7 @@ export default function PieceSheet({
   session,
   bars,
   marks,
+  earlyLate,
   playable,
   picked,
   onPickBar,
@@ -63,6 +77,7 @@ export default function PieceSheet({
   session: PieceSession | null
   bars: BarRange
   marks: readonly BarMark[]
+  earlyLate: boolean // say which each note was
   playable: boolean // without a keyboard there is no band to follow
   picked: number | null // the first of two bars
   onPickBar: ((bar: number) => void) | null
@@ -140,6 +155,9 @@ export default function PieceSheet({
   const range = session?.range
   const own = session?.hands ?? 'both'
   const hands = playable ? own : 'both'
+  const piece = session?.piece
+  const { from, to } = bars
+  const now = spot?.bar ?? Infinity
   const reached = session === null ? 0 : spot === undefined ? Infinity : spot.at
   useEffect(() => {
     if (drawn === null) return
@@ -149,12 +167,16 @@ export default function PieceSheet({
     for (const note of drawn.written.notes) {
       const element = drawn.element(note)
       if (element === undefined) continue
-      const asked = playsStaff(hands, note.staff)
-      leftOut.set(element, !asked)
+      played.set(element, false)
+      leftOut.set(element, !playsStaff(hands, note.staff))
+    }
+    const shown = piece ? barsShown(piece, now) : () => false
+    for (const note of piece?.notes ?? []) {
+      const element = drawn.element(note)
+      if (element === undefined || !shown(note.bar)) continue
       const mine =
         playsStaff(own, note.staff) &&
-        note.bar >= bars.from &&
-        note.bar <= bars.to &&
+        (piece?.order !== null || inBars(note.bar, { from, to })) &&
         (range === undefined || onKeyboard(note.midi, range))
       const done = mine && note.at < reached - 1e-6
       played.set(element, done || (played.get(element) ?? false))
@@ -163,7 +185,8 @@ export default function PieceSheet({
     const missed = new Set<Element>()
     if (judged !== null) {
       for (const element of played.keys()) played.set(element, false)
-      spots?.forEach(({ notes }, i) => {
+      spots?.forEach(({ bar, notes }, i) => {
+        if (!shown(bar)) return
         for (const note of notes) {
           const element = drawn.element(note)
           if (element === undefined) continue
@@ -183,17 +206,33 @@ export default function PieceSheet({
     drawn,
     drawing,
     reached,
+    now,
+    piece,
     range,
     own,
     hands,
-    bars.from,
-    bars.to,
+    from,
+    to,
     judged,
     spots,
   ])
 
   return (
     <div className="relative">
+      {playable &&
+        drawn !== null &&
+        session !== null &&
+        spots?.length !== 0 && (
+          <BarsAhead
+            key={`ahead ${drawing}`}
+            engraving={drawn}
+            session={session}
+            bars={bars}
+            hands={hands}
+            now={spot?.bar ?? spots?.at(-1)?.bar ?? 0}
+            scroller={scroller}
+          />
+        )}
       <div ref={host} role="img" aria-label="The score" />
       {drawn !== null && (
         <Bars
@@ -205,35 +244,25 @@ export default function PieceSheet({
           onPick={onPickBar}
         />
       )}
-      {drawn !== null &&
-        judged !== null &&
-        [...judged.missing].flatMap(([i, keys]) =>
-          (spots?.[i]?.notes ?? []).map((note, k) => {
-            const head = keys.includes(note.midi) ? drawn.head(note) : null
-            return (
-              head && (
-                <span
-                  key={`${i} ${k}`}
-                  aria-hidden
-                  data-missed={i}
-                  style={{
-                    left: (head.left + head.right) / 2,
-                    top: (head.top + head.bottom) / 2,
-                    fontSize: drawn.step * 4,
-                  }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 font-extrabold leading-none text-red-600"
-                >
-                  ✕
-                </span>
-              )
-            )
-          }),
-        )}
+      {drawn !== null && session !== null && (
+        <Missed key={`missed ${drawing}`} engraving={drawn} session={session} />
+      )}
+      {playable && earlyLate && drawn !== null && session !== null && (
+        <EarlyLate
+          key={`timing ${drawing}`}
+          engraving={drawn}
+          session={session}
+          own={hands !== 'both'}
+        />
+      )}
       {playable && drawn !== null && spot !== undefined && session !== null && (
         <Band
           key={drawing}
           engraving={drawn}
           spot={spot}
+          fifths={
+            drawn.written.bars[pageBar(session.piece, spot.bar)]?.fifths ?? 0
+          }
           own={hands !== 'both'}
           wrong={session.follow.wrong}
           scroller={scroller}
@@ -241,6 +270,204 @@ export default function PieceSheet({
       )}
     </div>
   )
+}
+
+interface Ahead {
+  bar: number // by the order of playing
+  page: number
+  box: Box // of the drawing
+  scale: number
+  top: number // from the top of what is in sight
+}
+
+// A look at the bars to come where the music goes to a line that is out of sight:
+// a page that only turns when they are due can't be read ahead. It is there from
+// the bar before, in whatever room the line being played leaves, and as long as
+// the first of them is played, while the page has moved and the eye goes back to it.
+function BarsAhead({
+  engraving,
+  session,
+  bars,
+  hands,
+  now,
+  scroller,
+}: {
+  engraving: Engraving
+  session: PieceSession
+  bars: BarRange
+  hands: Hands
+  now: number
+  scroller: RefObject<HTMLElement | null>
+}) {
+  const [ahead, setAhead] = useState<Ahead | null>(null)
+  const { piece, spots, clock } = session
+  const { from, to } = bars
+  useLayoutEffect(() => {
+    const view = scroller.current
+    if (view === null) return
+    setAhead((shown) =>
+      shown?.bar === now
+        ? stillClear(engraving, piece, hands, view, now, shown)
+        : aheadOf(engraving, session, { from, to }, hands, view, now),
+    )
+    // Not at every note, only at every bar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engraving, piece, spots, from, to, hands, now, scroller])
+
+  const { picture } = engraving
+  // The count-in is somewhere else to look, and gives the time to.
+  if (ahead === null || picture === null) return null
+  if (clock !== null && clock.phase !== 'playing') return null
+  picture.id ||= 'piece-score'
+  const { left, right, top, bottom } = ahead.box
+  const [width, height] = [right - left, bottom - top]
+  return (
+    <div aria-hidden className="sticky top-0 z-10 h-0">
+      <div
+        data-ahead={ahead.page}
+        style={{ top: ahead.top }}
+        className="absolute left-1/2 -translate-x-1/2 rounded-xl border-2 border-sky-700 bg-white px-2 pt-1 pb-2 shadow-lg"
+      >
+        <b className="block text-sm leading-6 text-sky-800">
+          Next: bar {barNumber(engraving.written.bars, ahead.page)}
+        </b>
+        <svg
+          className="piece-ahead block"
+          width={width * ahead.scale}
+          height={height * ahead.scale}
+          viewBox={`${left} ${top} ${width} ${height}`}
+        >
+          <use href={`#${picture.id}`} />
+        </svg>
+      </div>
+    </div>
+  )
+}
+
+// The line a bar is on, from the top of what is in sight once the page has gone
+// to it.
+function lineInSight(
+  engraving: Engraving,
+  page: number,
+  hands: Hands,
+  view: HTMLElement,
+): { top: number; bottom: number; scrolled: number } | null {
+  const box = engraving.bar(page)
+  if (box === null) return null
+  const note = engraving.written.notes.find(
+    ({ bar, staff }) => bar === page && playsStaff(hands, staff),
+  )
+  const staves = note && engraving.staves(note, hands !== 'both')
+  const most = view.scrollHeight - view.clientHeight
+  const wanted = (staves?.top ?? box.top) - view.clientHeight * LINE_AT
+  const scrolled = Math.max(0, Math.min(most, wanted))
+  return {
+    top: (staves?.top ?? box.top) - BAR_REACH - scrolled,
+    bottom: (staves?.bottom ?? box.bottom) + BAR_REACH - scrolled,
+    scrolled,
+  }
+}
+
+function aheadOf(
+  engraving: Engraving,
+  { piece, spots, clock }: PieceSession,
+  bars: BarRange,
+  hands: Hands,
+  view: HTMLElement,
+  now: number,
+): Ahead | null {
+  const all = engraving.written.bars
+  // In time a loop is counted in on its first line.
+  const loops = bars.from > 0 || bars.to < all.length - 1
+  const withNotes = new Set(spots.map(({ bar }) => bar))
+  const bar = jumpAhead(
+    piece,
+    now,
+    (each) => withNotes.has(each),
+    loops && clock === null ? bars : null,
+  )
+  const line = lineInSight(engraving, pageBar(piece, now), hands, view)
+  if (bar === null || line === null) return null
+  const page = pageBar(piece, bar)
+  const first = engraving.bar(page)
+  if (first === null) return null
+  const inSight =
+    first.top >= line.scrolled &&
+    first.bottom <= line.scrolled + view.clientHeight
+  if (inSight) return null
+
+  const room = {
+    above: line.top,
+    below: view.clientHeight - line.bottom,
+  }
+  const below = room.below >= room.above
+  const height = Math.max(room.above, room.below) - AHEAD_FRAME - AHEAD_SPACE
+  const width = view.clientWidth - AHEAD_FRAME
+  // The one after it as well, where that is beside it and fits.
+  const second = engraving.bar(page + 1)
+  const isNext =
+    pageBar(piece, bar + 1) === page + 1 &&
+    bar + 1 < piece.bars.length &&
+    second?.top === first.top &&
+    second.right - first.left <= width
+  const box = {
+    ...heightOf(engraving, isNext ? [page, page + 1] : [page], hands, first),
+    left: first.left,
+    right: isNext ? second.right : first.right,
+  }
+  const scale = Math.min(
+    1,
+    height / (box.bottom - box.top),
+    width / (box.right - box.left),
+  )
+  if (scale < AHEAD_LEAST) return null
+  const takes = (box.bottom - box.top) * scale + AHEAD_FRAME
+  return {
+    ...{ bar, page, box, scale },
+    top: below ? view.clientHeight - takes - AHEAD_SPACE : AHEAD_SPACE,
+  }
+}
+
+// The staves of these bars in play, with room for the notes above and below.
+function heightOf(
+  engraving: Engraving,
+  pages: readonly number[],
+  hands: Hands,
+  { top, bottom }: Box,
+): { top: number; bottom: number } {
+  const [stem, edge] = [engraving.step * 6, engraving.step * 1.5]
+  const tops: number[] = []
+  const bottoms: number[] = []
+  for (const note of engraving.written.notes) {
+    if (!pages.includes(note.bar) || !playsStaff(hands, note.staff)) continue
+    const around: [Pick<Box, 'top' | 'bottom'> | null, number][] = [
+      [engraving.head(note), stem],
+      [engraving.staves(note, hands !== 'both'), edge],
+    ]
+    for (const [part, space] of around) {
+      if (part === null) continue
+      tops.push(part.top - space)
+      bottoms.push(part.bottom + space)
+    }
+  }
+  return tops.length === 0
+    ? { top: top - edge, bottom: bottom + edge }
+    : { top: Math.min(...tops), bottom: Math.max(...bottoms) }
+}
+
+// The page has gone to where the card was looking, which is no use under it.
+function stillClear(
+  engraving: Engraving,
+  piece: PieceSession['piece'],
+  hands: Hands,
+  view: HTMLElement,
+  now: number,
+  shown: Ahead,
+): Ahead | null {
+  const line = lineInSight(engraving, pageBar(piece, now), hands, view)
+  const { box, scale, top } = shown
+  const bottom = top + (box.bottom - box.top) * scale + AHEAD_FRAME
+  return line && (bottom <= line.top || top >= line.bottom) ? shown : null
 }
 
 // What there is to see and tap over whole bars.
@@ -317,15 +544,108 @@ function Bars({
   })
 }
 
+// An ✕ on each note a beat went past, which red alone doesn't tell.
+function Missed({
+  engraving,
+  session,
+}: {
+  engraving: Engraving
+  session: PieceSession
+}) {
+  const { piece, spots, follow } = session
+  if (!isBeat(follow)) return null
+  const shown = barsShown(piece, spots[follow.position]?.bar ?? 0)
+  return [...follow.missing].flatMap(([i, keys]) => {
+    const spot = spots[i]
+    if (spot === undefined || !shown(spot.bar)) return []
+    return spot.notes.map((note, k) => {
+      const head = keys.includes(note.midi) ? engraving.head(note) : null
+      return (
+        head && (
+          <span
+            key={`${i} ${k}`}
+            aria-hidden
+            data-missed={i}
+            style={{
+              left: (head.left + head.right) / 2,
+              top: (head.top + head.bottom) / 2,
+              fontSize: engraving.step * 4,
+            }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 font-extrabold leading-none text-red-600"
+          >
+            ✕
+          </span>
+        )
+      )
+    })
+  })
+}
+
+// Which notes were rushed and which dragged. While the next pass is counted in,
+// those of the one before are still there.
+function EarlyLate({
+  engraving,
+  session,
+  own,
+}: {
+  engraving: Engraving
+  session: PieceSession
+  own: boolean
+}) {
+  const { spots, follow } =
+    (session.clock?.phase === 'counting' ? session.before : null) ?? session
+  if (!isBeat(follow)) return null
+  const shown = barsShown(session.piece, spots[follow.position]?.bar ?? 0)
+  return spots.map((spot, i) => {
+    const off = follow.offs.get(i)
+    if (off === undefined || Math.abs(off) <= EARLY_LATE_MS) return null
+    if (!shown(spot.bar)) return null
+    return <Off key={i} {...{ engraving, spot, own }} early={off < 0} />
+  })
+}
+
+function Off({
+  engraving,
+  spot,
+  own,
+  early,
+}: {
+  engraving: Engraving
+  spot: PieceSpot
+  own: boolean
+  early: boolean
+}) {
+  // It stays where it was drawn, and measuring is slow.
+  const [place] = useState(() => placeOf(engraving, spot, own))
+  if (place === null) return null
+  return (
+    <span
+      role="img"
+      aria-label={early ? 'Early' : 'Late'}
+      data-off={early ? 'early' : 'late'}
+      style={{
+        left: (place.left + place.right) / 2,
+        top: place.bottom + engraving.step * 1.5,
+        fontSize: engraving.step * 7.5,
+      }}
+      className="absolute -translate-x-1/2 -translate-y-1/2 leading-none text-amber-700"
+    >
+      {early ? '◂' : '▸'}
+    </span>
+  )
+}
+
 function Band({
   engraving,
   spot,
+  fifths,
   own,
   wrong,
   scroller,
 }: {
   engraving: Engraving
   spot: PieceSpot
+  fifths: number // of its bar
   own: boolean // on its own staff only, with the other hand left out
   wrong: readonly number[]
   scroller: RefObject<HTMLElement | null>
@@ -349,7 +669,7 @@ function Band({
     const top = element.getBoundingClientRect().top
     const inside = top - above - box.getBoundingClientRect().top
     box.scrollTo({
-      top: box.scrollTop + inside - box.clientHeight * 0.18,
+      top: box.scrollTop + inside - box.clientHeight * LINE_AT,
       behavior: 'smooth',
     })
   }, [line, above, scroller])
@@ -366,7 +686,7 @@ function Band({
         className="absolute rounded-lg border-b-4 border-sky-700 bg-sky-400/25"
       />
       {wrong.map((midi) => {
-        const mark = strayPlace(engraving, spot, midi)
+        const mark = strayPlace(engraving, spot, fifths, midi)
         return (
           mark && (
             <span
@@ -405,11 +725,15 @@ function placeOf(engraving: Engraving, spot: PieceSpot, own: boolean) {
 
 // Where a wrong key would be written: as many lines and spaces from the nearest
 // note to play as it is from it on paper, so it is right under an 8va too.
-function strayPlace(engraving: Engraving, spot: PieceSpot, midi: number) {
+function strayPlace(
+  engraving: Engraving,
+  spot: PieceSpot,
+  fifths: number,
+  midi: number,
+) {
   const note = nearestWritten(midi, spot)
   const head = note && engraving.head(note)
   if (!head) return null
-  const fifths = engraving.written.bars[spot.bar]?.fifths ?? 0
   const step = staffStep(spellInKey(midi, spellSignatureTonic(fifths)))
   const away = step - note.step
   // Beside the note rather than on it, where the two would overlap.

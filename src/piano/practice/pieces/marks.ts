@@ -53,24 +53,18 @@ export function barPasses(
   return [...passes.values()]
 }
 
-// The same of a pass in time, where a note that goes by is a slip too. But who
-// has stopped playing isn't missing anything: what went by since their last key
-// counts once they play on, or at the end if no whole bar went by without them.
-export function beatPasses(
+// How a pass in time was played, beside what its follower knows.
+export interface Playing {
+  wrong: (spot: number) => boolean
+  lastPlayed: number // the last spot whose time had come at the last key
+}
+
+// The bars that went by without a key since the last one, first to last.
+export function silentBars(
   spots: readonly PieceSpot[],
-  { hit, missed, entered }: Pick<BeatState, 'hit' | 'missed' | 'entered'>,
-  {
-    wrong,
-    lastPlayed,
-    over,
-    resting = [],
-  }: {
-    wrong: (spot: number) => boolean
-    lastPlayed: number // the last spot whose time had come at the last key
-    over: boolean
-    resting?: readonly number[]
-  },
-): BarPass[] {
+  { missed }: Pick<BeatState, 'missed'>,
+  { wrong, lastPlayed }: Playing,
+): number[] {
   const silent = new Map<number, boolean>()
   spots.forEach(({ bar }, i) =>
     silent.set(
@@ -78,7 +72,24 @@ export function beatPasses(
       (silent.get(bar) ?? true) && i > lastPlayed && missed.has(i) && !wrong(i),
     ),
   )
-  const stopped = !over || [...silent.values()].some(Boolean)
+  return [...silent].flatMap(([bar, is]) => (is ? [bar] : []))
+}
+
+// The same of a pass in time, where a note that goes by is a slip too. But who
+// has stopped playing isn't missing anything: what went by since their last key
+// counts once they play on, or at the end if no whole bar went by without them.
+export function beatPasses(
+  spots: readonly PieceSpot[],
+  follow: Pick<BeatState, 'hit' | 'missed' | 'entered'>,
+  {
+    over,
+    resting = [],
+    ...playing
+  }: Playing & { over: boolean; resting?: readonly number[] },
+): BarPass[] {
+  const { hit, missed, entered } = follow
+  const { wrong, lastPlayed } = playing
+  const stopped = !over || silentBars(spots, follow, playing).length > 0
   const passes = new Map<number, BarPass>()
   spots.forEach(({ bar }, i) => {
     const gone = missed.has(i) && (i <= lastPlayed || !stopped)

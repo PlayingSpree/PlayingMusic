@@ -10,6 +10,8 @@ import { cx } from '../../shared/ui/cx'
 import { Card, RaisedButton } from '../../shared/ui/ui'
 import {
   barNumber,
+  CLEAN_PASSES,
+  pageBar,
   KEYBOARD_SIZES,
   likelyPiano,
   type BarMark,
@@ -18,6 +20,7 @@ import {
 import {
   barsOf,
   piecesStore,
+  speedOf,
   usePieces,
   type OpenPiece,
 } from '../store/piecesStore'
@@ -34,6 +37,7 @@ const PieceSheet = lazy(() =>
 )
 
 const drawn = (written: WrittenPiece) => piecesStore.getState().drawn(written)
+const ORDINALS: Partial<Record<number, string>> = { 2: '2nd', 3: '3rd' }
 const NO_MARKS: readonly BarMark[] = []
 const undrawable = () => piecesStore.getState().undrawable()
 
@@ -76,8 +80,14 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   const spot = session?.spots[session.follow.position]
   const bars = barsOf(open)
   const all = written?.bars ?? []
-  const bar = spot?.bar ?? (session?.follow.done ? bars.to : bars.from)
-  const past = session?.follow.done ? bars.to + 1 : bar
+  // By the order of playing, which has a bar repeated twice.
+  const { order = null } = session?.piece ?? {}
+  const first = order ? 0 : bars.from
+  const last = order ? order.length - 1 : bars.to
+  const now = spot?.bar ?? (session?.follow.done ? last : first)
+  const past = session?.follow.done ? last + 1 : now
+  const bar = order?.[now] ?? now
+  const times = order?.slice(0, now + 1).filter((b) => b === bar).length ?? 1
   const started = (session?.follow.position ?? 0) > 0
 
   const pickBar = (tapped: number) => {
@@ -100,17 +110,24 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
           <span className="max-w-full truncate font-semibold text-ink-soft sm:max-w-[40%]">
             🎼 {open.name}
           </span>
-          <div className="order-last h-3 min-w-24 flex-1 basis-1/2 overflow-hidden rounded-full bg-track sm:order-none sm:basis-0">
+          <div className="order-last h-3 min-w-24 flex-1 basis-1/3 overflow-hidden rounded-full bg-track sm:order-none sm:basis-0">
             <div
               className="h-full rounded-full bg-primary"
               style={{
-                width: `${(100 * (past - bars.from)) / (bars.to - bars.from + 1)}%`,
+                width: `${(100 * (past - first)) / (last - first + 1)}%`,
               }}
             />
           </div>
           {session !== null && (
             <span className="order-last text-sm font-semibold whitespace-nowrap tabular-nums text-ink-muted sm:order-none">
               bar {barNumber(all, bar)} / {barNumber(all, all.length - 1)}
+              {times > 1 && (
+                <>
+                  {' '}
+                  · {ORDINALS[times] ?? `${times}th`}
+                  <span className="max-sm:sr-only"> time</span>
+                </>
+              )}
             </span>
           )}
           <span className="flex-1 sm:hidden" />
@@ -159,6 +176,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
                     session={session}
                     bars={bars}
                     marks={marks}
+                    earlyLate={open.choices.earlyLate}
                     picked={picking?.first ?? null}
                     onPickBar={picking === null ? null : pickBar}
                     playable={missing === null}
@@ -189,7 +207,24 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
             phase !== 'playing' && (
               <Over>
                 {phase === 'counting' ? (
-                  <CountNumber count={session.clock.count} />
+                  <>
+                    <CountNumber count={session.clock.count} />
+                    {session.because === 'stalled' && (
+                      <b>
+                        Again from bar{' '}
+                        {barNumber(all, pageBar(session.piece, now))}
+                      </b>
+                    )}
+                    {session.because === 'climbed' && (
+                      <b>Now at {speedOf(open)}%</b>
+                    )}
+                    {session.because === null && session.runs !== null && (
+                      <b>
+                        {speedOf(open)}% · {session.runs} of {CLEAN_PASSES}{' '}
+                        clean
+                      </b>
+                    )}
+                  </>
                 ) : (
                   <b className="text-lg">Any key starts the count-in.</b>
                 )}

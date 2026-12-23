@@ -15,7 +15,15 @@ export interface Choices {
   bars: BarRange | null // a loop; null is the whole piece
   pace: Pace
   speed: number // in time, percent of the written tempo
+  repeats: boolean // played out, where the score has any; not in a loop
+  // In time:
+  climbs: boolean // a loop gets faster
+  earlyLate: boolean // each note says which it was
+  stallWaits: boolean // the music stops for who has stopped
 }
+
+// Those that change nothing about what is being played.
+export type InTimeOption = 'climbs' | 'earlyLate' | 'stallWaits'
 
 export const PACES = ['waits', 'time'] as const
 export type Pace = (typeof PACES)[number]
@@ -29,7 +37,19 @@ export const NEW_PIECE: Choices = {
   bars: null,
   pace: 'waits',
   speed: 60,
+  repeats: false,
+  climbs: false,
+  earlyLate: false,
+  stallWaits: false,
 }
+
+// A loop climbs to the written tempo and no further.
+const FULL_SPEED = 100
+
+export const canClimb = (speed: number): boolean => speed < FULL_SPEED
+
+export const climb = (speed: number): number =>
+  Math.min(FULL_SPEED, speed + SPEED_STEP)
 
 export const isSpeed = (value: unknown): value is number =>
   typeof value === 'number' &&

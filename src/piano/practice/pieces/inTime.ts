@@ -3,9 +3,10 @@
 // knows only this list. Pure.
 
 import type { PlayedNote } from '../../../shared/audio/notePlayer'
-import type { TimedNotes } from '../beat'
+import type { BeatState, TimedNotes } from '../beat'
 import { LEAST_REACH_MS, ON_BEAT_MS, ROLL_MS } from '../tolerances'
 import type { BarRange } from './choices'
+import { silentBars, type Playing } from './marks'
 import { barBeats, barLength, countIn, type Click } from './meter'
 import { atSpeed, pieceClock, pieceSound, wholeNoteMs } from './sound'
 import { spotKeys, type PieceSpot } from './spots'
@@ -23,7 +24,28 @@ export interface TimedPiece {
   countIn: readonly TimedClick[]
   clicks: readonly TimedClick[]
   sound: readonly PlayedNote[] // the app's part
+  barEnds: ReadonlyMap<number, number>
   endMs: number
+}
+
+// The first bar that has gone by, to its end, without a key since the last one:
+// the player has stopped. Null while they haven't.
+export function stalledBar(
+  spots: readonly PieceSpot[],
+  { barEnds }: Pick<TimedPiece, 'barEnds'>,
+  follow: Pick<BeatState, 'missed'>,
+  playing: Playing & { pressedAt: number },
+  atMs: number,
+): number | null {
+  if (follow.missed.size === 0) return null
+  // A key ahead of a bar's first note may have been a wrong one for the bar before,
+  // but whoever pressed it is there.
+  const bar = silentBars(spots, follow, playing).find(
+    (each) => playing.pressedAt < (barEnds.get(each - 1) ?? 0),
+  )
+  return bar !== undefined && atMs >= (barEnds.get(bar) ?? Infinity)
+    ? bar
+    : null
 }
 
 // The count-in to a bar, at the tempo it goes on in, whatever the one before has.
@@ -84,6 +106,12 @@ export function timePiece({
       }
     }),
     countIn: timeCountIn(bars, range.from, speed),
+    barEnds: new Map(
+      inBars.map((bar) => [
+        bar,
+        ms((bars[bar]?.at ?? 0) + barLength(bars, bar)),
+      ]),
+    ),
     clicks: inBars
       .flatMap((bar) => barBeats(bars, bar))
       .map(({ at, click, count }) => ({ atMs: ms(at), click, count })),

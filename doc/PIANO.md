@@ -1576,7 +1576,7 @@ no clock, and the first key played is already the first note.
   keys are free from its note to the one it runs into, a whole tone either way.
 - A chord **wider than an octave** in one hand, or marked to be rolled, may be let go as it
   is rolled: with the pedal down nobody holds it.
-- Every bar comes **once, in the order of the page**; repeats aren't played out.
+- Every bar comes **once, in the order of the page**, unless *Repeats* is on (below).
 
 **Notes past the keyboard.** Reading keeps to 49 keys; a piece somebody wrote may not, and
 the band would wait for a key that isn't there. The first piece to go past C2–C6 asks how many
@@ -1607,7 +1607,7 @@ the beat instead of following the player.
 - The score **stands still until a key is pressed**, as in Reading, and that key is no note.
   Then **one bar is counted in**, with its numbers on the screen for who has the sound off. In
   a loop the count-in takes the place of the pause and stays on the beat, so the loop never
-  loses its pulse. Picking anything stands still again, in the same bar.
+  loses its pulse. Picking hands, pace or speed stands still again, in the same bar.
 - **Clicks follow the meter.** A click to each quarter, or to each group of eighths: two in
   6/8, four in 12/8, three in 3+3+2/8 as the score divides it (5/8 is 3+2 and 7/8 is 2+2+3
   where it doesn't say). Uneven groups can only be counted by what is between them, so there
@@ -1633,6 +1633,53 @@ the beat instead of following the player.
 
 How long notes are held isn't judged here either.
 
+**Three options in time**, off at first and remembered per piece. They take effect at once,
+without stopping the music.
+
+- **Speed climbs.** In a loop, three clean passes in a row make it 5% faster, up to 100%. The
+  speed it has climbed to belongs to that loop and **is not saved**: other bars, the other hand,
+  or the piece opened tomorrow start at the speed picked, which is the one the player chose
+  cold. Changing the speed by hand goes on from the one shown, and that is a choice. A loop the
+  map suggested is over at full speed and three clean passes there, not when its marks are
+  gone: who turns this on wants the bars up to speed. That can be many passes, so each
+  count-in says how far along it is (*65% · 2 of 3 clean*), and **End** leaves with the marks
+  that are gone already gone. The faster count-in is on
+  the beat too, without its first click: the next speed isn't known before the last note.
+- **Early and late.** A ◂ or a ▸ under a note says that it was rushed or dragged, from 0.06 s
+  off; closer says nothing. A chord goes by its worst note and a rolled one by its first. It
+  **never marks a bar**. In a loop the signs stay while the next pass is counted in, which is
+  when there is time to look.
+- **Wait when I stall.** A whole bar gone by without a key stops the music, and it counts back
+  in from that bar. A bar with some of its notes missed, or only wrong ones, is no stall. The
+  bar isn't marked, since it is about to be played; what was missed before it is, once the
+  player goes on. It counts back in **once**. Who isn't there for that has left, and it stands
+  still for a key.
+
+**Repeats** is a switch beside the bars, there only for a score that has a repeat, for either
+pace, and off at first. On, the piece is played as written: repeats, their endings, D.C. and
+D.S. *Listen* does the same.
+
+- **A loop ignores it**, and so the switch isn't there in one: what is looped is a stretch of the
+  page.
+- **The map keeps one cell to a written bar.** A bar that comes twice in a pass was still played
+  in one pass: slips of both times add up in its mark, and it is one clean pass of the three
+  that clear it, if it was clean each time.
+- Going back **starts the page afresh** from there: what lies ahead turns black again, a first
+  ending passed over too. Beside the bar's number it says which time it is.
+- **The bars to come are shown early** where the music goes to a line that is out of sight: a
+  small card with the next bar, or two, drawn as on the page. A page that only turns when they
+  are due can't be read ahead, at just the moment that is hard. It is there from the bar before
+  the jump, in the room above or below the line being played and never over it, and stays for
+  the first bar after, while the page moves and the eye goes back to it. The page itself isn't
+  scrolled early, since that would move the notes being played. A loop that waits has it at its
+  end too, for who goes straight on; in time the count-in is there to look at the first line.
+- Back in a bar, the tempo is what it was there. After an ending it goes on as it was, whatever
+  the ending passed over did. A repeated pickup is the end of its bar each time.
+
+It is played out into a longer piece without repeats (`practice/pieces/repeats.ts`), so nothing
+that follows, times or counts knows about them; only the page and the marks go back to the
+written bars. A file that asks for a bar without end is played without its repeats.
+
 **Marks.** A slip marks its bar with a small ✕ over it, there for the next time too. **Three
 clean passes in a row** clear it, in a loop or in the whole piece; a slip starts the count
 again. A bar has one mark, whichever hand or pace it was played with, since a wrong key can't
@@ -1648,7 +1695,7 @@ together and have the most slips**, four at most, of those the hands in play hav
 - **Any piano key starts it**, once all keys have been up, and neither that key nor the rest
   of its chord is the loop's first note. The hands never have to leave the piano.
 - When the loop's marks are gone the map comes back by itself, with the next worst bars or
-  the whole piece. A loop the player picked goes on until they stop it.
+  the whole piece (later where the speed climbs). A loop the player picked goes on until they stop it.
 - What is suggested is never saved as the player's choice: *Play it again* goes back to that.
 
 ***Listen*** plays the bars being practiced as written, both hands, at the piece's own tempo
@@ -2228,7 +2275,7 @@ counts a new progression in).
 
 - **Pieces' Stage** (§6.9) is the score, the bar it has got to, *Start over*, *Listen* and
   **End**, one line with the hands, the bars and the pace to practice, in time with the speed
-  beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
+  and three options beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
   folded. The score scrolls itself, a line at a time, since a page that moves with every note
   can't be read. In a loop the bars outside it are faded; with one hand the band is on its
   staff alone. In time a card low on the score says that any key starts, then counts in.
@@ -2627,9 +2674,9 @@ unknown one is dropped on load, and the rest is kept. Absent reads as never open
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands,
-bars, pace and speed picked, its marks, and the keyboard's size. Choices and marks came after
-the first pieces, and pace and speed after those, without a migration: absent reads as a new
-piece's. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+bars, pace, speed and options picked, its marks, and the keyboard's size. Choices and marks
+came after the first pieces, then pace and speed, then the options, without a migration: absent
+reads as a new piece's. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

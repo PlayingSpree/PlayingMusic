@@ -50,12 +50,17 @@ function sanitizeChoices(value: unknown, bars: number): Choices | null {
     bars: loop,
     pace,
     speed,
+    ...options
   } = value as Partial<Record<keyof Choices, unknown>>
   return {
     hands: HANDS.find((hand) => hand === hands) ?? NEW_PIECE.hands,
     bars: sanitizeRange(loop, bars),
     pace: PACES.find((each) => each === pace) ?? NEW_PIECE.pace,
     speed: isSpeed(speed) ? speed : NEW_PIECE.speed,
+    repeats: options.repeats === true,
+    climbs: options.climbs === true,
+    earlyLate: options.earlyLate === true,
+    stallWaits: options.stallWaits === true,
   }
 }
 
