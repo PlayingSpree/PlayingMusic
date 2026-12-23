@@ -35,7 +35,8 @@ this side. Version numbers below are PlayingChord's own, in
   then every scale, across every preset, to a split time cap; §5.3) and **Free** (default: a preset, its
   unlock gate and its narrows, to a chosen length) — and **Song**
   (a 2–4-chord progression from the active preset's pool looped to a metronome — the
-  bar boundary judges, not the player's success; §6.5). Free practice keeps a
+  bar boundary judges, not the player's success; §6.5) — and **Ear** (a passed chord is
+  played, not named, and the player plays it back; §6.7). Free practice keeps a
   **worst chords only** toggle (replacing the old review mode) — plus subtle
   miss-weighting always.
 - **Chord unlocking**: flashcard-style progression per preset — start with 3 chords,
@@ -95,8 +96,6 @@ this side. Version numbers below are PlayingChord's own, in
   stats history, goals/streaks) runs client-side, persisted in `localStorage`. Moving
   it between browsers is a manual JSON file: a library export for presets (§4) and a
   full backup for everything (§8). There is no automatic sync.
-- No audio playback of the target chord — practice stays visual/notation-based, not ear
-  training.
 - No melody training here — that is the Melodies side ([MELODIES.md](MELODIES.md)). Chords
   and scales only, and scales as *recall* (knowing
   the notes of a key), not technique: fingering is shown but can't be seen over MIDI,
@@ -143,8 +142,9 @@ spec and the code mean exactly these by them. The UI never says *item*: it says
   set aside and is picked for a learn set (§5.1–§5.4).
 - **Combo** — an item played one way: `(root, chord type, voicing rule)` or
   `(root, scale type, shape, hand)`, one per voicing — or per shape and hand dealt —
-  its preset lists. Stats, grades and weights are kept per combo (§5); an item's
-  grade is its worst combo's (§5.1).
+  its preset lists. A chord asked **by ear** (§6.7) is a combo of its own beside the
+  one asked by name, as each hand is for a scale. Stats, grades and weights are kept
+  per combo (§5); an item's grade is its worst combo's (§5.1).
 - **Prompt** — one combo dealt on the Stage, with its display name and example
   (§3.4).
 - **Rep** — one prompt played, from shown to its ✔, misses and retries included
@@ -493,7 +493,7 @@ move *everything*, stats included, use the full backup instead (§8).
   fresh preset behaves as uniform-random; a new preset containing already-practiced
   combos inherits their history.
 - **No immediate repeat**: the last `min(3, poolSize − 1)` combos are excluded, so small
-  custom pools (≤ 3 combos) still generate.
+  custom pools (≤ 3 combos) still generate. Ear alone allows repeats (§6.7).
 - **Upcoming preview**: generation keeps a queue of the next 4 combos, dealt in
   order — the Stage displays only the first 2 (§7.3); the rest exist for the
   duplicate-exclusion below. One new combo is appended after each advance, picked with the
@@ -520,6 +520,8 @@ move *everything*, stats included, use the full backup instead (§8).
   active time still counts toward the daily goal. It does grade *itself*, over a
   stat source that lives and dies with the session (§5.4) — nothing it grades
   outlives the Report.
+- **Ear** draws the preset's passed chords that share a bass note, weighted by their
+  results by ear, and records under those alone (§6.7).
 - **Song mode** generates differently: it builds a whole *progression* up front rather
   than dealing from the weighted queue (§6.5). Its bar results do feed the per-combo
   stats, so Song-mode misses raise those combos' weights in Practice.
@@ -570,9 +572,9 @@ items at a time, flashcard-style, instead of the whole pool at once:
   deals (§3.6). Passing is a **latch** —
   an item whose grade later falls back to F stays passed and its unlock stays
   open, since the unlock queue is a ratchet and the live grade is reported
-  elsewhere anyway. Learn-mode prompts, Song-mode bars and daily
+  elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear and daily
   practice never pass anything — the first two record no self-paced outcome, and
-  the third deals only items that are passed already (§5.3).
+  the others deal only items that are passed already (§5.3, §6.7).
 - **Each pass unlocks the next item.** The **learning window** (setting *New
   items at once*, 1–5, default **3**) is how many unlocked items wait on their
   pass at once; whenever fewer are waiting, the next items in the unlock order
@@ -956,7 +958,7 @@ key release, no stall timer, no definitive-miss latching, no retry-until-correct
 progressive hint escalation.
 
 **Progression generation.** Chords come from the **active preset's chord pool** — the
-same selection the other modes practice (§4), one picker for all three modes. A
+same selection the other modes practice (§4), one picker for every mode. A
 progression is **2–4 chords** (a Song-mode setting, default 4), contains no repeated
 chord, and is clamped to the pool's distinct chords when the pool is smaller. A
 **diatonic** pool keeps its musical shape: the progression always **starts on I** and
@@ -1055,6 +1057,71 @@ run exactly as they take a chord.
   *Fingering hand* setting — Off / RH / LH — did both jobs; `LH` carries over as
   the left hand and `Off` as fingering hidden.)
 
+### 6.7 Ear
+
+Ear trains knowing chords **by sound**: the app plays one, and the player plays it back.
+The bass note is given, so what is trained is the chord's quality and not hunting for
+its root. Hearing a progression with the bass unnamed is a separate, later feature.
+
+**What it deals.** The selected preset's **passed** chords (§5.1), set-aside ones left
+out — a chord not yet known by name can't be told by ear — and of those only the ones
+**sharing a bass note with another**. With the bass named, a chord alone on its bass
+needs no listening. The bass is the note the voicing puts there, not the root: C major's
+1st inversion shares E with A major's 2nd. Two chords that sound the same on one bass
+(C6, and Am7 in 1st inversion) count as one. A line on Home and in the sheet says what it
+will play (*9 passed chords · on C, C♯ and D*). When there is nothing, the chip is dimmed
+but still opens, and the line says why: the preset has one chord per bass note, or more
+of it has to be passed first.
+
+- **The same chord may come twice running.** On a small pool the usual no-repeat rule
+  (§5) would make the next chord predictable.
+- **Weak chords come up more**, judged by their results by ear.
+- No *worst chords only*, and not in Daily or on the Scales side.
+
+**One prompt.** The card shows the bass and hides the rest: *C ?*. The staff and the
+upcoming chords are hidden throughout. The bass sounds alone for half a second, then the
+whole chord with the bass in it, and the clock starts when the chord sounds.
+
+- **One octave per bass note**, C3–B3. The example's usual centring (§3.4) would put
+  C♯ min7 an octave above C♯ maj7, and the height alone would answer.
+- **One spelling per bass note**, for the same reason.
+- **A voicing is named only when it asks for more than the bass** (closed, open, a
+  pattern). *1st inversion* over a given E would name the root.
+- The chord **waits for the previous one's keys** to come up, so it is never heard
+  through them.
+- With nothing played for **4 s** the bass and chord sound again, so a session never
+  needs the mouse. After 8 of those it waits for a key, rather than play to an empty
+  room.
+
+**Right** is the given bass as the lowest note and the voicing rule satisfied; order and
+spread above are free unless the rule says otherwise. Without the bass, C6 and Am7 would
+answer for each other. An extra note is always wrong here, whatever **Strict extra notes**
+says (§6.3): it makes another chord, which is the thing being asked. A match stands once
+no further key joins it for a moment (60 ms), since the keys of a C7 pass through C major
+on their way down.
+
+**Wrong** is judged on a **whole chord held still** — as many keys as the chord has, for
+the judgment delay (§6.2) — never on the first foreign key: the player is feeling for a
+sound, and half a chord isn't an answer yet.
+
+- The pill says what was played (*You played C dom7*), or only that it was wrong when it
+  is no chord the app knows. No wrong key is marked.
+- Once the keys are up the **hidden chord alone** plays again. The player's own was heard
+  as they pressed it, so it isn't repeated.
+- From the **2nd miss** the name and the keys are shown, one earlier than by name (§6.4),
+  since there are no marks to work from. The chord is still played to go on.
+- On the ✔ the name appears.
+
+**Results are kept apart** (§8), because knowing a chord by name and by sound are two
+skills: Home's letters, the chord stats and Progress stay for chords by name. Every
+grade second counts **double** (§7.5) — S within 2 s, D within 10 s, a ceiling of 20 s —
+as the chord has to be found before it is played. Ear passes and unlocks nothing, and
+neither adds to nor breaks the combo streak (§7.3). Its minutes count toward the daily
+goal like any others.
+
+**Sound.** The hidden chord plays at the app's **Note volume** (DESIGN.md §2) and
+whatever *Piano sound on key press* says, which is about the player's own keys.
+
 ---
 
 ## 7. UI / Screens
@@ -1069,15 +1136,15 @@ Home ──(Start / session sheet §7.2)──▶ Stage ──(length reached or
  └──▶ Settings
 ```
 
-The four modes differ at a couple of dozen small decision points — whether a rep
+The modes differ at a couple of dozen small decision points — whether a rep
 moves the unlock queue (§5.1), which stats it lands in, whether the ✔ pill may
 announce a pass (§7.3). Those differences are carried as **data**: one row per
 mode in `MODE_POLICY` (`src/practice/session.ts`), read by both the store and the
 screens, rather than restated as a condition at each point. Choosing which engine
 drives a session — Song's clock (§6.5) beside the self-paced attempt machine
 (§6.2) — is not among them; that is a fork, not a trait, and it names Song
-outright. The same holds for scale runs (§6.6): which machine judges a prompt
-follows from the prompt's kind and shape, not from the mode.
+outright. The same holds for scale runs (§6.6) and chords by ear (§6.7): which machine
+judges a prompt follows from the prompt, not from the mode.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
 on Home (§7.1). Every screen below that shows a pool, a preset, a mode or a record
@@ -1130,7 +1197,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   Behind a toggle because the row is read every session and edited rarely: a
   chip that benched a chord on a stray click would be a trap in a row you scan.
   Then the **mode selector** (Learn /
-  Free / Song — the Scales side has no Song, which drills chord transitions, §6.5)
+  Free / Song / Ear — the Scales side has neither Song, which drills chord
+  transitions, §6.5, nor Ear, §6.7)
   — configuration only, like everything else outside a session
   (§7.2). Then the **Start** button,
   labeled per mode. Daily is not among the modes: it ignores the preset
@@ -1172,14 +1240,15 @@ session config, so they take effect as they're set.
 
 - **Preset**: the same picker as the Continue card — the switched-to side's
   presets only (§7.1).
-- **Mode**: Learn / Free / Song, segmented (no Song on the Scales side). Daily
+- **Mode**: Learn / Free / Song / Ear, segmented (no Song or Ear on the Scales side). Daily
   isn't drafted here: it has no preset and its one setting, the cap, is a
   standing preference in Settings, so Home starts it from its own card (§7.1).
   Opened over a daily session, the sheet drafts Free.
   Each mode's sub-settings
   (§7.3) appear under the row while that mode is selected: Learn's *Chords to
   learn*, Free's *Worst chords only*, Song's *Tempo* / *Chords per
-  progression* / *Show example*.
+  progression* / *Show example*. Ear has none, only its line of what it will play
+  (§6.7); **Start** is unavailable while it can't run.
   On the Scales side a *Hand* row (RH / LH / Both) and a *Show fingering* toggle
   (§6.6) sit under the mode in every mode — like Song's settings persisted
   preferences, set as they're picked.
@@ -1198,8 +1267,8 @@ session config, so they take effect as they're set.
   reads as neither. Switching unit keeps ∞ but not a number — 20 prompts is not
   20 minutes. Minutes count **active** time (§7.6), so a session can't run out
   while nobody is playing, and a length is only ever checked between prompts, so
-  it never cuts a rep off mid-attempt. Applies to free practice alone, which
-  shows the count on the Stage (§7.3); it is hidden in Song, which runs until
+  it never cuts a rep off mid-attempt. Applies to free practice and Ear, which
+  show the count on the Stage (§7.3); it is hidden in Song, which runs until
   ended, and in Learn, which runs until its set is rehearsed (§5.4); Daily,
   which runs to its own persisted cap (§5.3), isn't drafted here at all. The minute
   option restores what the Draft-v5 timer offered, now beside the prompt count
@@ -1227,7 +1296,7 @@ counts a new progression in).
 └─────────────────────────────────────────────────────┘   escalate per §6.4
 ```
 
-- **Ready gate** (both practice modes): the Stage opens on a **Ready?** panel instead
+- **Ready gate** (both practice modes, and Ear): the Stage opens on a **Ready?** panel instead
   of a prompt — the first chord is dealt by a tap on the panel or by any note
   played, and only then does its time-to-correct clock start (§6.2). Otherwise
   the walk-up to the keyboard lands in the first sample, dragging the combo's
@@ -1320,6 +1389,8 @@ counts a new progression in).
     no numerals), the current chord's chip highlighted and pulsing on the beat, and a
     hit/miss icon stamped on each chip as its bar completes. The current chord's name
     stays the large primary prompt as usual.
+  - **Ear**: the bass and a hidden type, no staff and nothing upcoming (§6.7). Runs
+    to the session length, like Free.
 - **Prompt area**: chord name large and readable from a distance, size configurable in
   settings (small/medium/large/extra-large, default large); the voicing being drilled
   as a text label (omitted for the `any` rule); the `example` voicing on a grand staff
@@ -1440,7 +1511,8 @@ count as prompts, a hit being a first-try success (§6.5).
   baseline and sits out the time one. Every session is one kind (§7), and both
   baselines and **Total prompts** are that kind's — a scale session is measured
   against scale days, never against a chord average it could not be compared
-  with; **Total time** is shared, like the goal it feeds.
+  with; **Total time** is shared, like the goal it feeds. An Ear session is likewise
+  measured against earlier Ear days alone, and its **Total prompts** are Ear's.
 - **Unlock banner**: when the session unlocked chords — names them and shows
   pool progress toward the next unlock (§5.1).
 - **Chords passed** this session (§5.1 passes) and **Still shaky** — chords
@@ -1535,6 +1607,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
     grade multiplier (§3.6): a one-octave scale run is S ≤ 2 s … D ≤ 10 s. The letter
     means the same across kinds — a fixed share of the drill per letter — rather
     than the same number of seconds.
+  - **Chords by ear** (§6.7) double every second. Their letters show only in an Ear
+    session's Report.
   - So an **S means flawless and inside a second** — the top of the scale is
     literal and deliberately hard, with A as the ordinary "doing well" letter.
     §5's no-history baseline sits at that same top score (an untouched combo is
@@ -1574,8 +1648,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   doubling toggle, strict-extra-notes
   toggle, chord name size (small/medium/large/extra-large, default large), staff
   on/off, staff key signature on/off (chord root as key, §3.5; a scale's own key,
-  §3.6), correct-chime on/off,
-  piano sound on key press on/off (§9), judgment delay, auto-advance delay,
+  §3.6), correct-chime on/off, piano sound on key press on/off (§9; Ear's chords play
+  either way, at the app's Note volume, §6.7), judgment delay, auto-advance delay,
   daily practice length 5 / 10 / 15 / 20 min (§5.3's cap) and the
   daily split between its chord and scale legs,
   new items at once 1–5 (§5.1's learning window, default 3),
@@ -1654,6 +1728,13 @@ Hands (10.14.0) extend them again without a migration:
   (RH / LH / Both) and `scaleFingeringShown`, derived from it on load when absent
   (§6.6).
 
+Ear (app version 1.3.0) extends them once more without a migration:
+
+- **Ear stats** take an `e:` prefix on the chord's key (`e:<root>:<typeId>:<voicingId>`).
+  A prefix, because a voicing id may hold colons.
+- **Daily record**: an optional **`ear`** bucket with the same four counters as
+  `scales`. Absent reads as none.
+
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this
 side's part of the file works as it does. *Back up everything* saves the whole persisted
 state as one JSON file. *Restore backup* shows
@@ -1684,7 +1765,8 @@ specified in this document — track it separately (e.g. an issue tracker).
    oscillator piano synth additionally voices the user's own key presses (its own
    toggle, default on) — this is the player's own playing, not feedback, so it doesn't
    change the resolution: misses are still always visual-only. No buzz exists, so
-   retry-until-correct can't get audibly fatiguing.
+   retry-until-correct can't get audibly fatiguing. Ear (§6.7) keeps this: after a
+   miss it plays the hidden chord again, which is the question and not a verdict.
 3. **Arbitrary two-hand voicings** — *resolved: pattern rules (§3.3).* A user asking to
    drill a specific shape like LH 1-5 / RH 1-2-5 shouldn't have to approximate it with
    bass/span/doubling. Pattern rules spell the shape out directly as degrees per hand
@@ -1692,7 +1774,7 @@ specified in this document — track it separately (e.g. an issue tracker).
    property." This doesn't reopen omitted-tone primitives (#1 above) — every pattern
    degree still names a real chord tone or the plain scale step above the root.
 4. **Scales** — *resolved: in scope as recall, as a second side of the app.* The
-   original "chords only" non-goal is narrowed to melody and ear training. Scales
+   original "chords only" non-goal is narrowed to melody training. Scales
    train knowing a key's notes — the same recall the chord drill grades — so they
    reuse its machinery rather than growing a technique trainer: fingering is shown
    but not judged, and hands are never checked (§3.6, §6.6). They sit behind a
@@ -1707,3 +1789,9 @@ specified in this document — track it separately (e.g. an issue tracker).
    Progress sets them side by side (§7.5). Scales first; chords are expected to
    follow on the same axis. This doesn't reopen hand-split drills (§1): a hand
    says who plays the whole run, not how it is divided.
+6. **Chords by ear** — *resolved: a mode of the Chords side (§6.7).* It was a non-goal
+   while practice was only about notation. Playing songs by ear needs chords known by
+   sound, and the keyboard, the pools and the grades to train that were already here.
+   It is a mode rather than a side because it draws on what a preset has passed, and its
+   results are a combo axis of their own, like the hand's, so neither skill can hide
+   the other.

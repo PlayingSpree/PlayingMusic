@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Drone } from './drone'
-import { frequencyOf } from './piano'
+import { frequencyOf } from '../../shared/audio/notePlayer'
 import { FakeAudioContext, sharedOn } from '../../shared/audio/fakeAudio'
 
 function droneOn(ctx: FakeAudioContext): Drone {

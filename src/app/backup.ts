@@ -1,4 +1,4 @@
-// The one backup file (DESIGN.md §4): the goal and both sides, each in the
+// The one backup file (DESIGN.md §4): the goal, the note volume and both sides, each in the
 // file format its own app already wrote, so a file from either separate app
 // reads the same way and restores that side alone. Pure TS — download, upload
 // and the reload after a restore live in the UI.
@@ -17,7 +17,9 @@ import {
 } from '../melodies/storage'
 import {
   previousGoal,
+  previousNoteVolume,
   sanitizeGoalMinutes,
+  sanitizeNoteVolume,
   type PreviousGoal,
 } from '../shared/appState'
 
@@ -25,7 +27,7 @@ export const APP_BACKUP_KIND = 'playingmusic-backup'
 export const APP_BACKUP_VERSION = 1
 
 export function exportAppBackup(
-  goalMinutes: number,
+  { goalMinutes, noteVolume }: { goalMinutes: number; noteVolume: number },
   piano: PianoState,
   melodies: MelodiesState,
   now: Date,
@@ -36,6 +38,7 @@ export function exportAppBackup(
       version: APP_BACKUP_VERSION,
       exportedAt: now.toISOString(),
       goalMinutes,
+      noteVolume,
       piano: JSON.parse(exportBackupJson(piano, now)) as unknown,
       melodies: JSON.parse(exportStateJson(melodies)) as unknown,
     },
@@ -44,10 +47,13 @@ export function exportAppBackup(
   )
 }
 
-// What a file holds. A null side or goal isn't in it, and stays as it is.
+// What a file holds. A null side, goal or volume isn't in it, and stays as it
+// is.
 export interface AppBackup {
   exportedAt: string | null
   goalMinutes: number | null
+  // A Melodies backup from before 1.3.0 keeps it in that side's settings.
+  noteVolume: number | null
   // The goal of the separate app a file is from. Not simply restored: the
   // other side's days count towards the goal too (restore.ts).
   previousGoal: PreviousGoal | null
@@ -81,6 +87,7 @@ export function parseAppBackup(json: string): AppBackupResult {
         backup: {
           exportedAt,
           goalMinutes: null,
+          noteVolume: null,
           previousGoal: previousGoal(file.state, 'dailyGoalMinutes'),
           piano: piano.state,
           melodies: null,
@@ -95,6 +102,7 @@ export function parseAppBackup(json: string): AppBackupResult {
         backup: {
           exportedAt,
           goalMinutes: null,
+          noteVolume: previousNoteVolume(file),
           previousGoal: previousGoal(file, 'goalMinutes'),
           piano: null,
           melodies: melodies.state,
@@ -120,6 +128,9 @@ export function parseAppBackup(json: string): AppBackupResult {
         backup: {
           exportedAt,
           goalMinutes: sanitizeGoalMinutes(file.goalMinutes),
+          noteVolume:
+            sanitizeNoteVolume(file.noteVolume) ??
+            previousNoteVolume(file.melodies),
           previousGoal: null,
           piano: piano.state,
           melodies: melodies.state,

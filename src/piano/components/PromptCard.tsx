@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo } from 'react'
 import { usePractice, type UpcomingChord } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
 import {
+  earNameShown,
   FIRST_TRY_STREAK_DISPLAY_MIN,
   handLabel,
   MODE_POLICY,
@@ -71,6 +72,8 @@ export function PromptCard() {
   const prompt = usePractice((s) => s.prompt)
   const upcoming = usePractice((s) => s.upcoming)
   const song = usePractice((s) => s.song)
+  const phase = usePractice((s) => s.phase)
+  const missCount = usePractice((s) => s.missCount)
   const staffEnabled = useSettings((s) => s.settings.staffEnabled)
   const staffKeyEnabled = useSettings((s) => s.settings.staffKeyEnabled)
   const chordNameSize = useSettings((s) => s.settings.chordNameSize)
@@ -89,6 +92,10 @@ export function PromptCard() {
 
   const chordPrompt = prompt.kind === 'chord' ? prompt : null
   const next2 = upcoming.slice(0, PREVIEW_SHOWN)
+  // By ear (§6.7) the card gives the bass and keeps the rest to itself until
+  // the ✔ or the reveal. The staff would spell the answer out, so it stays off.
+  const ear = chordPrompt?.ear ?? null
+  const named = ear === null || earNameShown(phase, missCount)
 
   return (
     <section className="flex flex-col items-center gap-4 text-center">
@@ -102,7 +109,14 @@ export function PromptCard() {
               CHORD_NAME_SIZE_CLASSES[chordNameSize],
             )}
           >
-            {prompt.displayName}
+            {named ? (
+              prompt.displayName
+            ) : (
+              <>
+                {formatSpelling(ear.bass)}{' '}
+                <span className="text-ink-faint">?</span>
+              </>
+            )}
           </h2>
           {next2[0] && (
             <UpcomingLabel
@@ -121,7 +135,8 @@ export function PromptCard() {
 
       {song === null &&
         chordPrompt !== null &&
-        chordPrompt.voicing.id !== 'any' && (
+        chordPrompt.voicing.id !== 'any' &&
+        (named || ear.voicingShown) && (
           <p className="text-xl text-ink-muted">{chordPrompt.voicing.name}</p>
         )}
 
@@ -146,7 +161,7 @@ export function PromptCard() {
 
       {/* Grand staff (§3.4). The fallback mirrors the card so the chunk/font
           load never jumps the layout. */}
-      {staffEnabled && chordPrompt !== null && (
+      {staffEnabled && chordPrompt !== null && ear === null && (
         <Suspense
           fallback={
             <div
@@ -254,6 +269,15 @@ function FeedbackPill() {
     content = (
       <span className={cx(base, 'bg-danger-tint text-lg text-danger')}>
         ✕ {hintText(hint, prompt)}
+      </span>
+    )
+  } else if (prompt?.kind === 'chord' && prompt.ear !== undefined) {
+    content = (
+      <span
+        className={cx(base, 'bg-track text-base font-semibold text-ink-soft')}
+      >
+        👂 play the chord you hear, {formatSpelling(prompt.ear.bass)} at the
+        bottom
       </span>
     )
   } else if (MODE_POLICY[mode].revealsAnswer && song === null) {
@@ -471,7 +495,14 @@ function hintText(hint: Hint, prompt: Prompt | null): string {
         : 'wrong keys marked — lift and retry'
     case 'constraint':
       return hint.text
+    case 'played':
+      return hint.name === null
+        ? 'not that one — listen again'
+        : `You played ${hint.name}`
     case 'reveal':
+      if (hint.played !== undefined) {
+        return `You played ${hint.played} — answer shown on the keyboard`
+      }
       return run
         ? 'rest of the run shown on the keyboard'
         : 'answer shown on the keyboard'

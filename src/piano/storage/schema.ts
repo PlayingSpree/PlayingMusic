@@ -12,6 +12,7 @@ import {
   type ScalePool,
   type ScalePreset,
   type Side,
+  type StatBucket,
   sanitizeSettings,
   TIME_TO_CORRECT_SAMPLE_CAP,
   type ChordPool,
@@ -79,6 +80,9 @@ export interface DailyRecord {
   // invalidating the record.
   timeToCorrectMs: number
   scales?: DailyCounts
+  // Chords by ear (§6.7), apart from the chord counters above, which are
+  // chords by name. Added within v2; absent meaning none.
+  ear?: DailyCounts
   // Daily practice's active minutes per side (§5.3) — what a Daily leg has
   // already played today, so one ended early resumes with its remainder and a
   // finished one doesn't run again. Also counted in `activeMinutes`. Added
@@ -107,31 +111,31 @@ export const EMPTY_DAILY_COUNTS: DailyCounts = {
   timeToCorrectMs: 0,
 }
 
-// The daily records as one side sees them (§7.4, §7.5): each day's prompt
-// counters are that side's, active minutes the shared figure — so every
-// reader written against the top-level counters reads either side unchanged.
+// The daily records as one side — or Ear — sees them (§7.4, §7.5): each day's
+// prompt counters are that bucket's, active minutes the shared figure — so
+// every reader written against the top-level counters reads any unchanged.
 export function recordsForSide(
   records: Readonly<Record<string, DailyRecord>>,
-  side: Side,
+  bucket: StatBucket,
 ): Record<string, DailyRecord> {
   const out: Record<string, DailyRecord> = {}
   for (const [key, record] of Object.entries(records)) {
     out[key] = {
       date: record.date,
       activeMinutes: record.activeMinutes,
-      ...dailyCounts(record, side),
+      ...dailyCounts(record, bucket),
     }
   }
   return out
 }
 
-// One side's counters for a day — zero where the day has none.
+// One bucket's counters for a day — zero where the day has none.
 export function dailyCounts(
   record: DailyRecord | undefined,
-  side: Side,
+  bucket: StatBucket,
 ): DailyCounts {
   if (record === undefined) return EMPTY_DAILY_COUNTS
-  if (side === 'scales') return record.scales ?? EMPTY_DAILY_COUNTS
+  if (bucket !== 'chords') return record[bucket] ?? EMPTY_DAILY_COUNTS
   const { prompts, firstTrySuccesses, timedPrompts, timeToCorrectMs } = record
   return { prompts, firstTrySuccesses, timedPrompts, timeToCorrectMs }
 }
@@ -281,8 +285,9 @@ export function sanitizeDailyRecords(
     ) {
       continue
     }
-    // A garbled scales bucket loses only the day's scale counters.
+    // A garbled scales or ear bucket loses only its own counters.
     const scales = sanitizeDailyCounts(asRecord(record.scales))
+    const ear = sanitizeDailyCounts(asRecord(record.ear))
     const dailyMinutes = sanitizeDailyMinutes(asRecord(record.dailyMinutes))
     // The record's own date is canonical — a mismatched map key self-heals.
     records[date] = {
@@ -290,6 +295,7 @@ export function sanitizeDailyRecords(
       activeMinutes,
       ...counts,
       ...(scales !== null ? { scales } : {}),
+      ...(ear !== null ? { ear } : {}),
       ...(dailyMinutes !== null ? { dailyMinutes } : {}),
     }
   }

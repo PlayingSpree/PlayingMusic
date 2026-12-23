@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { appStorage } from '../storage'
 import {
   allComboRows,
-  comboKeySide,
+  comboKeyBucket,
   comboLabel,
   comboMetrics,
   displayGrade,
@@ -136,7 +136,7 @@ export function ChordStatsView({ onBack }: { onBack: () => void }) {
     const library = voicingLibrary(customRules)
     const { comboStats } = appStorage.state
     return allComboRows(comboStats, library)
-      .filter((row) => comboKeySide(row.key) === side)
+      .filter((row) => comboKeyBucket(row.key) === side)
       .map((row): Row => ({
         key: row.key,
         label: comboLabel(row.combo, undefined, library),

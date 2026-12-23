@@ -47,11 +47,20 @@ export class Dealer {
   // the learn set, daily's pool) ahead of the whole in-play pool. If held
   // chords empty every one of them, the last is dealt from as it stands: a
   // prompt is always dealt. The last candidate must not be empty.
-  deal(candidates: readonly (readonly Combo[])[]): Deal {
+  // With `repeats` the same combo may come twice running (§6.7).
+  deal(candidates: readonly (readonly Combo[])[], repeats = false): Deal {
     const source = this.#pick(candidates)
     const { stats, rng } = this.#deps
     if (this.#queue.length === 0) {
-      this.#queue = fillQueue([], 1, source, this.#recentKeys, stats, rng)
+      this.#queue = fillQueue(
+        [],
+        1,
+        source,
+        this.#recentKeys,
+        stats,
+        rng,
+        repeats,
+      )
     }
     const combo = this.#queue.shift()
     // Unreachable: fillQueue(_, 1, ...) returns exactly one combo for a
@@ -66,6 +75,7 @@ export class Dealer {
       this.#recentKeys,
       stats,
       rng,
+      repeats,
     )
     return { combo, upcoming: [...this.#queue] }
   }

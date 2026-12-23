@@ -13,7 +13,7 @@ import {
   volumeGain,
   type SharedAudioContext,
 } from '../../shared/audio/context'
-import { frequencyOf } from './piano'
+import { frequencyOf } from '../../shared/audio/notePlayer'
 
 const PITCHES: ReadonlyArray<{ offset: number; gain: number }> = [
   { offset: -12, gain: 0.45 },

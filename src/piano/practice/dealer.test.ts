@@ -57,6 +57,15 @@ describe('Dealer — dealing (§5)', () => {
     }
   })
 
+  it('may deal the same combo twice running when repeats are allowed', () => {
+    const { dealer } = dealerWith()
+    const keys = Array.from({ length: 60 }, () =>
+      comboKey(dealer.deal([poolOf(3)], true).combo),
+    )
+    expect(new Set(keys).size).toBe(3)
+    expect(keys.some((key, i) => key === keys[i - 1])).toBe(true)
+  })
+
   it('deals from the first candidate with anything in it', () => {
     const { dealer } = dealerWith()
     const pool = poolOf(6)

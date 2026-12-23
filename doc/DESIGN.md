@@ -4,7 +4,7 @@ One web app for learning music. **Chords** and **Scales** are practiced on a MID
 keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.2.0** (2026-12-22). Revision history lives in
+Spec version: **1.3.0** (2026-12-23). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -64,8 +64,12 @@ player never sees the browser's permission prompt. Without MIDI the piano side c
 still be looked at — progress, settings — and starting a session says what's missing
 and that Melodies works.
 
-**Settings** opens with what is the whole app's, the daily goal and the backup (§4),
-then a tab for each side's own. It opens on the side Home was on.
+**Settings** opens with what is the whole app's, the daily goal, the note volume and the
+backup (§4), then a tab for each side's own. It opens on the side Home was on.
+
+**One note volume** covers the notes the app plays itself: Melodies' test notes and the
+chords of Ear (PIANO.md §6.7). They are one voice, and set differently on each side it
+would only have to be set twice. The player's own piano keys aren't part of it.
 
 **Visual language** (reference mock: `doc/Prototype.dc.html`): dark navy surface,
 green primary action, chunky 2px-bordered cards with a hard offset shadow, Bricolage
@@ -94,7 +98,7 @@ Grotesque, self-hosted. Feedback never relies on color alone.
 ## 4. Saved data
 
 Three keys in `localStorage`: one per side, each with its own schema version and
-migrations, and one for the goal and the open side. Separate keys keep a side's
+migrations, and one for the goal, the note volume and the open side. Separate keys keep a side's
 migration from ever touching the other's data.
 
 **Several windows share them.** Each window works from its own copy, so before saving
@@ -114,7 +118,10 @@ Each side copies its predecessor's while it has none of its own.
 - An iPhone home-screen app has storage of its own, so there the way over is a backup
   file exported from the old app.
 
-**One backup file** holds the goal and both sides, each in the format its own app
+**The note volume was Melodies' own until 1.3.0.** Without a shared one yet, the app takes
+over the level saved there, and an older Melodies backup still sets it.
+
+**One backup file** holds the goal, the note volume and both sides, each in the format its own app
 wrote. Files from either old app therefore restore too, replacing that side alone and
 bringing their goal by the first launch's rule: the lower one where the other side was
 practiced, else the file's. A

@@ -19,6 +19,7 @@ import {
 } from '../practice'
 import { ALL_PITCH_CLASSES, keyDisplayName, type PitchClass } from '../theory'
 import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
+import { EarLine } from './EarLine'
 import { MODE_LABELS } from './modes'
 import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
 import { counted, noun, Noun, presetModeOf, presetModes } from './sides'
@@ -26,8 +27,7 @@ import { cx } from '../../shared/ui/cx'
 
 // The session sheet (PIANO.md §7.2): a modal over Home or the Stage holding
 // everything that defines a session — preset, mode with its inline
-// sub-settings (§7.3), and length. Length is hidden in Song, which runs until
-// ended.
+// sub-settings (§7.3), and length.
 //
 // The picks are a *draft*: nothing reaches the practice store until Start,
 // which discards whatever session was running and begins a new one with the
@@ -129,8 +129,16 @@ export function SessionSheet({
 
   // The learn loop needs something to finish (§5.4); an empty set would end
   // the session on its first rep.
+  // Ear needs two passed chords on one bass note (§6.7). Asked of the drafted
+  // preset; its chip dims when it can't run, and still opens to say why.
+  const earReady = useMemo(
+    () =>
+      resolveAppPool(draft.presetId, draft.diatonicKey).ear.blocked === null,
+    [draft.presetId, draft.diatonicKey],
+  )
+  const { hasLearnLoop, byEar } = MODE_POLICY[draft.mode]
   const startable =
-    !MODE_POLICY[draft.mode].hasLearnLoop || draft.learnSelection.length > 0
+    (!hasLearnLoop || draft.learnSelection.length > 0) && (!byEar || earReady)
 
   const activePreset = presets.find((p) => p.id === draft.presetId)
 
@@ -209,6 +217,7 @@ export function SessionSheet({
                   draft.mode === id
                     ? 'bg-primary font-extrabold text-primary-ink'
                     : 'font-semibold text-ink-muted hover:text-ink-soft',
+                  MODE_POLICY[id].byEar && !earReady && 'opacity-50',
                 )}
               >
                 {MODE_LABELS[id]}
@@ -234,6 +243,14 @@ export function SessionSheet({
             />
           )}
           {draft.mode === 'song' && <SongSettings />}
+          {byEar && (
+            <p className="mt-1 text-[13px] text-ink-muted">
+              <EarLine
+                presetId={draft.presetId}
+                diatonicKey={draft.diatonicKey}
+              />
+            </p>
+          )}
           {/* Every scale mode: the hand runs are dealt for, and whether the
               prompt's fingering line and a shown run's thumb marks show
               (§6.6, §7.3). */}
@@ -250,8 +267,8 @@ export function SessionSheet({
         </div>
 
         {/* Song runs until ended and Learn runs until its set is rehearsed
-            (§5.4), so the length is free practice's alone — the modes that
-            draft one, per the policy. */}
+            (§5.4), so the length is for free practice and Ear — the modes
+            that draft one, per the policy. */}
         {MODE_POLICY[draft.mode].length === 'drafted' && (
           <div className="flex flex-col gap-1.5">
             <SectionLabel>Length</SectionLabel>

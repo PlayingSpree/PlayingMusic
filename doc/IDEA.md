@@ -2,7 +2,8 @@
 
 What's next, in order. Open tasks live in TickTick; this is the shape of the road.
 
-1. **Chord by ear** — hear a chord over a named bass and play it back.
+1. **Chord by ear**, part 2 — hear each chord type by name before a session, and see
+   which ones get mixed up. The mode itself is in (PIANO.md §6.7).
 2. **Real progressions** in Song mode — I–V–vi–IV, ii–V–I, the minor equivalents, a
    12-bar blues, in any key. Song draws random chords today.
 3. **Songs by ear** — a hidden progression, bass not named. Needs 1 and 2.

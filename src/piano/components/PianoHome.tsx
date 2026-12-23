@@ -12,8 +12,10 @@ import {
   dailyLegMinutes,
   dailyLegRemaining,
   dueDailyLeg,
+  MODE_POLICY,
   type DisplayGrade,
 } from '../practice'
+import { EarLine } from './EarLine'
 import { MODE_LABELS, START_LABEL } from './modes'
 import {
   counted,
@@ -124,6 +126,14 @@ export function PianoHome({
     // The pool is resolved fresh, so re-run on anything that moves it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [presetId, diatonicKey, learnSet, progress, customRules],
+  )
+
+  // Can this preset be practiced by ear (§6.7)? Its chip dims when not, and
+  // still opens, since the line under it says why.
+  const earReady = useMemo(
+    () => resolveAppPool(presetId, diatonicKey).ear.blocked === null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [presetId, diatonicKey, progress, customRules],
   )
 
   // What daily practice would deal (§5.3), across every preset of both
@@ -367,7 +377,10 @@ export function PianoHome({
               key={id}
               selected={presetMode === id}
               onClick={() => setMode(id)}
-              className="px-4 py-2.5 text-base"
+              className={cx(
+                'px-4 py-2.5 text-base',
+                MODE_POLICY[id].byEar && !earReady && 'opacity-50',
+              )}
             >
               {MODE_LABELS[id]}
             </Chip>
@@ -388,10 +401,17 @@ export function PianoHome({
           </p>
         )}
 
+        {MODE_POLICY[presetMode].byEar && (
+          <p className="text-[15px] text-ink-muted">
+            <EarLine presetId={presetId} diatonicKey={diatonicKey} />
+          </p>
+        )}
+
         <RaisedButton
           variant="primary"
           size="lg"
           className="w-full"
+          disabled={MODE_POLICY[presetMode].byEar && !earReady}
           onClick={startPresetMode}
         >
           {START_LABEL[presetMode]}

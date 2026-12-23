@@ -15,6 +15,7 @@ import { goalDown, goalUp } from './goalSteps'
 import { defaultPart } from './part'
 import { restoreBackup, restoredGoal } from './restore'
 
+const APP = { goalMinutes: 15, noteVolume: 0.6 }
 const NOW = new Date('2026-12-22T09:30:00Z')
 const DAY = { '2026-12-20': { date: '2026-12-20', activeMinutes: 12 } }
 const piano = {
@@ -45,9 +46,10 @@ function parsed(json: string) {
 
 describe('backup', () => {
   it('round-trips the goal and both sides', () => {
-    expect(parsed(exportAppBackup(15, piano, melodies, NOW))).toEqual({
+    expect(parsed(exportAppBackup(APP, piano, melodies, NOW))).toEqual({
       exportedAt: '2026-12-22T09:30:00.000Z',
       goalMinutes: 15,
+      noteVolume: 0.6,
       previousGoal: null,
       piano,
       melodies,
@@ -61,8 +63,28 @@ describe('backup', () => {
     expect(ear).toMatchObject({ piano: null, melodies, goalMinutes: null })
   })
 
+  it('finds the note volume an older Melodies backup kept', () => {
+    const older = JSON.parse(exportStateJson(melodies)) as { settings: object }
+    older.settings = { ...older.settings, noteVolume: 0.3 }
+    expect(parsed(JSON.stringify(older)).noteVolume).toBe(0.3)
+    const file = JSON.parse(exportAppBackup(APP, piano, melodies, NOW)) as {
+      noteVolume?: number
+    }
+    expect(
+      parsed(JSON.stringify({ ...file, melodies: older })).noteVolume,
+    ).toBe(0.6)
+    delete file.noteVolume
+    expect(
+      parsed(JSON.stringify({ ...file, melodies: older })).noteVolume,
+    ).toBe(0.3)
+    // One that holds none leaves this browser's alone.
+    expect(parsed(exportStateJson(melodies)).noteVolume).toBeNull()
+  })
+
   it('refuses junk, other files, a newer version and half a file', () => {
-    const file = JSON.parse(exportAppBackup(15, piano, melodies, NOW)) as object
+    const file = JSON.parse(
+      exportAppBackup(APP, piano, melodies, NOW),
+    ) as object
     for (const json of [
       '{nope',
       'null',
@@ -82,8 +104,19 @@ describe('restoreBackup', () => {
     const p = new PianoStorage(memoryKV())
     const m = new MelodiesStorage(memoryKV())
     const goals: number[] = []
-    const backup = parsed(exportAppBackup(15, piano, melodies, NOW))
-    expect(restoreBackup(backup, p, m, (goal) => goals.push(goal))).toBe(true)
+    const backup = parsed(exportAppBackup(APP, piano, melodies, NOW))
+    const volumes: number[] = []
+    expect(
+      restoreBackup(
+        backup,
+        p,
+        m,
+        (goal) => goals.push(goal),
+        10,
+        (volume) => volumes.push(volume),
+      ),
+    ).toBe(true)
+    expect(volumes).toEqual([0.6])
     expect(p.state).toEqual({ ...piano, lastMidiDevice: null })
     expect(m.state).toEqual(melodies)
     expect(goals).toEqual([15])
@@ -164,7 +197,7 @@ describe('restoreBackup', () => {
     const p = new PianoStorage(memoryKV())
     const m = new MelodiesStorage(memoryKV((v) => !v.includes('2026-12-20')))
     const goals: number[] = []
-    const backup = parsed(exportAppBackup(15, piano, melodies, NOW))
+    const backup = parsed(exportAppBackup(APP, piano, melodies, NOW))
     expect(restoreBackup(backup, p, m, (goal) => goals.push(goal))).toBe(false)
     expect(p.state).toEqual(pianoDefaults())
     expect(m.state).toEqual(melodiesDefaults())

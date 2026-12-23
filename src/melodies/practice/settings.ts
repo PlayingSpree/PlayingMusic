@@ -33,7 +33,6 @@ export const MAX_ALTERNATE_EVERY = 10
 
 export interface Settings {
   droneVolume: number // 0–1
-  noteVolume: number // 0–1
   register: RegisterOctaves
   feedbackSound: FeedbackSound
   feedbackBelow: FeedbackBar
@@ -61,7 +60,6 @@ export type FeedbackSettings = Pick<
 
 export const DEFAULT_SETTINGS: Settings = {
   droneVolume: 0.5,
-  noteVolume: 0.8,
   register: 1,
   feedbackSound: 'misses',
   feedbackBelow: 'B',
@@ -127,7 +125,6 @@ export function sanitizeSettings(value: unknown): Settings {
   const d = DEFAULT_SETTINGS
   return {
     droneVolume: asVolume(raw.droneVolume, d.droneVolume),
-    noteVolume: asVolume(raw.noteVolume, d.noteVolume),
     register: isRegisterOctaves(raw.register) ? raw.register : d.register,
     feedbackSound: asOneOf(FEEDBACK_SOUNDS, raw.feedbackSound, d.feedbackSound),
     feedbackBelow: asOneOf(FEEDBACK_BARS, raw.feedbackBelow, d.feedbackBelow),

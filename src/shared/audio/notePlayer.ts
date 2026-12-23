@@ -1,16 +1,17 @@
-// Web Audio piano synth, ported from PlayingChord: the piano-ish voice for
-// test notes (MELODIES.md §8). PlayingChord's noteOn/noteOff followed a MIDI
-// keyboard; here every note's start and length are known up front, so a whole
-// cue is scheduled on the audio clock at once.
+// The piano-ish voice for notes the app plays itself (DESIGN.md §5): Melodies'
+// test notes and Ear's hidden chords. Every note's start and length are known
+// up front, so a whole cue is scheduled on the audio clock at once. The
+// player's own keys have a voice of their own (piano/audio/piano.ts), which
+// follows noteOn/noteOff instead.
 
 import {
   sharedAudioContext,
   volumeGain,
   type SharedAudioContext,
-} from '../../shared/audio/context'
+} from './context'
 
 // A note to play, `atMs` after the call.
-export interface PianoNote {
+export interface PlayedNote {
   midi: number
   atMs: number
   durationMs: number
@@ -59,7 +60,7 @@ interface Voice {
   endsAt: number // context time its release is over
 }
 
-export class Piano {
+export class NotePlayer {
   private readonly shared: SharedAudioContext
   private master: GainNode | null = null
   private volume = 1
@@ -87,9 +88,9 @@ export class Piano {
     }
   }
 
-  // Dropped, not queued, while the context isn't running: a late test note
+  // Dropped, not queued, while the context isn't running: a late note
   // would land on the wrong prompt.
-  play(notes: readonly PianoNote[]): void {
+  play(notes: readonly PlayedNote[]): void {
     const ctx = this.shared.running()
     if (ctx === null) return
     const now = ctx.currentTime

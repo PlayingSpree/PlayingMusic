@@ -1,8 +1,8 @@
 // The Melodies side's settings (MELODIES.md §7.5), a tab of the app's
-// Settings: drone and note volume with a test sound to set them by, which
+// Settings: the drone volume with a test sound to set it by, which
 // answers play feedback notes, which parts play and which way they resolve,
-// register, the key cue, and reset progress per preset. The daily goal and
-// the backup are the app's (DESIGN.md §2).
+// register, the key cue, and reset progress per preset. The daily goal,
+// the note volume and the backup are the app's (DESIGN.md §2).
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { sound } from '../audio'
@@ -30,7 +30,13 @@ import {
   type PresetId,
 } from '../theory'
 import { FEEDBACK_SOUND_LABELS, RESOLVE_DIRECTION_LABELS } from './labels'
-import { Card, Chip, RaisedButton, SectionLabel } from '../../shared/ui/ui'
+import {
+  Card,
+  Chip,
+  RaisedButton,
+  SectionLabel,
+  Slider,
+} from '../../shared/ui/ui'
 
 const CHIP = 'px-3 py-1.5 text-sm'
 
@@ -54,38 +60,9 @@ export function MelodiesSettings() {
   )
 }
 
-function Slider({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: number
-  onChange: (value: number) => void
-}) {
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="flex justify-between font-semibold">
-        {label}
-        <span className="text-ink-soft tabular-nums">
-          {Math.round(value * 100)}%
-        </span>
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.01}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="h-8 w-full accent-primary"
-      />
-    </label>
-  )
-}
-
 // The test sound: the drone on C with 3, 5 and the high 1 taking turns over
-// it, until stopped or Settings closes, so the volumes can be set by ear.
+// it, until stopped or Settings closes, so the drone and the note volume above
+// can be set by ear.
 const TEST_POSITIONS = [4, 7, 12] as const
 const TEST_STEP_MS = 1600
 
@@ -118,7 +95,6 @@ function useTestSound() {
 
 function SoundSection() {
   const drone = useSettings((s) => s.settings.droneVolume)
-  const note = useSettings((s) => s.settings.noteVolume)
   const update = useSettings((s) => s.update)
   const { testing, toggle } = useTestSound()
   return (
@@ -134,11 +110,6 @@ function SoundSection() {
         label="Drone volume"
         value={drone}
         onChange={(droneVolume) => update({ droneVolume })}
-      />
-      <Slider
-        label="Note volume"
-        value={note}
-        onChange={(noteVolume) => update({ noteVolume })}
       />
     </Section>
   )

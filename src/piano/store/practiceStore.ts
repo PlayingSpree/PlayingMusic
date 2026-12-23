@@ -40,6 +40,7 @@ import {
   type GradeUpFlash,
   type Combo,
   type DailyPlan,
+  type EarSound,
   type ComboStatsSource,
   type ComboGrade,
   type LifecycleState,
@@ -60,6 +61,7 @@ import {
   type SessionStats,
   type SongChord,
   type SongState,
+  type StatBucket,
 } from '../practice'
 import {
   BUILT_IN_VOICING_LIBRARY,
@@ -248,6 +250,9 @@ export interface PracticeStoreState {
   reactionMs: number | null
   missCount: number
   hint: Hint | null
+  // The hidden chord to play now (§6.7), a new object each time it sounds;
+  // null cuts it off.
+  earSound: EarSound | null
   // A scale run's progress (§6.6); null for chords and block scales.
   run: RunProgress | null
   mode: SessionMode
@@ -273,7 +278,7 @@ export interface PracticeStoreState {
   // pass bar (§5.4)? Learn's counterpart to justPassed.
   justRehearsed: boolean
   // Session length (§7.2): prompts or active minutes, ∞ for unlimited.
-  // Session-only (not persisted). Applies to Learn and free practice; Song
+  // Session-only (not persisted). Applies to free practice and Ear; Song
   // ignores it and daily practice runs to its persisted cap instead (§5.3).
   sessionLength: SessionLength
   // Reps this session has completed — counted on the ✔, Learn's included — the
@@ -724,6 +729,11 @@ export function createPracticeStore({
         // (passedChordCount); the in-play pool behind it is defensive.
         return [currentDailyPool(), pool.inPlay]
       }
+      if (MODE_POLICY[state.mode].byEar) {
+        // Offered only when it has something to deal; what is in play stands
+        // behind it, as for daily.
+        return [pool.ear.combos, pool.inPlay]
+      }
       const narrowings: (readonly Combo[])[] = []
       if (MODE_POLICY[state.mode].supportsWorstOnly && state.worstOnly) {
         narrowings.push(pool.worstOnly())
@@ -738,7 +748,8 @@ export function createPracticeStore({
     const namingPool = () => (get().mode === 'daily' ? pool.withoutKey() : pool)
 
     const nextPrompt = () => {
-      const { combo, upcoming } = dealer.deal(candidates())
+      const { byEar } = MODE_POLICY[get().mode]
+      const { combo, upcoming } = dealer.deal(candidates(), byEar)
       currentCombo = combo
       const naming = namingPool()
       const prompt = naming.promptFor(combo)
@@ -746,10 +757,13 @@ export function createPracticeStore({
         prompt,
         justPassed: false,
         pace: null,
-        upcoming: upcoming.map((c) => ({
-          key: comboKey(c),
-          ...naming.comboLabelParts(c),
-        })),
+        // By ear, naming what is coming would answer it (§6.7).
+        upcoming: byEar
+          ? []
+          : upcoming.map((c) => ({
+              key: comboKey(c),
+              ...naming.comboLabelParts(c),
+            })),
       })
       machine.promptShown(prompt)
     }
@@ -846,6 +860,7 @@ export function createPracticeStore({
         }
         set(state)
       },
+      onSound: (earSound) => set({ earSound }),
       onAdvance: () => {
         // The learn loop ends on its set, not on a length (§5.4) — checked
         // here, between prompts, for the same reason the length is.
@@ -1026,9 +1041,11 @@ export function createPracticeStore({
     // the persisted history it is measured against, and the figures derived
     // from the pool it was drawn from. The run merges its own tallies in.
     const reportContext = (): SessionRunContext => {
-      // Baselines and Total prompts are the session's side's; Total time is
-      // shared, and recordsForSide keeps active minutes whole (§7.4).
-      const records = recordsForSide(activity.records(), side)
+      // Baselines and Total prompts are the session's side's, or Ear's own;
+      // Total time is shared, and recordsForSide keeps active minutes whole
+      // (§7.4).
+      const bucket: StatBucket = MODE_POLICY[get().mode].byEar ? 'ear' : side
+      const records = recordsForSide(activity.records(), bucket)
       let lifetimePrompts = 0
       let lifetimeActiveMinutes = 0
       for (const record of Object.values(records)) {
@@ -1131,6 +1148,7 @@ export function createPracticeStore({
       reactionMs: null,
       missCount: 0,
       hint: null,
+      earSound: null,
       run: null,
       mode: 'free',
       song: null,
@@ -1212,8 +1230,10 @@ export function createPracticeStore({
         const id = chosen[next] ?? sidePresets(next, get().diatonicKey)[0]?.id
         if (id === undefined) return
         side = next
-        // No Song on the Scales side: it drills chord transitions (§6.5).
-        if (side === 'scales' && get().mode === 'song') set({ mode: 'free' })
+        // No Song or Ear on the Scales side (§7.1).
+        if (side === 'scales' && MODE_POLICY[get().mode].chordsOnly) {
+          set({ mode: 'free' })
+        }
         applySelection(id, get().diatonicKey)
       },
 
@@ -1242,7 +1262,7 @@ export function createPracticeStore({
 
       setMode(mode: SessionMode) {
         if (mode === get().mode) return
-        if (mode === 'song' && side === 'scales') return // §6.5, §7.1
+        if (MODE_POLICY[mode].chordsOnly && side === 'scales') return // §7.1
         const leavingSong = get().mode === 'song'
         // The current prompt is replaced so a Learn reveal can't be answered
         // for Practice credit.

@@ -1,6 +1,6 @@
 import type { SessionMode } from '../practice'
 
-// The four session modes as the UI names them (PIANO.md §7): Home's
+// The session modes as the UI names them (PIANO.md §7): Home's
 // selector, the session sheet's segmented row and the Stage's session label
 // all read from here, so a mode is called the same thing wherever it appears.
 export const MODE_LABELS: Record<SessionMode, string> = {
@@ -8,6 +8,7 @@ export const MODE_LABELS: Record<SessionMode, string> = {
   daily: '☀ Daily',
   free: '▶ Free',
   song: '♪ Song',
+  ear: '👂 Ear',
 }
 
 // The modes that run on the selected preset, in selector order — Home's
@@ -18,6 +19,7 @@ export const PRESET_MODE_ORDER: readonly SessionMode[] = [
   'learn',
   'free',
   'song',
+  'ear',
 ]
 
 export const START_LABEL: Record<SessionMode, string> = {
@@ -25,4 +27,5 @@ export const START_LABEL: Record<SessionMode, string> = {
   daily: 'Start daily practice ▶',
   free: 'Start practicing ▶',
   song: 'Start song ▶',
+  ear: 'Start listening ▶',
 }

@@ -41,6 +41,7 @@ export function restoreBackup(
   melodies: MelodiesStorage = melodiesStorage,
   setGoal: (minutes: number) => void = appStore.getState().setGoalMinutes,
   goalNow: number = goalMinutesNow(),
+  setVolume: (volume: number) => void = appStore.getState().setNoteVolume,
 ): boolean {
   const pianoBefore = piano.state
   const melodiesBefore = melodies.state
@@ -58,5 +59,6 @@ export function restoreBackup(
     return false
   }
   if (goal !== goalNow) setGoal(goal)
+  if (backup.noteVolume !== null) setVolume(backup.noteVolume)
   return true
 }

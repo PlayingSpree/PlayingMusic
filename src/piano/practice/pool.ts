@@ -58,6 +58,8 @@ import {
   type Prompt,
   type ScalePrompt,
 } from './prompts'
+import { passedChordKeys } from './daily'
+import { byEar, earOffer, type EarOffer } from './ear'
 import { songChordLabel } from './song'
 import {
   rankWorstCombos,
@@ -132,6 +134,7 @@ export class Pool {
   // Derived from the record, so it is settled once per value rather than on
   // every prompt — the whole reason a progress change builds a new Pool.
   #inPlay: readonly Combo[] | null = null
+  #ear: EarOffer | null = null
 
   constructor(parts: PoolParts) {
     this.preset = parts.preset
@@ -229,6 +232,17 @@ export class Pool {
     return this.#inPlay
   }
 
+  // What Ear deals from this pool (§6.7), or why it can't: the passed chords
+  // that share a bass note with another.
+  get ear(): EarOffer {
+    this.#ear ??= earOffer(
+      this.combos,
+      passedChordKeys(this.chordOrder, this.progressRecord),
+      this.#voicings,
+    )
+    return this.#ear
+  }
+
   get progress(): PoolProgress {
     return {
       unlocked: this.progressRecord.unlockedCount,
@@ -291,11 +305,14 @@ export class Pool {
   promptFor(combo: ScaleCombo): ScalePrompt
   promptFor(combo: Combo): Prompt
   promptFor(combo: Combo): Prompt {
-    return createPrompt(
+    const prompt = createPrompt(
       combo,
       this.#rootSpellings.get(combo.root),
       this.#voicings,
     )
+    return prompt.kind === 'chord' && !isScaleCombo(combo) && combo.ear
+      ? byEar(prompt, (pc) => this.rootSpelling(pc))
+      : prompt
   }
 
   // Compact "Am"-style label for a chord-order key — the unlock toast, the

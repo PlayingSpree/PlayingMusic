@@ -1,11 +1,13 @@
 // App settings (MELODIES.md §7.5), persisted in the versioned schema (§8). The
-// volumes are live: every change reaches the audio at once, mid-session too.
+// volumes are live: every change reaches the audio at once, mid-session too —
+// the drone's from here, the notes' from the app's settings (DESIGN.md §2).
 
-import { createStore } from 'zustand/vanilla'
+import { createStore, type StoreApi } from 'zustand/vanilla'
 import { useStore } from 'zustand'
 import { sound as appSound, type Sound } from '../audio'
 import { sanitizeSettings, type Settings } from '../practice'
 import { appStorage, type AppStorage } from '../storage'
+import { appStore, type AppStoreState } from '../../shared/appStore'
 
 export interface SettingsStoreState {
   settings: Settings
@@ -15,19 +17,21 @@ export interface SettingsStoreState {
 export interface SettingsStoreDeps {
   storage?: AppStorage
   sound?: Pick<Sound, 'setVolumes'>
+  app?: Pick<StoreApi<AppStoreState>, 'getState' | 'subscribe'>
 }
-
-const volumesOf = (settings: Settings) => ({
-  drone: settings.droneVolume,
-  note: settings.noteVolume,
-})
 
 export function createSettingsStore({
   storage = appStorage,
   sound = appSound,
+  app = appStore,
 }: SettingsStoreDeps = {}) {
+  const applyVolumes = (settings: Settings) =>
+    sound.setVolumes({
+      drone: settings.droneVolume,
+      note: app.getState().noteVolume,
+    })
   const initial = storage.state.settings // sanitized during load/migration
-  sound.setVolumes(volumesOf(initial))
+  applyVolumes(initial)
 
   const store = createStore<SettingsStoreState>()((set, get) => ({
     settings: initial,
@@ -36,14 +40,19 @@ export function createSettingsStore({
       const settings = sanitizeSettings({ ...get().settings, ...patch })
       set({ settings })
       storage.update((state) => ({ ...state, settings }))
-      sound.setVolumes(volumesOf(settings))
+      applyVolumes(settings)
     },
   }))
+  app.subscribe((next, prev) => {
+    if (next.noteVolume !== prev.noteVolume) {
+      applyVolumes(store.getState().settings)
+    }
+  })
   // Changed in another window (DESIGN.md §4).
   storage.onAdopt(() => {
     const { settings } = storage.state
     store.setState({ settings })
-    sound.setVolumes(volumesOf(settings))
+    applyVolumes(settings)
   })
   return store
 }

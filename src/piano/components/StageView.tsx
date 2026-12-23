@@ -172,7 +172,11 @@ export function StageView({
 
       <div className="flex flex-1 items-center justify-center px-6 py-8">
         {awaitingReady ? (
-          <ReadyPanel side={side} onReady={ready} />
+          <ReadyPanel
+            side={side}
+            byEar={MODE_POLICY[mode].byEar}
+            onReady={ready}
+          />
         ) : (
           <PromptCard />
         )}
@@ -189,7 +193,15 @@ export function StageView({
 // time-to-correct it records is the time to *play* the chord, not the time to
 // walk up to the keyboard. The whole panel is the tap target (any note answers
 // it too, via the store) and the keyboard below stays live for warming up.
-function ReadyPanel({ side, onReady }: { side: Side; onReady: () => void }) {
+function ReadyPanel({
+  side,
+  byEar,
+  onReady,
+}: {
+  side: Side
+  byEar: boolean
+  onReady: () => void
+}) {
   return (
     <button
       type="button"
@@ -200,8 +212,9 @@ function ReadyPanel({ side, onReady }: { side: Side; onReady: () => void }) {
         Ready?
       </span>
       <span className="text-lg text-ink-muted">
-        Tap here or play any note — the timer starts with the first{' '}
-        {noun(side, 1)}.
+        {byEar
+          ? 'Tap here or play any note. You hear the bass, then the chord: play it back on that bass.'
+          : `Tap here or play any note — the timer starts with the first ${noun(side, 1)}.`}
       </span>
     </button>
   )

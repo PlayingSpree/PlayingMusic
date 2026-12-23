@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { promptCue } from '../practice'
-import { frequencyOf } from './piano'
+import { frequencyOf } from '../../shared/audio/notePlayer'
 import { WebAudioSound } from './sound'
 import { FakeAudioContext, sharedOn } from '../../shared/audio/fakeAudio'
 

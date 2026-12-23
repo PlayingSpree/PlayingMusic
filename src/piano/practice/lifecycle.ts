@@ -6,6 +6,7 @@ import {
   requiredNoteCount,
   scaleBlockNoteCount,
 } from '../theory'
+import type { EarSound } from './ear'
 import { computeHint, REVEAL_AFTER_MISSES, type Hint } from './hints'
 import type { Prompt } from './prompts'
 import type { PracticeSettings } from './settings'
@@ -59,6 +60,8 @@ export interface LifecycleHost {
   // answers false — the example is overlaid from the start, so misses stay
   // at the wrong-keys/constraint stage. Omitted means true.
   revealOnMisses?(): boolean
+  // By ear (§6.7): play the hidden chord, or null to cut it off.
+  onSound?(sound: EarSound | null): void
 }
 
 export class AttemptLifecycle {

@@ -14,7 +14,7 @@ import {
 import {
   allComboRows,
   comboKey,
-  comboSide,
+  comboKeyBucket,
   comboLabel,
   handLabel,
   handStandings,
@@ -110,7 +110,7 @@ export function ProgressView({
     }
 
     const rows = allComboRows(comboStats, library).filter(
-      (row) => comboSide(row.combo) === side,
+      (row) => comboKeyBucket(row.key) === side,
     )
     const combos = rows.map((row) => row.combo)
     // The two hands side by side (§7.5) — scales only, and only once a run
@@ -137,7 +137,8 @@ export function ProgressView({
         (r) =>
           r.prompts > 0 ||
           r.activeMinutes > 0 ||
-          dailyCounts(r, 'scales').prompts > 0,
+          dailyCounts(r, 'scales').prompts > 0 ||
+          dailyCounts(r, 'ear').prompts > 0,
       ).length,
       totalPrompts: Object.values(sideRecords).reduce(
         (sum, r) => sum + r.prompts,

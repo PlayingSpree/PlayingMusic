@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   APP_STATE_KEY,
   DEFAULT_GOAL_MINUTES,
+  DEFAULT_NOTE_VOLUME,
   loadAppState,
   MAX_GOAL_MINUTES,
+  MELODIES_STATE_KEY,
   PLAYINGCHORD_KEY,
   PLAYINGMELODIES_KEY,
   sanitizeAppState,
@@ -79,6 +81,34 @@ describe('the first launch’s goal', () => {
   })
 })
 
+describe('the note volume', () => {
+  const volumeFrom = (initial: Record<string, unknown>) =>
+    loadAppState(memoryKV(initial)).noteVolume
+  const saved = (noteVolume: unknown) => ({ settings: { noteVolume } })
+
+  it('takes over the level Melodies had, until there is a shared one', () => {
+    const app = { version: 1, goalMinutes: 10, part: null }
+    const kept = { [MELODIES_STATE_KEY]: saved(0.3) }
+    expect(volumeFrom({ [APP_STATE_KEY]: app, ...kept })).toBe(0.3)
+    expect(
+      volumeFrom({ [APP_STATE_KEY]: { ...app, noteVolume: 0.5 }, ...kept }),
+    ).toBe(0.5)
+  })
+
+  it('takes over the separate app’s on a first launch', () => {
+    const old = { [PLAYINGMELODIES_KEY]: saved(0.4) }
+    expect(volumeFrom(old)).toBe(0.4)
+    expect(volumeFrom({ ...old, [MELODIES_STATE_KEY]: saved(0.3) })).toBe(0.3)
+  })
+
+  it('is the default with none, or a garbled one', () => {
+    expect(volumeFrom({})).toBe(DEFAULT_NOTE_VOLUME)
+    expect(volumeFrom({ [MELODIES_STATE_KEY]: saved(7) })).toBe(
+      DEFAULT_NOTE_VOLUME,
+    )
+  })
+})
+
 describe('sanitizing', () => {
   it('rounds and clamps a goal, and refuses a non-number', () => {
     expect(sanitizeGoalMinutes(0)).toBe(1)
@@ -93,6 +123,7 @@ describe('sanitizing', () => {
     expect(sanitizeAppState({ part: 'drums', goalMinutes: 15 })).toEqual({
       version: 1,
       goalMinutes: 15,
+      noteVolume: 0.8,
       part: null,
     })
   })

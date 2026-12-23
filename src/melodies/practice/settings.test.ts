@@ -10,7 +10,6 @@ describe('sanitizeSettings', () => {
   it('keeps valid fields', () => {
     const settings = {
       droneVolume: 0,
-      noteVolume: 1,
       register: 3,
       feedbackSound: 'below',
       feedbackBelow: 'D',
@@ -28,18 +27,17 @@ describe('sanitizeSettings', () => {
     expect(
       sanitizeSettings({
         droneVolume: 1.5,
-        noteVolume: 0.3,
         register: 4,
         feedbackSound: 'sometimes',
         feedbackBelow: 'A',
         resolveDirection: 'sideways',
-        alternateEvery: 11,
+        alternateEvery: 7,
         feedbackWrong: 0,
         feedbackCorrect: 'no',
         feedbackResolve: null,
         keyCue: 'yes',
       }),
-    ).toEqual({ ...DEFAULT_SETTINGS, noteVolume: 0.3 })
+    ).toEqual({ ...DEFAULT_SETTINGS, alternateEvery: 7 })
   })
 
   it('defaults a field older saves lack', () => {

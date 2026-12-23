@@ -1,6 +1,6 @@
-// Settings (DESIGN.md §2): what is the whole app's first — the daily goal and
-// one backup of everything — then either side's own settings behind a tab. Reached from Home only, so
-// nothing here runs mid-session.
+// Settings (DESIGN.md §2): what is the whole app's first — the daily goal, the
+// note volume and one backup of everything — then either side's own settings
+// behind a tab. Reached from Home only, so nothing here runs mid-session.
 
 import { useEffect, useRef, useState } from 'react'
 import { PianoSettings } from '../piano/components/PianoSettings'
@@ -10,8 +10,9 @@ import { MelodiesSettings } from '../melodies/components/MelodiesSettings'
 import { appStorage as melodiesStorage } from '../melodies/storage'
 import { MAX_GOAL_MINUTES, type Part } from '../shared/appState'
 import { appStore, useApp } from '../shared/appStore'
+import { playNotes, silenceNotes } from '../shared/audio/playNotes'
 import { localDateKey } from '../shared/days'
-import { Card, RaisedButton, Stepper, Tabs } from '../shared/ui/ui'
+import { Card, RaisedButton, Slider, Stepper, Tabs } from '../shared/ui/ui'
 import { saveFile } from '../shared/ui/saveFile'
 import {
   exportAppBackup,
@@ -45,6 +46,7 @@ export function Settings({ part, onBack }: { part: Part; onBack: () => void }) {
         <h1 className="text-2xl font-extrabold">Settings</h1>
       </header>
       <GoalSection />
+      <VolumeSection />
       <BackupSection />
       <Tabs tabs={PARTS} value={tab} onChange={setTab} />
       {tab === 'piano' ? <PianoSettings /> : <MelodiesSettings />}
@@ -78,6 +80,32 @@ function GoalSection() {
   )
 }
 
+// One chord as Ear would play it, to set the volume by.
+const TEST_CHORD = [48, 52, 55, 59].map((midi) => ({
+  midi,
+  atMs: 0,
+  durationMs: 1500,
+}))
+
+function VolumeSection() {
+  const volume = useApp((s) => s.noteVolume)
+  const setVolume = useApp((s) => s.setNoteVolume)
+  useEffect(() => silenceNotes, [])
+  return (
+    <Card aria-label="Note volume" className="flex flex-col gap-3 p-[18px]">
+      <Slider label="Note volume" value={volume} onChange={setVolume} />
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-ink-muted">
+          The notes the app plays for you, in Ear and in Melodies
+        </span>
+        <RaisedButton size="sm" onClick={() => playNotes(TEST_CHORD)}>
+          ▶ Test
+        </RaisedButton>
+      </div>
+    </Card>
+  )
+}
+
 // A restore is two steps: picking a file shows what it holds, and only the
 // explicit Replace overwrites this browser's progress — then the page
 // reloads, since every store took its copy of the state at startup.
@@ -90,7 +118,7 @@ function BackupSection() {
     const now = new Date()
     void saveFile(
       exportAppBackup(
-        appStore.getState().goalMinutes,
+        appStore.getState(),
         pianoStorage.state,
         melodiesStorage.state,
         now,

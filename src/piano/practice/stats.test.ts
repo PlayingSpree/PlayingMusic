@@ -678,11 +678,13 @@ describe('grade scale (§3.6 per-combo grade multiplier)', () => {
 
   it('reads the combo’s multiplier off a scale key, 1 off anything else', () => {
     expect(gradeScaleOf('0:maj:any')).toBe(1)
+    expect(gradeScaleOf('e:0:maj:any')).toBe(2)
     expect(gradeScaleOf(UP_1)).toBe(2)
     expect(gradeScaleOf(UPDOWN_2)).toBe(7)
     expect(gradeScaleOf('s:0:major:up-9')).toBe(1) // stale shape
     expect(gradeScaleOf('s:0:major:updown-3')).toBe(11)
     expect(gradeScaleOf('0:maj:any')).toBe(1)
+    expect(gradeScaleOf('e:0:maj:any')).toBe(2)
   })
 
   it('gives an arpeggio’s shorter runs smaller multipliers', () => {

@@ -1,0 +1,22 @@
+// The app-wide note player at the shared Note volume (DESIGN.md §2): Ear's
+// hidden chords and the volume's own test. Melodies plays through its Sound
+// interface, at the same volume.
+
+import { appStore } from '../appStore'
+import { NotePlayer, type PlayedNote } from './notePlayer'
+
+const player = new NotePlayer()
+player.setVolume(appStore.getState().noteVolume)
+appStore.subscribe((next, prev) => {
+  if (next.noteVolume !== prev.noteVolume) player.setVolume(next.noteVolume)
+})
+
+// Plays these in place of whatever was still sounding.
+export function playNotes(notes: readonly PlayedNote[]): void {
+  player.silence()
+  player.play(notes)
+}
+
+export function silenceNotes(): void {
+  player.silence()
+}

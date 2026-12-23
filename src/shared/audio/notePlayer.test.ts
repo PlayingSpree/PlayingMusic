@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { frequencyOf, Piano } from './piano'
-import { FakeAudioContext, sharedOn } from '../../shared/audio/fakeAudio'
+import { frequencyOf, NotePlayer } from './notePlayer'
+import { FakeAudioContext, sharedOn } from './fakeAudio'
 
-function pianoOn(ctx: FakeAudioContext): Piano {
-  return new Piano(sharedOn(ctx))
+function playerOn(ctx: FakeAudioContext): NotePlayer {
+  return new NotePlayer(sharedOn(ctx))
 }
 
 describe('frequencyOf', () => {
@@ -14,10 +14,10 @@ describe('frequencyOf', () => {
   })
 })
 
-describe('Piano', () => {
+describe('NotePlayer', () => {
   it('plays each note as 3 harmonics at the fundamental, 2× and 3×', () => {
     const ctx = new FakeAudioContext()
-    pianoOn(ctx).play([{ midi: 69, atMs: 0, durationMs: 500 }])
+    playerOn(ctx).play([{ midi: 69, atMs: 0, durationMs: 500 }])
     const freqs = ctx.oscillators
       .map((o) => o.frequency.value)
       .sort((a, b) => a - b)
@@ -29,7 +29,7 @@ describe('Piano', () => {
 
   it('schedules every note of a cue at once, at its offset', () => {
     const ctx = new FakeAudioContext()
-    pianoOn(ctx).play([
+    playerOn(ctx).play([
       { midi: 60, atMs: 0, durationMs: 500 },
       { midi: 62, atMs: 600, durationMs: 500 },
     ])
@@ -43,7 +43,7 @@ describe('Piano', () => {
 
   it('attacks, then releases at the end of its duration', () => {
     const ctx = new FakeAudioContext()
-    pianoOn(ctx).play([{ midi: 60, atMs: 0, durationMs: 1000 }])
+    playerOn(ctx).play([{ midi: 60, atMs: 0, durationMs: 1000 }])
     const start = ctx.oscillators[0]!.startedAt[0]!
     const envelope = ctx.gains.find((g) => g.gain.last('linear'))!
     expect(envelope.gain.last('linear')?.at).toBeGreaterThan(start)
@@ -58,13 +58,13 @@ describe('Piano', () => {
 
   it('silence cuts sounding and still-scheduled notes alike', () => {
     const ctx = new FakeAudioContext()
-    const piano = pianoOn(ctx)
-    piano.play([
+    const player = playerOn(ctx)
+    player.play([
       { midi: 60, atMs: 0, durationMs: 1000 },
       { midi: 64, atMs: 5000, durationMs: 1000 },
     ])
     ctx.currentTime += 0.5
-    piano.silence()
+    player.silence()
     for (const osc of ctx.oscillators) {
       const stop = osc.stoppedAt.at(-1)!
       expect(stop).toBeLessThan(ctx.currentTime + 0.5)
@@ -76,10 +76,10 @@ describe('Piano', () => {
 
   it('silence fades each note to 0 without rescheduling its envelope', () => {
     const ctx = new FakeAudioContext()
-    const piano = pianoOn(ctx)
-    piano.play([{ midi: 60, atMs: 0, durationMs: 1000 }])
+    const player = playerOn(ctx)
+    player.play([{ midi: 60, atMs: 0, durationMs: 1000 }])
     ctx.currentTime += 0.5
-    piano.silence()
+    player.silence()
     const envelope = ctx.gains.find((g) => g.gain.last('target'))!
     expect(envelope.gain.last('cancel')).toBeUndefined()
     const cut = ctx.gains.find((g) => envelope.outputs.includes(g))!
@@ -97,11 +97,11 @@ describe('Piano', () => {
 
   it('silence leaves notes that already ended alone', () => {
     const ctx = new FakeAudioContext()
-    const piano = pianoOn(ctx)
-    piano.play([{ midi: 60, atMs: 0, durationMs: 200 }])
+    const player = playerOn(ctx)
+    player.play([{ midi: 60, atMs: 0, durationMs: 200 }])
     ctx.currentTime += 5
-    piano.play([{ midi: 62, atMs: 0, durationMs: 200 }])
-    piano.silence()
+    player.play([{ midi: 62, atMs: 0, durationMs: 200 }])
+    player.silence()
     expect(
       ctx.oscillators.slice(0, 3).every((o) => o.stoppedAt.length === 1),
     ).toBe(true)
@@ -113,30 +113,30 @@ describe('Piano', () => {
   it('drops notes while the context is suspended, but asks it to resume', () => {
     const ctx = new FakeAudioContext()
     ctx.state = 'suspended'
-    pianoOn(ctx).play([{ midi: 60, atMs: 0, durationMs: 500 }])
+    playerOn(ctx).play([{ midi: 60, atMs: 0, durationMs: 500 }])
     expect(ctx.oscillators).toHaveLength(0)
     expect(ctx.resumeCalls).toBe(1)
   })
 
   it('creates the master gain once and sets it from the note volume', () => {
     const ctx = new FakeAudioContext()
-    const piano = pianoOn(ctx)
-    piano.play([{ midi: 60, atMs: 0, durationMs: 500 }])
-    piano.play([{ midi: 64, atMs: 0, durationMs: 500 }])
+    const player = playerOn(ctx)
+    player.play([{ midi: 60, atMs: 0, durationMs: 500 }])
+    player.play([{ midi: 64, atMs: 0, durationMs: 500 }])
     const masters = ctx.gains.filter((g) => g.outputs.includes(ctx.destination))
     expect(masters).toHaveLength(1)
     const loud = masters[0]!.gain.value
-    piano.setVolume(0.5)
+    player.setVolume(0.5)
     expect(masters[0]!.gain.value).toBeLessThan(loud)
-    piano.setVolume(0)
+    player.setVolume(0)
     expect(masters[0]!.gain.value).toBe(0)
   })
 
   it('applies a volume set before the first note', () => {
     const ctx = new FakeAudioContext()
-    const piano = pianoOn(ctx)
-    piano.setVolume(0)
-    piano.play([{ midi: 60, atMs: 0, durationMs: 500 }])
+    const player = playerOn(ctx)
+    player.setVolume(0)
+    player.play([{ midi: 60, atMs: 0, durationMs: 500 }])
     const master = ctx.gains.find((g) => g.outputs.includes(ctx.destination))
     expect(master?.gain.value).toBe(0)
   })

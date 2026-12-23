@@ -9,6 +9,8 @@ import {
   type MidiSource,
 } from './midi'
 import { chime, metronome, piano, primeOnFirstGesture } from './audio'
+import { playNotes, silenceNotes } from '../shared/audio/playNotes'
+import { earNotes } from './practice'
 import { midiStore } from './store/midiStore'
 import { practiceStore } from './store/practiceStore'
 import { settingsStore } from './store/settingsStore'
@@ -97,6 +99,12 @@ export function connectPiano(elsewhere: () => boolean): () => void {
       chimeEnabled()
     ) {
       chime.play()
+    }
+    // The hidden chord (§6.7) plays whatever *Piano sound on key press* says:
+    // that is about the player's own keys.
+    if (state.earSound !== prev.earSound) {
+      if (state.earSound === null) silenceNotes()
+      else playNotes(earNotes(state.earSound))
     }
     if (state.song !== null) {
       if (state.song.beat !== prev.song?.beat) {

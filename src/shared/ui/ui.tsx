@@ -257,3 +257,34 @@ export function Stepper({
     </div>
   )
 }
+
+// A labelled 0–1 slider, read out in percent.
+export function Slider({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex justify-between font-semibold">
+        {label}
+        <span className="text-ink-soft tabular-nums">
+          {Math.round(value * 100)}%
+        </span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-8 w-full accent-primary"
+      />
+    </label>
+  )
+}

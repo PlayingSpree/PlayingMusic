@@ -456,12 +456,12 @@ Melody) or stars earned (Speed); the goal line.
 
 ### 7.5 Settings
 
-Drone volume, note volume; feedback notes after every answer / low grades /
+Drone volume; feedback notes after every answer / low grades /
 misses only / never, which parts play — wrong note / correct note / resolve,
 each on or off — and which way they resolve — closest / up / down / alternate /
 random (§6.1, defaults misses only, every part and closest); register (1 / 2 / 3
 octaves); the key cue on / off (§3.2, default on); and reset progress per preset. The
-daily goal and the backup are the app's (DESIGN.md §2, §4).
+daily goal, the note volume and the backup are the app's (DESIGN.md §2, §4).
 
 - Low grades' bar and alternate's switch count only show while their option is
   picked; the resolve only while the correct note is on, and its direction only

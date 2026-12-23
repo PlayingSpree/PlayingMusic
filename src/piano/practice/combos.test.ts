@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { voicingLibrary } from '../theory'
+import { voicingLibrary, type VoicingRule } from '../theory'
 import {
   comboKey,
   comboKeySide,
-  comboSide,
+  comboKeyBucket,
   parseComboKey,
   type Combo,
   type ScaleCombo,
@@ -104,18 +104,52 @@ describe('comboKeySide (§8)', () => {
     expect(comboKeySide('s:0:blues:up-9')).toBe('scales') // stale still counts
   })
 
-  it('reads the side off a combo', () => {
-    expect(comboSide({ root: 0, typeId: 'maj', voicingId: 'any' })).toBe(
-      'chords',
+  it('counts chords by ear apart from the chords side they are played on', () => {
+    expect(comboKeySide('e:0:maj:any')).toBe('chords')
+    expect(comboKeyBucket('e:0:maj:any')).toBe('ear')
+    expect(comboKeyBucket('0:maj:any')).toBe('chords')
+    expect(comboKeyBucket('s:0:major:up-1')).toBe('scales')
+  })
+})
+
+describe('ear keys (§6.7)', () => {
+  it('round-trip, apart from the same chord by name', () => {
+    const byName: Combo = { root: 0, typeId: 'min7', voicingId: 'any' }
+    const heard: Combo = { ...byName, ear: true }
+    expect(comboKey(heard)).toBe('e:0:min7:any')
+    expect(parseComboKey('e:0:min7:any')).toEqual(heard)
+    expect(parseComboKey('0:min7:any')).toEqual(byName)
+  })
+
+  it('keep a custom voicing id with colons whole', () => {
+    const rule: VoicingRule = {
+      id: 'mine:v:2',
+      name: 'Mine',
+      bass: { kind: 'any' },
+      doubling: 'allowed',
+    }
+    const combo: Combo = {
+      root: 3,
+      typeId: 'maj',
+      voicingId: rule.id,
+      ear: true,
+    }
+    expect(parseComboKey(comboKey(combo), voicingLibrary([rule]))).toEqual(
+      combo,
     )
-    expect(
-      comboSide({
-        kind: 'scale',
-        root: 0,
-        scaleTypeId: 'major',
-        shapeId: 'up-1',
-        hand: 'rh',
-      }),
-    ).toBe('scales')
+  })
+
+  it('parse to nothing when stale', () => {
+    for (const key of [
+      'e:',
+      'e:0:min7',
+      'e:12:maj:any',
+      'e:0:nope:any',
+      'e:0:maj:gone',
+      'e:s:0:major:up-1',
+      'e:e:0:maj:any',
+    ]) {
+      expect(parseComboKey(key), key).toBeNull()
+    }
   })
 })

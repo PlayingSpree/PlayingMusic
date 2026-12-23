@@ -9,6 +9,14 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.3.0 — 2026-12-23 — Chords by ear
+
+- **Ear**, a new mode on the Chords side: the app plays a bass note, then a chord on it,
+  and the player plays the chord back. It deals a preset's passed chords, and keeps its
+  results apart from the grades by name (PIANO.md §6.7).
+- One **Note volume** for Ear and Melodies, in the settings both sides share. It takes
+  over the level Melodies had (§2, §4).
+
 ## 1.2.0 — 2026-12-22 — The staff agrees with the name
 
 - The staff spells a chord from the root in its name, and its key signature is that

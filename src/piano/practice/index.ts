@@ -1,6 +1,6 @@
 // Session engine (PIANO.md §4–§7): pure TS, no DOM/MIDI. Combos, presets
 // and pool expansion, miss-weighted no-repeat generation, prompts, the §6.2
-// attempt lifecycle and §6.6 run machine with §6.4 hints, and the §7 session layer (Learn/daily/
+// attempt lifecycle, §6.6 run machine and §6.7 ear machine with §6.4 hints, and the §7 session layer (Learn/daily/
 // free practice modes, session summaries, active-time tracking).
 export * from './combos'
 export * from './presets'
@@ -17,6 +17,8 @@ export * from './settings'
 export * from './hints'
 export * from './lifecycle'
 export * from './runLifecycle'
+export * from './ear'
+export * from './earLifecycle'
 export * from './judge'
 export * from './session'
 export * from './rep'

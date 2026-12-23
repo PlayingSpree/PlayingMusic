@@ -1,5 +1,5 @@
-// What belongs to neither side (DESIGN.md §3, §4): the daily goal and which
-// part of Home is open. Pure TS over an injected KeyValueStore.
+// What belongs to neither side (DESIGN.md §2–§4): the daily goal, the note
+// volume and which part of Home is open. Pure TS over an injected KeyValueStore.
 
 import { DATE_KEY_PATTERN } from './days'
 import { parseJson, type KeyValueStore } from './kv'
@@ -12,8 +12,13 @@ export const APP_STATE_VERSION = 1
 export const PLAYINGCHORD_KEY = 'playingchord:state'
 export const PLAYINGMELODIES_KEY = 'playingmelodies:state'
 
+// The melodies side's own key, read here only for the note volume it kept
+// before 1.3.0.
+export const MELODIES_STATE_KEY = 'playingmusic:melodies'
+
 export const DEFAULT_GOAL_MINUTES = 10
 export const MAX_GOAL_MINUTES = 1_440 // one full day
+export const DEFAULT_NOTE_VOLUME = 0.8
 
 // Home's switch is Chords | Scales | Melodies (§2). Which of the first two is
 // open is the piano side's own state, so only piano or melodies is kept here.
@@ -22,6 +27,8 @@ export type Part = 'piano' | 'melodies'
 export interface AppState {
   version: typeof APP_STATE_VERSION
   goalMinutes: number
+  // How loud the notes the app plays itself are, on either side (0–1).
+  noteVolume: number
   // null until the player first picks one, so the default can depend on what
   // this browser can do (§2).
   part: Part | null
@@ -38,11 +45,22 @@ export function sanitizeGoalMinutes(value: unknown): number | null {
   return Math.min(MAX_GOAL_MINUTES, Math.max(1, Math.round(value)))
 }
 
+export function sanitizeNoteVolume(value: unknown): number | null {
+  return typeof value === 'number' && value >= 0 && value <= 1 ? value : null
+}
+
+// The note volume a Melodies state or backup from before 1.3.0 carries. Later
+// ones have none: it is the whole app's now.
+export function previousNoteVolume(saved: unknown): number | null {
+  return sanitizeNoteVolume(asRecord(asRecord(saved).settings).noteVolume)
+}
+
 export function sanitizeAppState(value: unknown): AppState {
   const raw = asRecord(value)
   return {
     version: APP_STATE_VERSION,
     goalMinutes: sanitizeGoalMinutes(raw.goalMinutes) ?? DEFAULT_GOAL_MINUTES,
+    noteVolume: sanitizeNoteVolume(raw.noteVolume) ?? DEFAULT_NOTE_VOLUME,
     part: raw.part === 'piano' || raw.part === 'melodies' ? raw.part : null,
   }
 }
@@ -83,15 +101,29 @@ export function firstAppState(chord: unknown, melodies: unknown): AppState {
       candidates.length > 0
         ? Math.min(...candidates.map((entry) => entry.goal))
         : DEFAULT_GOAL_MINUTES,
+    noteVolume: previousNoteVolume(melodies) ?? DEFAULT_NOTE_VOLUME,
     part: null,
   }
 }
 
 export function loadAppState(kv: KeyValueStore): AppState {
+  // The volume set in this app's Melodies wins over the separate app's.
+  const melodiesVolume = previousNoteVolume(
+    parseJson(kv.get(MELODIES_STATE_KEY)),
+  )
   const saved = kv.get(APP_STATE_KEY)
-  if (saved !== null) return sanitizeAppState(parseJson(saved))
-  return firstAppState(
+  if (saved !== null) {
+    const raw = asRecord(parseJson(saved))
+    return sanitizeAppState({
+      ...raw,
+      noteVolume: sanitizeNoteVolume(raw.noteVolume) ?? melodiesVolume,
+    })
+  }
+  const first = firstAppState(
     parseJson(kv.get(PLAYINGCHORD_KEY)),
     parseJson(kv.get(PLAYINGMELODIES_KEY)),
   )
+  return melodiesVolume === null
+    ? first
+    : { ...first, noteVolume: melodiesVolume }
 }

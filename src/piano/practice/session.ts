@@ -8,7 +8,9 @@ import { gradeScaleOf, type PromptOutcome } from './stats'
 // (§5.3), and **free** is the configured drill — a preset, its unlock gate and
 // its narrows, at whatever length was picked (§7.2). Song (§6.5) is
 // clock-paced: a looped diatonic progression judged per bar.
-export type SessionMode = 'learn' | 'daily' | 'free' | 'song'
+// **Ear** (§6.7) plays a chord instead of naming it, over the preset's passed
+// chords, and keeps its results apart.
+export type SessionMode = 'learn' | 'daily' | 'free' | 'song' | 'ear'
 
 // What each mode *does*, as data (§7). The modes differ at a couple of dozen
 // decision points — whether a rep moves the unlock queue, which stats it lands
@@ -60,6 +62,12 @@ export interface ModePolicy {
   // Is the mode clock-paced (§6.5)? Read where presentation turns on it — the
   // Stage's counters, the unlock toast — never to pick an engine.
   clockPaced: boolean
+  // Is the chord heard rather than named (§6.7)? Its results are then counted
+  // and compared apart, nothing coming up is shown, and the same chord may
+  // come twice running, or a small pool would give the next one away.
+  byEar: boolean
+  // Is it for chords alone, off the Scales side (§7.1)?
+  chordsOnly: boolean
 }
 
 export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
@@ -77,6 +85,8 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     supportsWorstOnly: false,
     hasLearnLoop: true,
     clockPaced: false,
+    byEar: false,
+    chordsOnly: false,
   },
   daily: {
     length: 'dailyCap',
@@ -92,6 +102,8 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     supportsWorstOnly: false,
     hasLearnLoop: false,
     clockPaced: false,
+    byEar: false,
+    chordsOnly: false,
   },
   free: {
     length: 'drafted',
@@ -107,6 +119,8 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     supportsWorstOnly: true,
     hasLearnLoop: false,
     clockPaced: false,
+    byEar: false,
+    chordsOnly: false,
   },
   song: {
     length: 'none',
@@ -122,14 +136,35 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     supportsWorstOnly: false,
     hasLearnLoop: false,
     clockPaced: true,
+    byEar: false,
+    chordsOnly: true,
+  },
+  ear: {
+    length: 'drafted',
+    statsSource: 'persisted',
+    gatesOnReady: true,
+    streaks: false,
+    graded: true,
+    revealsAnswer: false,
+    movesUnlockProgress: false,
+    announcesPassed: false,
+    // A by-ear letter isn't shown anywhere yet, and "C maj grade up" would
+    // read as the one Home shows.
+    announcesGradeUp: false,
+    announcesRehearsed: false,
+    supportsWorstOnly: false,
+    hasLearnLoop: false,
+    clockPaced: false,
+    byEar: true,
+    chordsOnly: true,
   },
 }
 
 // Session length (§7.2) is a count of **prompts** or of **active minutes** —
 // the same minutes the daily goal measures (§7.6), so a session that is only
 // half played out doesn't run out while nobody is at the keyboard. `null` is
-// unlimited (∞) either way. Session-only (resets on reload), applies to Learn
-// and free practice; Song ignores it (it runs until ended) and daily practice
+// unlimited (∞) either way. Session-only (resets on reload), applies to free
+// practice and Ear; Song ignores it (it runs until ended) and daily practice
 // takes its cap from the persisted setting instead (§5.3).
 export type SessionLengthUnit = 'prompts' | 'minutes'
 
@@ -185,7 +220,7 @@ export const UNLIMITED_LENGTH: SessionLength = { unit: 'prompts', value: null }
 // without a length once today's legs are done (§5.3 — passed in, null for
 // the latter), Learn
 // to its chord set (§5.4) and Song to the End button, so only free practice
-// takes the drafted length. Shared by the store's between-prompts check and the
+// and Ear take the drafted length. Shared by the store's between-prompts check and the
 // Stage's progress readout, which would otherwise each carry the rule.
 export function effectiveLength(
   mode: SessionMode,

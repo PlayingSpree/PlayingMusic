@@ -23,8 +23,8 @@ export interface DailyPresetSource {
 
 // The passed, still-in-play chords of one preset, as poolChordKeys. Set-aside
 // indices are excluded even though a set-aside chord may well be passed —
-// §5.2 takes it out of play, and daily practice is play.
-function passedChordKeys(
+// §5.2 takes it out of play, and daily practice is play, as Ear is (§6.7).
+export function passedChordKeys(
   chordOrder: readonly string[],
   record: PresetProgressRecord,
 ): ReadonlySet<string> {

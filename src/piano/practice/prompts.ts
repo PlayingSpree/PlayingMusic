@@ -17,6 +17,7 @@ import {
   type VoicingLibrary,
   type VoicingRule,
 } from '../theory'
+import type { EarPart } from './ear'
 import {
   isScaleCombo,
   type ChordCombo,
@@ -36,6 +37,8 @@ export interface ChordPrompt {
   // (§3.5); the Phase 8 staff derives chord-tone spellings from this.
   rootSpelling: NoteSpelling
   example: number[]
+  // Set when the chord is asked by ear (§6.7).
+  ear?: EarPart
 }
 
 // A scale prompt (§3.6): the scale, the shape it is played in, the hand a run

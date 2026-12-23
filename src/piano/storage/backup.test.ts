@@ -35,6 +35,35 @@ describe('exportBackupJson / parseBackup (§8)', () => {
     expect(result.exportedAt).toBe('2026-10-04T09:30:00.000Z')
   })
 
+  it('keeps ear results, and reads a file from before them as none', () => {
+    const plain = sampleState()
+    const day = plain.dailyRecords['2026-10-01']!
+    const ear = {
+      prompts: 5,
+      firstTrySuccesses: 3,
+      timedPrompts: 5,
+      timeToCorrectMs: 15_000,
+    }
+    const heard: PersistedState = {
+      ...plain,
+      comboStats: {
+        'e:0:min7:any': {
+          attempts: 1,
+          firstTrySuccesses: 1,
+          recentOutcomes: ['first-try'],
+          timeToCorrectMs: [2_000],
+        },
+      },
+      dailyRecords: { '2026-10-01': { ...day, ear } },
+    }
+    const read = (state: PersistedState) => {
+      const result = parseBackup(exportBackupJson(state, new Date()))
+      return result.ok ? result.state : null
+    }
+    expect(read(heard)).toEqual(heard)
+    expect(read(plain)?.dailyRecords['2026-10-01']).not.toHaveProperty('ear')
+  })
+
   it('rejects junk, wrong kinds, a library file, and missing versions', () => {
     expect(parseBackup('not json').ok).toBe(false)
     expect(parseBackup('[1,2,3]').ok).toBe(false)

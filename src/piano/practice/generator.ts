@@ -87,7 +87,8 @@ export const PREVIEW_SHOWN = 2
 // staleness accepted by design. Each appended pick excludes the played
 // history plus everything already queued, so the preview and the current
 // prompt stay duplicate-free whenever the pool is large enough; a pool too
-// small for `count` distinct combos repeats rather than throwing.
+// small for `count` distinct combos repeats rather than throwing. With
+// `repeats` nothing is excluded: every pick is from the whole pool (§6.7).
 export function fillQueue(
   queue: readonly Combo[],
   count: number,
@@ -95,6 +96,7 @@ export function fillQueue(
   recentKeys: readonly string[],
   stats: RecentStatsSource,
   rng: Rng = Math.random,
+  repeats = false,
 ): Combo[] {
   const filled = [...queue]
   while (filled.length < count) {
@@ -105,7 +107,7 @@ export function fillQueue(
         excluded,
         stats,
         rng,
-        RECENT_WINDOW + filled.length,
+        repeats ? 0 : RECENT_WINDOW + filled.length,
       ),
     )
   }

@@ -609,6 +609,12 @@ describe('scales in the v2 schema (§8)', () => {
     }
     const records = sanitizeDailyRecords({ x: { ...day, scales } })
     expect(records[day.date]?.scales).toEqual(scales)
+    // Ear's is another such bucket (§6.7), and a garbled one costs only itself.
+    const heard = sanitizeDailyRecords({ x: { ...day, scales, ear: scales } })
+    expect(dailyCounts(heard[day.date], 'ear')).toEqual(scales)
+    const garbled = sanitizeDailyRecords({ x: { ...day, scales, ear: 7 } })
+    expect(garbled[day.date]).toEqual(records[day.date])
+    expect(dailyCounts(garbled[day.date], 'ear').prompts).toBe(0)
     expect(dailyCounts(records[day.date], 'scales')).toEqual(scales)
     expect(dailyCounts(records[day.date], 'chords')).toEqual({
       prompts: 20,

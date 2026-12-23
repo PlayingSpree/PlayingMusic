@@ -5,7 +5,7 @@
 
 import {
   applyOutcome,
-  comboKeySide,
+  comboKeyBucket,
   gradeScaleOf,
   recentHistoryOf,
   type ComboRecentHistory,
@@ -13,6 +13,7 @@ import {
   type ComboStatsSource,
   type PromptOutcome,
   type Side,
+  type StatBucket,
 } from '../practice'
 import { localDateKey } from '../../shared/days'
 import type { AppStorage } from './appStorage'
@@ -34,8 +35,8 @@ function emptyDailyRecord(date: string): DailyRecord {
   }
 }
 
-// One completed prompt into the day's tallies, on its side's counters (§8):
-// the top level for chords, the `scales` bucket for scales. Every prompt
+// One completed prompt into the day's tallies, on its own counters (§8): the
+// top level for chords, the `scales` and `ear` buckets for those. Every prompt
 // counts toward `prompts` / `firstTrySuccesses`, Song bars included; a null
 // time marks a clock-paced bar (§6.5), which has no span to add and so
 // leaves the timed pair — the divisor for the day's average — alone.
@@ -44,14 +45,14 @@ export function applyDailyPrompt(
   date: string,
   outcome: PromptOutcome,
   timeToCorrectMs: number | null,
-  side: Side = 'chords',
+  bucket: StatBucket = 'chords',
 ): DailyRecord {
   const base = record ?? emptyDailyRecord(date)
-  if (side === 'scales') {
+  if (bucket !== 'chords') {
     return {
       ...base,
-      scales: countPrompt(
-        base.scales ?? EMPTY_DAILY_COUNTS,
+      [bucket]: countPrompt(
+        base[bucket] ?? EMPTY_DAILY_COUNTS,
         outcome,
         timeToCorrectMs,
       ),
@@ -125,7 +126,7 @@ export class PersistedComboStats implements ComboStatsSource {
           date,
           outcome,
           timeToCorrectMs,
-          comboKeySide(comboKey),
+          comboKeyBucket(comboKey),
         ),
       },
     }))

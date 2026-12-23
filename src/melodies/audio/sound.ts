@@ -8,7 +8,7 @@ import {
   type SharedAudioContext,
 } from '../../shared/audio/context'
 import { Drone } from './drone'
-import { Piano } from './piano'
+import { NotePlayer } from '../../shared/audio/notePlayer'
 
 export interface Volumes {
   drone: number // 0–1
@@ -28,11 +28,11 @@ export interface Sound {
 
 export class WebAudioSound implements Sound {
   private readonly drone: Drone
-  private readonly piano: Piano
+  private readonly piano: NotePlayer
 
   constructor(shared: SharedAudioContext = sharedAudioContext) {
     this.drone = new Drone(shared)
-    this.piano = new Piano(shared)
+    this.piano = new NotePlayer(shared)
   }
 
   startDrone(tonicMidi: number): void {

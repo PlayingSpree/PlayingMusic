@@ -2,6 +2,7 @@
 // dependencies.
 export * from './notes'
 export * from './chordTypes'
+export * from './identify'
 export * from './voicingRules'
 export * from './pattern'
 export * from './matcher'

@@ -3,7 +3,13 @@
 // in-memory source serves tests, the persisted one (Phase 6) lives in
 // storage/ behind the same interface.
 
-import { comboKey, isScaleCombo, parseComboKey, type Combo } from './combos'
+import {
+  comboKey,
+  isEarKey,
+  isScaleCombo,
+  parseComboKey,
+  type Combo,
+} from './combos'
 import {
   getScaleShape,
   getScaleType,
@@ -56,10 +62,14 @@ export const MAX_TIME_TO_CORRECT_MS = 10_000
 // A combo's grade scale (§3.6): the multiplier its every grade second — the
 // speed ramp's cut points and the ceiling above — is stretched by, so a
 // letter costs the same *fraction* of a 29-note run as of a chord. Chords
-// are 1; a scale combo takes its shape and type's multiplier. It is a
+// are 1, or EAR_GRADE_SCALE by ear, where the chord has to be found before it
+// is played; a scale combo takes its shape and type's multiplier. It is a
 // property of the combo, so it is read off the key wherever a record is, and
 // nothing about it is persisted.
+export const EAR_GRADE_SCALE = 2
+
 export function gradeScaleOf(key: string): number {
+  if (isEarKey(key)) return EAR_GRADE_SCALE
   if (!key.startsWith('s:')) return 1
   const combo = parseComboKey(key)
   return combo !== null && isScaleCombo(combo)
