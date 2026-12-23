@@ -1,4 +1,4 @@
-import VexFlow, {
+import {
   Accidental,
   Barline,
   Beam,
@@ -21,6 +21,7 @@ import {
   type ScoreEvent,
   type SpelledNote,
 } from '../theory'
+import { musicFontsReady } from './musicFonts'
 
 // Draws a score on grand staves with VexFlow (PIANO.md §6.8) and reports where
 // everything landed, so what is laid over the page — the band, the marks — needs
@@ -80,8 +81,6 @@ const DURATIONS: Record<number, string> = {
   36: 'hd',
   48: 'w',
 }
-
-const fontsReady = () => VexFlow.loadFonts('Bravura', 'Academico')
 
 function pitchKey(note: SpelledNote): string {
   const marks =
@@ -166,7 +165,7 @@ export async function drawScore(
   score: Score,
   { minWidth, barsPerSystem }: { minWidth: number; barsPerSystem: number },
 ): Promise<DrawnScore> {
-  await fontsReady()
+  await musicFontsReady()
   host.replaceChildren()
   const renderer = new Renderer(host as HTMLDivElement, Renderer.Backends.SVG)
   const context = renderer.getContext()

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import VexFlow, {
+import {
   Accidental,
   Formatter,
   Renderer,
@@ -16,6 +16,7 @@ import {
   type ScaleStaffLine,
   type StaffNote,
 } from '../theory'
+import { musicFontsReady } from './musicFonts'
 
 // Grand staff for the prompt's example voicing (PIANO.md §3.4): a
 // standalone reference shown whenever the staff setting is on, in both
@@ -37,11 +38,6 @@ const TREBLE_Y = 10
 const BASS_Y = 100
 
 const NOTE_STYLE = { fillStyle: '#0369a1', strokeStyle: '#0369a1' } // sky-700
-
-// The vexflow/bravura entry starts loading its fonts at import; drawing
-// before they finish would misplace every glyph, so each draw awaits the
-// (already in-flight, then cached) load.
-const fontsReady = () => VexFlow.loadFonts('Bravura', 'Academico')
 
 function chordVoice(notes: StaffNote[], clef: Clef): Voice | null {
   if (notes.length === 0) return null
@@ -130,7 +126,7 @@ export default function StaffView({
     const element = host.current
     if (!element) return
     let stale = false
-    void fontsReady().then(() => {
+    void musicFontsReady().then(() => {
       if (!stale) {
         draw(element, chord, notes, root, withKeySignature, signatureTonic)
       }
@@ -196,7 +192,7 @@ export function ScaleStaffView({ line }: { line: ScaleStaffLine }) {
     const element = host.current
     if (!element) return
     let stale = false
-    void fontsReady().then(() => {
+    void musicFontsReady().then(() => {
       if (!stale) drawLine(element, line)
     })
     return () => {

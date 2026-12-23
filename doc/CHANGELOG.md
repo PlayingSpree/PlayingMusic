@@ -9,6 +9,11 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.24.2 — 2026-12-23 — The staff without a network
+
+- Without a network, Reading shows its pages and Chords and Scales their staff again. The
+  music fonts come with the app and are no longer fetched from another site.
+
 ## 1.24.1 — 2026-12-23 — Small disagreements between the parts
 
 - The restore text says that Course's progress is replaced too.
