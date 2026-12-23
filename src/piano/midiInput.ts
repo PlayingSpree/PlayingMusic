@@ -121,6 +121,18 @@ export function connectPiano(elsewhere: () => boolean): () => void {
       if (state.earSound === null) silenceNotes()
       else playNotes(earNotes(state.earSound))
     }
+    // So does a hidden song.
+    if (state.findSound !== prev.findSound) {
+      if (state.findSound === null) silenceNotes()
+      else playNotes(state.findSound)
+    }
+    if (
+      state.find?.phase === 'found' &&
+      prev.find?.phase !== 'found' &&
+      chimeEnabled()
+    ) {
+      chime.play()
+    }
     if (state.song !== null) {
       if (state.song.beat !== prev.song?.beat) {
         metronome.tick(state.song.beatInBar === 0)

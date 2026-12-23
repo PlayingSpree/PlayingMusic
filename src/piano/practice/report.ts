@@ -14,6 +14,7 @@ import {
   type DisplayGrade,
 } from './stats'
 import type { HeardSound, MixedUpPair } from './earSounds'
+import type { HeardNumeral, NumeralMixUps } from './hiddenSongs'
 import {
   MODE_POLICY,
   summarizeSession,
@@ -72,6 +73,15 @@ export interface ReportLearn {
 export interface ReportEar {
   heard: readonly HeardSound[]
   mixedUp: readonly MixedUpPair[]
+}
+
+// How a session of songs by ear went (§6.7), null in every other mode: the songs
+// found whole, the steps they opened, and the numerals heard and mixed up.
+export interface ReportSongsByEar {
+  found: number
+  opened: readonly string[]
+  heard: readonly HeardNumeral[]
+  mixedUp: readonly NumeralMixUps[]
 }
 
 // How a real progression went (§6.5): the changes landed in each key, in the
@@ -196,6 +206,7 @@ export interface SessionReport {
   unlocked: ReportUnlock | null
   learn: ReportLearn | null
   ear: ReportEar | null
+  songsByEar: ReportSongsByEar | null
   // Empty unless a real progression was played.
   progressions: readonly ReportProgression[]
   suggestion: ReportSuggestion | null
@@ -216,6 +227,7 @@ export interface SessionReportInput {
   learn?: ReportLearn | null
   // Ear only, likewise.
   ear?: ReportEar | null
+  songsByEar?: ReportSongsByEar | null
   // The session's chords and the preset's benched ones, for the §5.2 offer.
   chords: readonly ReportChord[]
   setAside: readonly { chordKey: string; label: string }[]
@@ -300,6 +312,7 @@ export function buildSessionReport(input: SessionReportInput): SessionReport {
     unlocked: input.unlocked,
     learn: MODE_POLICY[input.mode].hasLearnLoop ? (input.learn ?? null) : null,
     ear: MODE_POLICY[input.mode].byEar ? (input.ear ?? null) : null,
+    songsByEar: input.songsByEar ?? null,
     progressions: progressionsPlayed(input.events),
     suggestion: pickSuggestion(input.mode, grade, input.chords, input.setAside),
     goal: input.goal,

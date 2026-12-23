@@ -12,6 +12,7 @@ import {
   MODE_POLICY,
   SESSION_MINUTE_LENGTHS,
   SESSION_PROMPT_LENGTHS,
+  SONG_STEPS,
   SONG_CHORD_COUNTS,
   SONG_PROGRESSIONS,
   songInKey,
@@ -31,6 +32,7 @@ import { Chip, RaisedButton, SectionLabel, Toggle } from '../../shared/ui/ui'
 import { EarLine } from './EarLine'
 import { MODE_LABELS } from './modes'
 import { ProgressionEditor } from './ProgressionEditor'
+import { SongsByEarLine } from './SongsByEarLine'
 import { FingeringToggle, ScaleHandChips } from './ScaleHandControls'
 import { counted, noun, Noun, presetModeOf, presetModes } from './sides'
 import { cx } from '../../shared/ui/cx'
@@ -229,14 +231,14 @@ export function SessionSheet({
 
             <div className="flex flex-col gap-1.5">
               <SectionLabel>Mode</SectionLabel>
-              <div className="flex overflow-hidden rounded-[14px] border-2 border-card-border">
+              <div className="flex flex-wrap overflow-hidden rounded-[14px] border-2 border-card-border">
                 {presetModes(side).map((id) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => patch({ mode: id })}
                     className={cx(
-                      'flex-1 py-2.5 text-[13px] transition-colors',
+                      'flex-auto whitespace-nowrap px-1.5 py-2.5 text-[13px] transition-colors',
                       draft.mode === id
                         ? 'bg-primary font-extrabold text-primary-ink'
                         : 'font-semibold text-ink-muted hover:text-ink-soft',
@@ -266,6 +268,7 @@ export function SessionSheet({
                 />
               )}
               {draft.mode === 'song' && <SongSettings onWrite={setWriting} />}
+              {draft.mode === 'songsByEar' && <SongStepPicker />}
               {byEar && (
                 <p className="mt-1 text-[13px] text-ink-muted">
                   <EarLine
@@ -478,6 +481,34 @@ function WorstOnlyRow({
         aria-label={`Worst ${noun(side)} only`}
       />
     </SettingRow>
+  )
+}
+
+// What the songs by ear are made of (§6.7). They grow by themselves, so this is
+// for jumping ahead or back, and saved like Song's settings below.
+function SongStepPicker() {
+  const step = usePractice((s) => s.songsByEar.step)
+  const setSongStep = usePractice((s) => s.setSongStep)
+  return (
+    <div className="mt-1 flex flex-col gap-2">
+      <SectionLabel>Songs with</SectionLabel>
+      <div className="flex flex-wrap gap-2">
+        {SONG_STEPS.map(({ adds }, index) => (
+          <Chip
+            key={adds}
+            selected={index <= step}
+            onClick={() => setSongStep(index)}
+            className="px-3 py-1.5 text-sm"
+          >
+            {index > 0 && '+ '}
+            {adds}
+          </Chip>
+        ))}
+      </div>
+      <p className="text-[13px] text-ink-muted">
+        <SongsByEarLine />
+      </p>
+    </div>
   )
 }
 

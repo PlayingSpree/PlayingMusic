@@ -18,6 +18,7 @@ import {
 import { EarLine } from './EarLine'
 import { MODE_LABELS, START_LABEL } from './modes'
 import { SongLine } from './SongLine'
+import { SongsByEarLine } from './SongsByEarLine'
 import {
   counted,
   noun,
@@ -411,6 +412,12 @@ export function PianoHome({
         {presetMode === 'song' && (
           <p className="text-[15px] text-ink-muted">
             <SongLine />
+          </p>
+        )}
+
+        {presetMode === 'songsByEar' && (
+          <p className="text-[15px] text-ink-muted">
+            <SongsByEarLine />
           </p>
         )}
 

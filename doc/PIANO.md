@@ -84,6 +84,8 @@ this side. Version numbers below are PlayingChord's own, in
 - Simulate playing a real song: loop a progression real songs use, or one of the player's
   own, in any key, or random chords from the selected preset, against a fixed tempo,
   training chord *transitions* under time pressure (Song mode, §6.5).
+- Train playing by ear: single chords known by sound, and hidden songs found chord by chord
+  (§6.7).
 - Track a **daily practice-time goal and streak** to encourage regular practice.
 - Drill **scales** the same way chords are drilled — the name is the prompt, the notes
   are recalled, and recall is graded on accuracy and time (§3.6, §6.6) — with the
@@ -1170,7 +1172,7 @@ run exactly as they take a chord.
 
 Ear trains knowing chords **by sound**: the app plays one, and the player plays it back.
 The bass note is given, so what is trained is the chord's quality and not hunting for
-its root. Hearing a progression with the bass unnamed is a separate, later feature.
+its root. *Songs by ear*, below, is the other half: a progression, with the bass unnamed.
 
 **What it deals.** The selected preset's **passed** chords (§5.1), set-aside ones left
 out — a chord not yet known by name can't be told by ear — and of those only the ones
@@ -1244,6 +1246,61 @@ goal like any others.
 
 **Sound.** The hidden chord plays at the app's **Note volume** (DESIGN.md §2) and
 whatever *Piano sound on key press* says, which is about the player's own keys.
+
+#### Songs by ear
+
+A hidden song of four chords in a key, found chord by chord at the player's own pace. It is
+what Ear is for: playing songs one hears. A **mode of its own**, because it shares neither of
+Ear's terms, a preset's passed chords and a bass that is named; as a switch inside Ear it
+would also be one more click every day.
+
+**The key is named and heard.** Its name stays on the card and its home chord sounds before
+the song. Without the name the hunt would be among twelve keys before any listening
+started, and a drone, as in Melodies, blurs under whole chords. A key lasts **two songs**,
+then goes up a fifth, and is saved: long enough to use what the first song taught of it,
+short enough that a chord is known by its place in the key and not by its pitch.
+
+**One song.** Home, then the song once in time, a chip per chord lighting as it sounds. Then
+the first chord by itself, its bass alone first. While the song plays nothing is wrong, so
+the player can look for it on the keys, and a right first chord already counts. Not while
+home sounds, though: it is named, so playing it along would answer every song that begins
+with it. A hidden tab pauses the song, as the sheet does.
+
+- **Single keys are free.** The bass has to be hunted for, and hunting is trying keys. When a
+  key played alone comes up, the app answers with the bass it was looking for, so the two
+  can be compared by ear. The bass itself gets a tick, and its name on the card (*C ?*): it
+  is what everything after it is built on, and trying all seven is slower than listening.
+- **Right** is the chord's notes and no others, in **any inversion** and any doubling. Unlike
+  Ear's C6 and Am7, no two chords here share their notes, and a right hand takes the
+  inversion that is near.
+- **Wrong** is a whole chord held still with a note from outside, as in Ear. When every note
+  is in the chord and one is missing (G for G7) it says so, and that is no miss.
+- A miss says what was played and its numeral (*You played F maj · IV*), and once the
+  keys are up the hidden chord plays again. The **2nd** names the bass, the **3rd** shows the
+  chord; when the bass was found already, the 2nd does.
+- **With no key played for 4 s** the chord comes again after the one before it, since the way
+  from one to the other is what tells it. The time after that, the whole song. So a longer
+  wait gets more help, and nothing needs the mouse.
+- Found, a chord shows its numeral and name. After the last one the song plays through with
+  its names lit, deaf to the keys, so it can be played along with. Then the next one.
+
+**It grows by itself**, in five steps: I IV V, then vi, ii and iii, minor keys, sevenths. The
+next opens after five songs with at most four chords missed among them, and says so. Half
+the songs are from the newest step and half from before it, leaning on the numerals that go
+wrong. It never steps back: the older songs that keep coming are the easier ones. The sheet
+has the steps as chips, for whoever wants to start further on. The songs are common
+four-chord progressions kept as data (`practice/hiddenSongs.ts`), more of them than the
+shared list has, since six would soon be known by heart. The player's own
+progressions (§6.5) aren't among them, because one that was typed in is no secret.
+
+**The sound gives nothing away by its height.** The bass has one place per note, as in Ear.
+The chord over it takes the inversion nearest one fixed spot, so all of them lie in one band
+and move little, as a pianist would play them. In time, bass and chord take turns, so
+the bass is heard alone in every bar.
+
+**Results** are by numeral and first tries only: with the song at the player's own pace,
+time says nothing. They are kept apart from chords by name and from Ear, pass nothing and
+touch no streak. The minutes count.
 
 ---
 
@@ -1484,12 +1541,13 @@ The entry screen — the app boots here, not into practice. The no-device gate
   Behind a toggle because the row is read every session and edited rarely: a
   chip that benched a chord on a stray click would be a trap in a row you scan.
   Then the **mode selector** (Learn /
-  Free / Song / Ear — the Scales side has neither Song, which drills chord
-  transitions, §6.5, nor Ear, §6.7)
+  Free / Song / Ear / Songs by ear — the Scales side has neither Song, which drills chord
+  transitions, §6.5, nor the two by ear, §6.7)
   — configuration only, like everything else outside a session
   (§7.2). With Song selected, a line under it says what will play, since a real
   progression has nothing to do with the preset above: *I V vi IV in C major · on to G
-  major after 4 times round*. Then the **Start** button,
+  major after 4 times round*; with Songs by ear, their key, their chords and what comes
+  next. Then the **Start** button,
   labeled per mode. Daily is not among the modes: it ignores the preset
   (§5.3), and a chip beside the preset read as though the preset governed it.
   After a daily session the selector shows Free.
@@ -1537,7 +1595,7 @@ session config, so they take effect as they're set.
 
 - **Preset**: the same picker as the Continue card — the switched-to side's
   presets only (§7.1).
-- **Mode**: Learn / Free / Song / Ear, segmented (no Song or Ear on the Scales side). Daily
+- **Mode**: Learn / Free / Song / Ear / Songs by ear, segmented (only the first two on the Scales side). Daily
   isn't drafted here: it has no preset and its one setting, the cap, is a
   standing preference in Settings, so Home starts it from its own card (§7.1).
   Opened over a daily session, the sheet drafts Free.
@@ -1548,7 +1606,8 @@ session config, so they take effect as they're set.
   for random chords. Under *Play*, *+ Your own* and *✎ Edit* put the editor for a
   progression of the player's own (§6.5) in the sheet's place, which the drafted picks wait
   behind. Ear has none, only its line of what it will play
-  (§6.7); **Start** is unavailable while it can't run.
+  (§6.7); **Start** is unavailable while it can't run. Songs by ear has *Songs with*, a chip
+  per step, saved as it is picked.
   On the Scales side a *Hand* row (RH / LH / Both) and a *Show fingering* toggle
   (§6.6) sit under the mode in every mode — like Song's settings persisted
   preferences, set as they're picked.
@@ -1567,7 +1626,7 @@ session config, so they take effect as they're set.
   reads as neither. Switching unit keeps ∞ but not a number — 20 prompts is not
   20 minutes. Minutes count **active** time (§7.6), so a session can't run out
   while nobody is playing, and a length is only ever checked between prompts, so
-  it never cuts a rep off mid-attempt. Applies to free practice and Ear, which
+  it never cuts a rep off mid-attempt. Songs by ear counts chords and plays the song out. Applies to free practice and both modes by ear, which
   show the count on the Stage (§7.3); it is hidden in Song, which runs until
   ended, and in Learn, which runs until its set is rehearsed (§5.4); Daily,
   which runs to its own persisted cap (§5.3), isn't drafted here at all. The minute
@@ -1701,6 +1760,8 @@ counts a new progression in).
     there is room, so that the keyboard with its example stays on the screen.
   - **Ear**: the bass and a hidden type, no staff and nothing upcoming (§6.7). Runs
     to the session length, like Free.
+  - **Songs by ear**: the key, what is known of the chord being looked for (*?*, *C ?*), and the
+    song as four chips that fill in with numeral and name (§6.7). No staff.
 - **Prompt area**: chord name large and readable from a distance, size configurable in
   settings (small/medium/large/extra-large, default large); the voicing being drilled
   as a text label (omitted for the `any` rule); the `example` voicing on a grand staff
@@ -1855,6 +1916,9 @@ count as prompts, a hit being a first-try success (§6.5).
   taken for each other (*min7 ↔ dom7 ×3*), as Melodies draws it, counting both ways round:
   min7 heard as dom7 and dom7 heard as min7 are one thing to learn. Neither is saved: a pair is
   news about this session, and the lasting figure is Progress's.
+- After **Songs by ear** the same two are by numeral, and a mix-up keeps its way round (*ii taken
+  for IV ×2*), since that says which chord to listen for. *Songs found* stands in for the avg
+  time, and a step that opened is named. The delta is against earlier days of songs by ear alone.
 - **Landed by key** takes the place of *Chords passed* after a Song session on a real
   progression, since Song passes nothing: the progression, and for each key played how
   many changes landed (*G major 13 of 16*). Not saved, like Ear's two above. *Still shaky*
@@ -2084,6 +2148,10 @@ Ear (app version 1.3.0) extends them once more without a migration:
 - **Daily record**: an optional **`ear`** bucket with the same four counters as
   `scales`. Absent reads as none.
 
+Songs by ear (§6.7) add two things, without a migration: a field with the step and key reached,
+the misses of the last songs at that step and each numeral's last ten results, and an optional
+**`songsByEar`** bucket in the daily record, like Ear's.
+
 The player's own progressions (§6.5) are a list beside the custom presets, absent reading as
 none, again without a migration. A broken one is dropped whole and the rest stay. The picked
 one is an id among Song's settings; when it is gone, Song plays the default. They are in the
@@ -2160,7 +2228,7 @@ specified in this document — track it separately (e.g. an issue tracker).
    sound, and the keyboard, the pools and the grades to train that were already here.
    It is a mode rather than a side because it draws on what a preset has passed, and its
    results are a combo axis of their own, like the hand's, so neither skill can hide
-   the other.
+   the other. Whole songs by ear are a second mode, with an unnamed bass and songs of its own.
 7. **Sight-reading** — *resolved: a tab of its own, with made-up pages (§6.8).* Real pieces
    get memorized, and then nothing is read, so the pages have to be new every time and
    none is kept. It grades rhythm where scales don't grade evenness: a scale has no written

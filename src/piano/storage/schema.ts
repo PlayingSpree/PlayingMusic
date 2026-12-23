@@ -8,12 +8,14 @@ import {
   builtInScalePresets,
   EDITOR_MAX_HAND_NOTES,
   EDITOR_MAX_PATTERN_DEGREE,
+  emptySongsByEar,
   isOwnProgressionId,
   MAX_OWN_CHORDS,
   RECENT_OUTCOME_WINDOW,
   type ScalePool,
   type ScalePreset,
   type Side,
+  type SongsByEar,
   type StatBucket,
   sanitizeSettings,
   TIME_TO_CORRECT_SAMPLE_CAP,
@@ -45,6 +47,7 @@ import {
 } from '../theory'
 import { DATE_KEY_PATTERN } from '../../shared/days'
 import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
+import { sanitizeSongsByEar } from './songsByEar'
 
 export const SCHEMA_VERSION = 2
 
@@ -91,6 +94,8 @@ export interface DailyRecord {
   // Chords by ear (§6.7), apart from the chord counters above, which are
   // chords by name. Added within v2; absent meaning none.
   ear?: DailyCounts
+  // The chords of songs by ear (§6.7), likewise; none is timed.
+  songsByEar?: DailyCounts
   // Daily practice's active minutes per side (§5.3) — what a Daily leg has
   // already played today, so one ended early resumes with its remainder and a
   // finished one doesn't run again. Also counted in `activeMinutes`. Added
@@ -119,7 +124,7 @@ export const EMPTY_DAILY_COUNTS: DailyCounts = {
   timeToCorrectMs: 0,
 }
 
-// The daily records as one side — or Ear — sees them (§7.4, §7.5): each day's
+// The daily records as one side — or a mode by ear — sees them (§7.4, §7.5): each day's
 // prompt counters are that bucket's, active minutes the shared figure — so
 // every reader written against the top-level counters reads any unchanged.
 export function recordsForSide(
@@ -182,6 +187,8 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
   // Added within v2: the player's own progressions (§6.5), for every mode that
   // plays one. Absent reads as none.
   customProgressions: OwnProgression[]
+  // Added within v2: where songs by ear stand (§6.7). Absent reads as none played.
+  songsByEar: SongsByEar
 }
 
 // The current schema — what AppStorage holds and every consumer reads.
@@ -204,6 +211,7 @@ export function defaultState(): PersistedState {
     bestScaleComboStreak: 0,
     reading: emptyReading(),
     customProgressions: [],
+    songsByEar: emptySongsByEar(),
   }
 }
 
@@ -300,9 +308,10 @@ export function sanitizeDailyRecords(
     ) {
       continue
     }
-    // A garbled scales or ear bucket loses only its own counters.
+    // A garbled bucket loses only its own counters.
     const scales = sanitizeDailyCounts(asRecord(record.scales))
     const ear = sanitizeDailyCounts(asRecord(record.ear))
+    const songsByEar = sanitizeDailyCounts(asRecord(record.songsByEar))
     const dailyMinutes = sanitizeDailyMinutes(asRecord(record.dailyMinutes))
     // The record's own date is canonical — a mismatched map key self-heals.
     records[date] = {
@@ -311,6 +320,7 @@ export function sanitizeDailyRecords(
       ...counts,
       ...(scales !== null ? { scales } : {}),
       ...(ear !== null ? { ear } : {}),
+      ...(songsByEar !== null ? { songsByEar } : {}),
       ...(dailyMinutes !== null ? { dailyMinutes } : {}),
     }
   }
@@ -818,5 +828,6 @@ export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
     bestScaleComboStreak: sanitizeBestComboStreak(raw.bestScaleComboStreak),
     reading: sanitizeReading(raw.reading),
     customProgressions: sanitizeCustomProgressions(raw.customProgressions),
+    songsByEar: sanitizeSongsByEar(raw.songsByEar),
   }
 }

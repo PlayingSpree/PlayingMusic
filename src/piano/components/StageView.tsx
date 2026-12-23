@@ -2,7 +2,14 @@ import { useEffect } from 'react'
 import { useApp } from '../../shared/appStore'
 import { cx } from '../../shared/ui/cx'
 import { Chip, RaisedButton } from '../../shared/ui/ui'
-import { effectiveLength, MODE_POLICY, songInKey, type Side } from '../practice'
+import {
+  effectiveLength,
+  MODE_POLICY,
+  SONG_STEPS,
+  songInKey,
+  type SessionMode,
+  type Side,
+} from '../practice'
 import { keyName } from '../theory'
 import {
   practiceStore,
@@ -12,6 +19,7 @@ import {
 import { useLibrary } from '../store/libraryStore'
 import { useSettings } from '../store/settingsStore'
 import { formatMinutes } from './daily'
+import { FindCard } from './FindCard'
 import { KeyboardView } from './KeyboardView'
 import { MODE_LABELS } from './modes'
 import { loadStaff } from './loadStaff'
@@ -32,6 +40,24 @@ export function StageView({
     practiceStore.getState().start()
     return () => practiceStore.getState().pause()
   }, [])
+  // A song by ear would play on to nobody in a hidden tab (§6.7): it waits, and
+  // the ready gate brings it back. Only what is running here is paused, so a
+  // sheet open over it stays in charge.
+  useEffect(() => {
+    let left = false
+    const onChange = () => {
+      const store = practiceStore.getState()
+      if (document.visibilityState === 'hidden') {
+        left = store.find !== null
+        if (left) store.pause()
+      } else if (left) {
+        left = false
+        store.start()
+      }
+    }
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  }, [])
   const staffEnabled = useSettings((s) => s.settings.staffEnabled)
   useEffect(() => {
     if (staffEnabled) loadStaff().catch(() => {})
@@ -50,6 +76,7 @@ export function StageView({
   const progress = usePractice((s) => s.progress)
   const learnProgress = usePractice((s) => s.learnProgress)
   const song = usePractice((s) => s.song)
+  const songStep = usePractice((s) => s.songsByEar.step)
   const goal = usePractice((s) => s.goal)
   const settings = useSettings((s) => s.settings)
   // Paused, there is no song: name the one that will count in.
@@ -62,13 +89,15 @@ export function StageView({
   // Daily practice has no preset behind it — it draws the chords already
   // passed, in whichever preset (§5.3) — so the label names the pool
   // rather than a preset that isn't governing anything.
-  // Nor does a real progression draw from the preset (§6.5).
+  // Nor do a real progression (§6.5) and songs by ear (§6.7).
   const presetName =
     mode === 'daily'
       ? `Passed ${noun(side)}`
-      : ((mode === 'song' ? inKey?.progression.name : undefined) ??
-        presets.find((p) => p.id === presetId)?.name ??
-        'Practice')
+      : mode === 'songsByEar'
+        ? `With ${SONG_STEPS[songStep]?.adds}`
+        : ((mode === 'song' ? inKey?.progression.name : undefined) ??
+          presets.find((p) => p.id === presetId)?.name ??
+          'Practice')
   const modeLabel = MODE_LABELS[mode]
   // The length applies to the practice modes (§7.2): prompts count reps,
   // minutes count active time (a daily leg is always minutes, §5.3). ∞ has no
@@ -200,10 +229,12 @@ export function StageView({
         {awaitingReady ? (
           <ReadyPanel
             side={side}
-            byEar={MODE_POLICY[mode].byEar}
+            mode={mode}
             preview={earPreview}
             onReady={ready}
           />
+        ) : mode === 'songsByEar' ? (
+          <FindCard />
         ) : (
           <PromptCard />
         )}
@@ -222,12 +253,12 @@ export function StageView({
 // it too, via the store) and the keyboard below stays live for warming up.
 function ReadyPanel({
   side,
-  byEar,
+  mode,
   preview,
   onReady,
 }: {
   side: Side
-  byEar: boolean
+  mode: SessionMode
   preview: EarPreview | null
   onReady: () => void
 }) {
@@ -241,9 +272,11 @@ function ReadyPanel({
         Ready?
       </span>
       <span className="text-lg text-ink-muted">
-        {byEar
-          ? 'Tap here or play any note to start. You hear the bass, then the chord: play it back on that bass.'
-          : `Tap here or play any note — the timer starts with the first ${noun(side, 1)}.`}
+        {mode === 'songsByEar'
+          ? 'Tap here or play any note to start. You hear the key, then a song of four chords. Find them one by one: single keys are free, so hunt for the bass.'
+          : MODE_POLICY[mode].byEar
+            ? 'Tap here or play any note to start. You hear the bass, then the chord: play it back on that bass.'
+            : `Tap here or play any note — the timer starts with the first ${noun(side, 1)}.`}
       </span>
       {preview !== null && <EarSamples preview={preview} />}
     </button>

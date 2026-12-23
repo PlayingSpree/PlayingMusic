@@ -2,10 +2,8 @@
 
 What's next, in order. Open tasks live in TickTick; this is the shape of the road.
 
-1. **Songs by ear** — a hidden progression, bass not named. Builds on Song's real
-   progressions (PIANO.md §6.5) and Ear (§6.7).
-2. **Left and right hand for chords** — declared and tracked, as scales do.
-3. **Smooth chord changes** — from one chord to the nearest inversion of the next.
+1. **Left and right hand for chords** — declared and tracked, as scales do.
+2. **Smooth chord changes** — from one chord to the nearest inversion of the next.
 
 ## Under way
 

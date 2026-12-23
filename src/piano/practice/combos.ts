@@ -62,9 +62,9 @@ export function comboKeySide(key: string): Side {
   return key.startsWith('s:') ? 'scales' : 'chords'
 }
 
-// Where a combo's results are counted (§8): each side's own, and chords by
-// ear apart from chords by name, since the two measure different things.
-export type StatBucket = Side | 'ear'
+// Where a day's results are counted (§8): each side's own, and chords and songs
+// by ear apart from chords by name, since they measure different things.
+export type StatBucket = Side | 'ear' | 'songsByEar'
 
 export function comboKeyBucket(key: string): StatBucket {
   return isEarKey(key) ? 'ear' : comboKeySide(key)

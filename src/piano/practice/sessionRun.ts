@@ -13,6 +13,11 @@
 
 import { topMixUps, type HeardSound, type MixUp } from './earSounds'
 import {
+  heardNumerals,
+  topNumeralMixUps,
+  type NumeralMixUp,
+} from './hiddenSongs'
+import {
   buildSessionReport,
   type DailyStatsForBaseline,
   type ReportChord,
@@ -70,6 +75,9 @@ export class SessionRun {
   #unlockedLabels: string[] = []
   #rehearsedLabels: string[] = []
   #mixUps: MixUp[] = []
+  #numeralMixUps: NumeralMixUp[] = []
+  #songsFound = 0
+  #stepsOpened: string[] = []
   #activeMs = 0
   // `${comboKey}:${grade}` for every climb already announced (§7.3): a grade
   // rides a moving window, so a combo hovering on a cut point re-crosses it
@@ -107,6 +115,17 @@ export class SessionRun {
   // The hidden chord was taken for another (§6.7), oldest first.
   noteMixUp(mixUp: MixUp): void {
     this.#mixUps.push(mixUp)
+  }
+
+  // The same in a song by ear, by numeral.
+  noteNumeralMixUp(mixUp: NumeralMixUp): void {
+    this.#numeralMixUps.push(mixUp)
+  }
+
+  // A song by ear was found whole, opening a step of them or not.
+  noteSongFound(opened: string | null): void {
+    this.#songsFound += 1
+    if (opened !== null) this.#stepsOpened.push(opened)
   }
 
   // This session's share of active time (§7.2): what a timed length runs
@@ -177,6 +196,20 @@ export class SessionRun {
       ear: MODE_POLICY[ctx.mode].byEar
         ? { heard: ctx.heard ?? [], mixedUp: topMixUps(this.#mixUps) }
         : null,
+      songsByEar:
+        ctx.mode === 'songsByEar'
+          ? {
+              found: this.#songsFound,
+              opened: [...this.#stepsOpened],
+              heard: heardNumerals(
+                this.#events.map(({ label, outcome }) => ({
+                  numeral: label,
+                  outcome,
+                })),
+              ),
+              mixedUp: topNumeralMixUps(this.#numeralMixUps),
+            }
+          : null,
       chords: ctx.chords,
       setAside: ctx.setAside,
       goal: ctx.goal,

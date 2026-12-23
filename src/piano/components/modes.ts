@@ -9,9 +9,10 @@ export const MODE_LABELS: Record<SessionMode, string> = {
   free: '▶ Free',
   song: '♪ Song',
   ear: '👂 Ear',
+  songsByEar: '🎧 Songs by ear',
 }
 
-// The modes that run on the selected preset, in selector order — Home's
+// The modes beside the selected preset, in selector order — Home's
 // Continue card and the session sheet. Daily isn't one: it draws on every
 // preset (§5.3), so it has its own card on Home (§7.1) rather than a slot
 // beside the preset it ignores.
@@ -20,6 +21,7 @@ export const PRESET_MODE_ORDER: readonly SessionMode[] = [
   'free',
   'song',
   'ear',
+  'songsByEar',
 ]
 
 export const START_LABEL: Record<SessionMode, string> = {
@@ -28,4 +30,5 @@ export const START_LABEL: Record<SessionMode, string> = {
   free: 'Start practicing ▶',
   song: 'Start song ▶',
   ear: 'Start listening ▶',
+  songsByEar: 'Start listening ▶',
 }

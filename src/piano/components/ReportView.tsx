@@ -8,6 +8,7 @@ import {
   type ComboGrade,
   type ReportEar,
   type ReportProgression,
+  type ReportSongsByEar,
   type SessionReport,
   type Side,
 } from '../practice'
@@ -104,15 +105,24 @@ export function ReportView({
               }
               delta={accuracyDelta(report)}
             />
+            {report.songsByEar !== null ? (
+              <StatCard
+                label="Songs found"
+                value={String(report.songsByEar.found)}
+              />
+            ) : (
+              <StatCard
+                label="Avg time"
+                value={
+                  report.avgTimeMs === null ? '—' : formatSecs(report.avgTimeMs)
+                }
+                delta={timeDelta(report)}
+              />
+            )}
             <StatCard
-              label="Avg time"
-              value={
-                report.avgTimeMs === null ? '—' : formatSecs(report.avgTimeMs)
+              label={
+                report.songsByEar === null ? 'Total prompts' : 'Chords found'
               }
-              delta={timeDelta(report)}
-            />
-            <StatCard
-              label="Total prompts"
               value={String(report.lifetime.prompts)}
               increment={`+${report.increment.prompts}`}
             />
@@ -164,7 +174,11 @@ export function ReportView({
 
         {report.ear !== null && <EarResults ear={report.ear} />}
 
-        {!learn && report.ear === null && (
+        {report.songsByEar !== null && (
+          <SongsByEarResults songs={report.songsByEar} />
+        )}
+
+        {!learn && report.ear === null && report.songsByEar === null && (
           <div className="grid grid-cols-2 gap-3 text-[15px]">
             {report.progressions.length > 0 ? (
               <LandedByKey progressions={report.progressions} />
@@ -286,6 +300,53 @@ function EarResults({ ear: { heard, mixedUp } }: { ear: ReportEar }) {
             {mixedUp.map(({ a, b, count }) => (
               <li key={`${soundLabel(a)} ${soundLabel(b)}`}>
                 {soundLabel(a)} ↔ {soundLabel(b)}
+                <span className="text-ink-muted"> ×{count}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// How each numeral was heard, and what it was taken for (§7.4): the way round
+// matters, as it says which chord to listen for.
+function SongsByEarResults({
+  songs: { opened, heard, mixedUp },
+}: {
+  songs: ReportSongsByEar
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 text-[15px]">
+      {opened.length > 0 && (
+        <p className="col-span-2 font-extrabold text-primary-light">
+          ★ New in your songs: {opened.join(', then ')}
+        </p>
+      )}
+      <div>
+        <SectionLabel>Heard first try</SectionLabel>
+        <ul className="mt-1 flex flex-col gap-1 font-semibold text-ink-soft">
+          {heard.map(({ numeral, firstTry, total }) => (
+            <li key={numeral}>
+              {numeral}{' '}
+              <span className="whitespace-nowrap text-ink-muted">
+                {firstTry} of {total}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <SectionLabel>Mixed up</SectionLabel>
+        {mixedUp.length === 0 ? (
+          <div className="mt-1 font-semibold text-ink-soft">— none</div>
+        ) : (
+          <ul className="mt-1 flex flex-col gap-1 font-semibold text-ink-soft">
+            {mixedUp.map(({ asked, played, count }) => (
+              <li key={`${asked} ${played}`}>
+                {asked} <span className="text-ink-muted">taken for</span>{' '}
+                {played}
                 <span className="text-ink-muted"> ×{count}</span>
               </li>
             ))}

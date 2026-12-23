@@ -9,8 +9,10 @@ import { gradeScaleOf, type PromptOutcome } from './stats'
 // its narrows, at whatever length was picked (§7.2). Song (§6.5) is
 // clock-paced: a looped diatonic progression judged per bar.
 // **Ear** (§6.7) plays a chord instead of naming it, over the preset's passed
-// chords, and keeps its results apart.
-export type SessionMode = 'learn' | 'daily' | 'free' | 'song' | 'ear'
+// chords, and keeps its results apart. **songsByEar** (§6.7) plays a whole
+// progression in a key, whatever the preset, to be found chord by chord.
+export type SessionMode =
+  'learn' | 'daily' | 'free' | 'song' | 'ear' | 'songsByEar'
 
 // What each mode *does*, as data (§7). The modes differ at a couple of dozen
 // decision points — whether a rep moves the unlock queue, which stats it lands
@@ -29,9 +31,9 @@ export interface ModePolicy {
   // or none at all — Learn ends on its set (§5.4) and Song on the End button.
   length: 'drafted' | 'dailyCap' | 'none'
   // Where a completed self-paced rep lands: the persisted per-combo records,
-  // or the learn loop's session-local ones (§5.4). `null` is Song, which has
-  // no self-paced reps to place — its bars are judged on the clock and
-  // recorded through their own path (§6.5).
+  // or the learn loop's session-local ones (§5.4). `null` is Song and songs by
+  // ear, whose bars and chords are recorded through paths of their own (§6.5,
+  // §6.7).
   statsSource: 'persisted' | 'session' | null
   // Does the first prompt wait for the player (§7.3)? Only worth a gate where
   // a time-to-correct is being recorded against the walk-up to the keyboard.
@@ -156,6 +158,24 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     hasLearnLoop: false,
     clockPaced: false,
     byEar: true,
+    chordsOnly: true,
+  },
+  songsByEar: {
+    length: 'drafted',
+    statsSource: null,
+    gatesOnReady: true,
+    streaks: false,
+    graded: false,
+    revealsAnswer: false,
+    movesUnlockProgress: false,
+    announcesPassed: false,
+    announcesGradeUp: false,
+    announcesRehearsed: false,
+    supportsWorstOnly: false,
+    hasLearnLoop: false,
+    clockPaced: false,
+    // Its chords don't come from the preset, which is what this is about.
+    byEar: false,
     chordsOnly: true,
   },
 }

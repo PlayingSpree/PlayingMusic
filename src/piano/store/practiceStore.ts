@@ -3,6 +3,7 @@ import { useStore } from 'zustand'
 import {
   ActiveTimeTracker,
   asDealt,
+  atStep,
   builtInPresets,
   builtInScalePresets,
   isScaleCombo,
@@ -10,6 +11,7 @@ import {
   presetSide,
   type Side,
   completeRep,
+  dealSong,
   streakAfter,
   createPoolResolver,
   createPrompt,
@@ -47,6 +49,16 @@ import {
   EAR_PREVIEW_LEAD_MS,
   EAR_PREVIEW_STEP_MS,
   heardInSession,
+  inNextKey,
+  SONG_STEPS,
+  SongFinder,
+  SONGS_IN_A_KEY,
+  withHeard,
+  withSong,
+  type FindPhase,
+  type FindState,
+  type SongNote,
+  type SongsByEar,
   type EarSample,
   type EarSound,
   type ComboStatsSource,
@@ -87,10 +99,12 @@ import {
   PersistedComboStats,
   PersistedDailyActivity,
   PersistedPresetProgress,
+  PersistedSongsByEar,
   recordsForSide,
   type BestStreakSource,
   type DailyActivitySource,
   type PresetProgressSource,
+  type SongsByEarSource,
 } from '../storage'
 import { allDays, goalMinutesNow } from '../../shared/appStore'
 import {
@@ -228,6 +242,18 @@ export const EMPTY_LEARN_PROGRESS: LearnProgress = {
   total: 0,
 }
 
+const LOOKING: readonly FindPhase[] = ['listening', 'finding', 'missed']
+
+// The keys shown for a chord being found by ear (§6.7): its bass, once that was
+// told or found, or all of it.
+function answerHint(find: FindState): Hint | null {
+  const { song, at, shown, bassKnown, phase } = find
+  const chord = song.chords[at]
+  const looking = LOOKING.includes(phase)
+  if (chord === undefined || !looking || !bassKnown) return null
+  return { kind: 'reveal', notes: shown ? [...chord.notes] : [chord.bass] }
+}
+
 // How long the top-bar chip celebrates a fresh unlock before settling.
 export const JUST_UNLOCKED_FLASH_MS = 2_500
 
@@ -271,6 +297,14 @@ export interface PracticeStoreState {
   // The hidden chord to play now (§6.7), a new object each time it sounds;
   // null cuts it off.
   earSound: EarSound | null
+  // Songs by ear (§6.7): the finder's live snapshot, null outside a session of
+  // them, what it plays (a new list each time, null for silence), the saved
+  // record they are dealt by, and the step the last song opened, until the next
+  // one starts.
+  find: FindState | null
+  findSound: readonly SongNote[] | null
+  songsByEar: SongsByEar
+  stepOpened: string | null
   // The sounds played while Ear's ready gate is up (§7.3); null otherwise.
   earPreview: EarPreview | null
   // A scale run's progress (§6.6); null for chords and block scales.
@@ -353,6 +387,8 @@ export interface PracticeStoreState {
   // play, so a stale key from the sheet's draft can never reach generation.
   setLearnSelection(chordKeys: readonly string[]): void
   setSessionLength(length: SessionLength): void
+  // The step songs by ear are dealt from (§6.7), by hand.
+  setSongStep(step: number): void
   // End the session now (§7.2 End button, or auto at the length): build the
   // Report and freeze practice. A zero-prompt session ends with report = null
   // (the caller returns Home).
@@ -429,6 +465,7 @@ export interface PracticeStoreDeps {
   activity?: DailyActivitySource
   progress?: PresetProgressSource
   bestStreak?: BestStreakSource
+  songsByEar?: SongsByEarSource
   memory?: PresetMemory
   rng?: Rng
   now?: () => number
@@ -449,6 +486,7 @@ export function createPracticeStore({
   activity = new PersistedDailyActivity(appStorage),
   progress: progressStore = new PersistedPresetProgress(appStorage),
   bestStreak = new PersistedBestStreak(appStorage),
+  songsByEar = new PersistedSongsByEar(appStorage),
   memory = persistedPresetMemory,
   rng = Math.random,
   now = Date.now,
@@ -780,6 +818,10 @@ export function createPracticeStore({
     const namingPool = () => (get().mode === 'daily' ? pool.withoutKey() : pool)
 
     const nextPrompt = () => {
+      if (get().mode === 'songsByEar') {
+        finder.start()
+        return
+      }
       const { byEar } = MODE_POLICY[get().mode]
       const naming = namingPool()
       const { combo, upcoming } = dealer.deal(candidates(), byEar, (c) =>
@@ -1077,6 +1119,62 @@ export function createPracticeStore({
       set({ song: null, songChords: [], songSummary: null, hint: null })
     }
 
+    // Songs by ear (§6.7): a third engine, which deals its own songs from its own
+    // record. What was dealt lately, and how many in this key, are the
+    // session's.
+    let songsDealt: string[] = []
+
+    const saveSongs = (record: SongsByEar) => {
+      songsByEar.save(record)
+      set({ songsByEar: record })
+    }
+
+    const finder = new SongFinder({
+      settings,
+      nextSong: () => {
+        const song = dealSong(songsByEar.record, songsDealt, rng)
+        songsDealt = [...songsDealt, song.text]
+        set({ stepOpened: null })
+        return song
+      },
+      onState: (find) =>
+        set({ find, hint: find === null ? null : answerHint(find) }),
+      onSound: (findSound) => set({ findSound }),
+      onChord: ({ numeral }, outcome) => {
+        saveSongs(withHeard(songsByEar.record, numeral, outcome))
+        songsByEar.countChord(outcome)
+        run.logEvent({
+          key: numeral,
+          label: numeral,
+          outcome,
+          timeToCorrectMs: null,
+        })
+        set((state) => ({ session: run.stats(), done: state.done + 1 }))
+      },
+      onMixUp: (mixUp) => run.noteNumeralMixUp(mixUp),
+      onSongFound: (missed) => {
+        const before = songsByEar.record
+        const after = withSong(before, missed)
+        const opened =
+          after.step > before.step
+            ? (SONG_STEPS[after.step]?.adds ?? null)
+            : null
+        run.noteSongFound(opened)
+        saveSongs(
+          songsDealt.length % SONGS_IN_A_KEY === 0 ? inNextKey(after) : after,
+        )
+        set({ stepOpened: opened })
+      },
+      onSongOver: () => {
+        // Checked between songs, so none is cut off (§7.2).
+        if (!sessionLengthReached(currentLength(), get().done, run.activeMs)) {
+          return true
+        }
+        concludeSession()
+        return false
+      },
+    })
+
     // Active minutes (§7): every held-note change is an interaction event
     // for the ActiveTimeTracker rule — including Learn mode and free play,
     // which count toward the goal even though they record no stats (§5).
@@ -1112,6 +1210,7 @@ export function createPracticeStore({
     const resetSession = () => {
       run = new SessionRun()
       dealer = newDealer() // last session's unlocks are this one's pool
+      songsDealt = []
       // A fresh loop grades from nothing (§5.4): last session's reps are gone,
       // so a chord rehearsed yesterday must be brought up again today. That is
       // the point of grading the session rather than the record.
@@ -1138,10 +1237,13 @@ export function createPracticeStore({
     // the persisted history it is measured against, and the figures derived
     // from the pool it was drawn from. The run merges its own tallies in.
     const reportContext = (): SessionRunContext => {
-      // Baselines and Total prompts are the session's side's, or Ear's own;
+      // Baselines and Total prompts are the session's side's, or a mode by ear's
+      // own;
       // Total time is shared, and recordsForSide keeps active minutes whole
       // (§7.4).
-      const bucket: StatBucket = MODE_POLICY[get().mode].byEar ? 'ear' : side
+      const { mode } = get()
+      const bucket: StatBucket =
+        mode === 'songsByEar' ? mode : MODE_POLICY[mode].byEar ? 'ear' : side
       const records = recordsForSide(activity.records(), bucket)
       let lifetimePrompts = 0
       let lifetimeActiveMinutes = 0
@@ -1175,6 +1277,7 @@ export function createPracticeStore({
     // with a Report (concludeSession) or without one (discardSession).
     const haltSession = () => {
       if (get().mode === 'song') leaveSong()
+      finder.stop()
       stopPreview()
       machine.stop()
       flushActivity()
@@ -1231,6 +1334,7 @@ export function createPracticeStore({
         songEngine.setPool(songPoolOf(pool))
         return
       }
+      if (get().mode === 'songsByEar') return // its chords are the key's
       dealOrGate()
     }
 
@@ -1249,6 +1353,10 @@ export function createPracticeStore({
       hint: null,
       earSound: null,
       earPreview: null,
+      find: null,
+      findSound: null,
+      songsByEar: songsByEar.record,
+      stepOpened: null,
       run: null,
       mode: 'free',
       song: null,
@@ -1286,7 +1394,7 @@ export function createPracticeStore({
         if (paused || !sessionLive) flushActivity()
         paused = false
         if (sessionLive) {
-          if (get().prompt !== null) return
+          if (get().prompt !== null || get().find !== null) return
         } else {
           resetSession()
           sessionLive = true
@@ -1316,7 +1424,13 @@ export function createPracticeStore({
         // released (§6.2 step 1), like every other prompt.
         if (get().awaitingReady) {
           machine.heldChange(held)
+          finder.heldChange(held)
           if (held.size > 0) get().ready()
+          return
+        }
+        if (get().mode === 'songsByEar') {
+          machine.heldChange(held)
+          finder.heldChange(held)
           return
         }
         if (get().mode === 'song') {
@@ -1382,6 +1496,7 @@ export function createPracticeStore({
         }
         if (mode === 'song') {
           stopPreview()
+          finder.stop()
           machine.stop() // clears phase/hint/reactionMs via onState
           set({ mode, upcoming: [] })
           publishLearnProgress()
@@ -1393,6 +1508,7 @@ export function createPracticeStore({
         // taken so far — none, unless the session began in Learn (§5.4).
         publishLearnProgress()
         if (leavingSong) leaveSong()
+        finder.stop()
         dealOrGate()
       },
 
@@ -1424,6 +1540,12 @@ export function createPracticeStore({
         set({ sessionLength: sanitizeSessionLength(length) })
       },
 
+      setSongStep(step: number) {
+        const record = songsByEar.record
+        const next = atStep(record, step)
+        if (next !== record) saveSongs(next)
+      },
+
       endSession() {
         // The End button (§7.2), any mode, any time: build the Report (or none
         // if nothing played). With no session there is nothing to report: the
@@ -1448,6 +1570,13 @@ export function createPracticeStore({
         flushActivity() // the session's own minutes, while it still is
         paused = sessionLive
         stopPreview()
+        if (get().find !== null) {
+          // The song waits where it is: start() plays it again.
+          finder.pause()
+          flushActivity()
+          set({ find: null, hint: null })
+          return
+        }
         if (get().prompt === null) return
         if (get().mode === 'song') {
           // Halt the clock; the in-flight bar is abandoned silently and a
@@ -1506,6 +1635,7 @@ export function createPracticeStore({
 
       adoptSaved() {
         publishGoal()
+        set({ songsByEar: songsByEar.record })
         invalidateDaily()
         const before = pool
         const next = resolvePool(before.presetId, get().diatonicKey)

@@ -9,6 +9,16 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.12.0 — 2026-12-23 — Songs by ear
+
+- **Songs by ear**, a new mode on the Chords side: a hidden song of four chords in a named
+  key, found chord by chord at your own pace. Single keys are never wrong, so you can hunt
+  for the bass, and the app answers them with the bass it plays (PIANO.md §6.7).
+- It starts with I, IV and V and grows by itself: vi, then ii and iii, minor keys,
+  sevenths. The session sheet can jump ahead (§6.7, §7.2).
+- Its Report shows each numeral's first tries and which was taken for which, *ii taken for
+  IV* (§7.4).
+
 ## 1.11.0 — 2026-12-23 — Your own progressions
 
 - **Song** plays a progression of your own: *+ Your own* in the session sheet takes chords

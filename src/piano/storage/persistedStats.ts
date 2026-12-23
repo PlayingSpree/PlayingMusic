@@ -13,6 +13,7 @@ import {
   type ComboStatsSource,
   type PromptOutcome,
   type Side,
+  type SongsByEar,
   type StatBucket,
 } from '../practice'
 import { localDateKey } from '../../shared/days'
@@ -36,7 +37,7 @@ function emptyDailyRecord(date: string): DailyRecord {
 }
 
 // One completed prompt into the day's tallies, on its own counters (§8): the
-// top level for chords, the `scales` and `ear` buckets for those. Every prompt
+// top level for chords, a bucket of its own for each of the others. Every prompt
 // counts toward `prompts` / `firstTrySuccesses`, Song bars included; a null
 // time marks a clock-paced bar (§6.5), which has no span to add and so
 // leaves the timed pair — the divisor for the day's average — alone.
@@ -237,6 +238,53 @@ export class InMemoryDailyActivity implements DailyActivitySource {
 
   records(): Readonly<Record<string, DailyRecord>> {
     return this.byDate
+  }
+}
+
+// Where songs by ear stand (§6.7), and their chords in the day's counts: they
+// have no combo record to be counted through.
+export interface SongsByEarSource {
+  readonly record: SongsByEar
+  save(record: SongsByEar): void
+  // One chord found, into the day's counts (§7.4).
+  countChord(outcome: PromptOutcome): void
+}
+
+export class PersistedSongsByEar implements SongsByEarSource {
+  private readonly storage: AppStorage
+  private readonly today: () => string
+
+  constructor(
+    storage: AppStorage,
+    today: () => string = () => localDateKey(new Date()),
+  ) {
+    this.storage = storage
+    this.today = today
+  }
+
+  get record(): SongsByEar {
+    return this.storage.state.songsByEar
+  }
+
+  save(songsByEar: SongsByEar): void {
+    this.storage.update((state) => ({ ...state, songsByEar }))
+  }
+
+  countChord(outcome: PromptOutcome): void {
+    const date = this.today()
+    this.storage.update((state) => ({
+      ...state,
+      dailyRecords: {
+        ...state.dailyRecords,
+        [date]: applyDailyPrompt(
+          state.dailyRecords[date],
+          date,
+          outcome,
+          null,
+          'songsByEar',
+        ),
+      },
+    }))
   }
 }
 

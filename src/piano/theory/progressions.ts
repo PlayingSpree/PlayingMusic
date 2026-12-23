@@ -270,6 +270,28 @@ const OUTSIDE_DEGREES: Record<number, number> = {
   10: 7,
 }
 
+// The degree a note has in the key's own scale, 0 when it is from outside.
+function ownDegree(semitones: number, key: PitchClass, mode: Mode): number {
+  const inKey = (scale: readonly number[]) => scale.indexOf(semitones) + 1
+  return (
+    (mode === 'minor' &&
+      inKey(minorScale(key).type.intervals.map((i) => i.semitones))) ||
+    inKey(MAJOR_SCALE_SEMITONES)
+  )
+}
+
+// A note nobody wrote down as a degree of a key, by its usual name there.
+export function usualDegree(
+  note: PitchClass,
+  key: PitchClass,
+  mode: Mode,
+): ChordInterval {
+  const semitones = pitchClass(note - key)
+  const degree =
+    ownDegree(semitones, key, mode) || (OUTSIDE_DEGREES[semitones] ?? 1)
+  return { semitones, degree }
+}
+
 // A written note as a degree of a key, progressionInKey's other way round. A
 // note of the key gets its degree however it was written (G♯ in C minor is ♭6);
 // any other keeps its letter, so F♯ in C is ♯4 and G♭ is ♭5.
@@ -279,11 +301,7 @@ export function degreeInKey(
   mode: Mode,
 ): ChordInterval {
   const semitones = pitchClass(note.pc - key)
-  const inKey = (scale: readonly number[]) => scale.indexOf(semitones) + 1
-  const own =
-    (mode === 'minor' &&
-      inKey(minorScale(key).type.intervals.map((i) => i.semitones))) ||
-    inKey(MAJOR_SCALE_SEMITONES)
+  const own = ownDegree(semitones, key, mode)
   if (own > 0) return { semitones, degree: own }
   const tonic = keyTonic(key, mode)
   const steps = LETTERS.indexOf(note.letter) - LETTERS.indexOf(tonic.letter)
