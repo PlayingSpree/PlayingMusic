@@ -6,10 +6,13 @@ import {
   PROGRESSIONS,
   progressionInKey,
   SONGS,
+  tuneInKey,
   type NamedChord,
+  type OwnProgression,
   type PitchClass,
   type Progression,
   type Song,
+  type TuneNote,
 } from '../../theory'
 import type { CourseChord } from './chords'
 import type { ChordLesson, Lesson, RhythmLesson } from './lessons'
@@ -20,22 +23,32 @@ import {
   watchedLessons,
   type CourseRecord,
 } from './progress'
+import { dueLessons } from './reviews'
+import { msPerCount, startTempo } from './tempos'
 
-// What Start plays (PIANO.md §6.11): the lesson in hand, and a progression to
-// play it over, made only of what the player has watched.
+// What Start plays (PIANO.md §6.11): the new lesson, the ones due for review, and
+// a progression to play, made only of what the player has watched.
 
 export interface Piece {
   id: string
   name: string
   key: string // 'C', 'Am'
   bars: readonly (readonly CourseChord[])[]
+  isSong: boolean // somebody's, or the player's own
+  tune?: readonly TuneNote[] // counted from the first bar
+}
+
+export interface SittingPart {
+  kind: 'new' | 'review' | 'play'
+  lesson: Lesson
+  rhythm: RhythmId
+  piece: Piece // what a new lesson leads to, too
 }
 
 export interface Sitting {
-  lesson: Lesson
-  rhythm: RhythmId
-  teach: boolean // New first, then Play
-  piece: Piece
+  parts: readonly SittingPart[]
+  minutes: number // 0 for one lesson alone, which is as long as it takes
+  newMinutes: number // the most the new lesson gets
 }
 
 // Every rhythm is learned on these four, so they count as known from the first
@@ -51,7 +64,7 @@ export const PLAY_BARS = 16
 const nameOf = ({ root, chord, added }: CourseChord) =>
   `${root.pc}:${chord.type.id}${added ? '+' : ''}`
 
-function chordTest(watched: readonly Lesson[]): (c: CourseChord) => boolean {
+function chordsOf(watched: readonly Lesson[]) {
   const names = new Set(FIRST_CHORDS.map(nameOf))
   let slashes = false
   for (const lesson of watched) {
@@ -61,7 +74,11 @@ function chordTest(watched: readonly Lesson[]): (c: CourseChord) => boolean {
       else names.add(nameOf(chord))
     }
   }
-  return (chord) => names.has(nameOf(chord)) && (slashes || !isSlash(chord))
+  return {
+    slashes,
+    knows: (chord: CourseChord) =>
+      names.has(nameOf(chord)) && (slashes || !isSlash(chord)),
+  }
 }
 
 const isSlash = ({ bass, root }: NamedChord) => bass.pc !== root.pc
@@ -99,11 +116,17 @@ function dress(
   return own ? { ...own, root: chord.root, bass: chord.bass } : chord
 }
 
-const isSong = (source: Progression | Song): source is Song => 'meter' in source
+type Source = Progression | Song | OwnProgression
+
+const isSong = (source: Source): source is Song => 'meter' in source
+
+// The player's own. It has the key it was written in, but no meter.
+const isOwnSong = (source: Source): source is OwnProgression =>
+  'key' in source && !isSong(source)
 
 // Whether the rhythm can carry it: a song only in its own meter, and chords that
 // share a bar only on whole counts.
-function carries(rhythm: Rhythm, source: Progression | Song): boolean {
+function carries(rhythm: Rhythm, source: Source): boolean {
   const { counts, unit } = rhythm.meter
   if (isSong(source)) {
     const { meter } = source
@@ -115,59 +138,94 @@ function carries(rhythm: Rhythm, source: Progression | Song): boolean {
   )
 }
 
-// A plain progression goes round until it is long enough, each chord for as many
-// bars as the rhythm takes.
-function toLength(
-  bars: readonly (readonly CourseChord[])[],
+// A progression goes round until it is long enough. In a plain one each chord
+// lasts for as many bars as the rhythm takes; a song has bars of its own.
+const roundsOf = (bars: number) => Math.max(1, Math.round(PLAY_BARS / bars))
+
+function repeat<T>(list: readonly T[], times: number): T[] {
+  return Array.from({ length: times }, () => list).flat()
+}
+
+function pieceOf(
+  source: Source,
+  key: PitchClass,
+  written: readonly (readonly CourseChord[])[],
   rhythm: Rhythm,
-  song: boolean,
-) {
-  const each = song ? 1 : rhythm.bars
-  const long = bars.flatMap((bar) => Array.from({ length: each }, () => bar))
-  const rounds = Math.max(1, Math.round(PLAY_BARS / long.length))
-  return Array.from({ length: rounds }, () => long).flat()
+): Piece {
+  const song = isSong(source)
+  const whole = song || isOwnSong(source)
+  const bars = written.flatMap((bar) => repeat([bar], whole ? 1 : rhythm.bars))
+  const rounds = roundsOf(bars.length)
+  const tonic = formatSpelling(keyTonic(key, source.mode))
+  const tune = song ? tuneInKey(source, key) : []
+  // Its last note stops for the pickup of the next round.
+  const nextTune =
+    song && bars.length * source.meter.counts + (tune[0]?.start ?? 0)
+  const lengthOf = ({ start, length }: TuneNote, round: number) =>
+    nextTune && round < rounds - 1 ? Math.min(length, nextTune - start) : length
+  return {
+    id: source.id,
+    name: source.name,
+    key: source.mode === 'minor' ? `${tonic}m` : tonic,
+    bars: repeat(bars, rounds),
+    isSong: whole,
+    ...(song &&
+      tune.length > 0 && {
+        tune: Array.from({ length: rounds }, (_, round) =>
+          tune.map((note) => ({
+            ...note,
+            start: note.start + round * bars.length * source.meter.counts,
+            length: lengthOf(note, round),
+          })),
+        ).flat(),
+      }),
+  }
 }
 
 export function piecesFor(
   rhythmId: RhythmId,
   watched: readonly Lesson[],
   focus: ChordLesson | null,
+  own: readonly OwnProgression[] = [],
 ): Piece[] {
   const rhythm = getRhythm(rhythmId)
-  const knows = chordTest(focus ? [...watched, focus] : watched)
-  const ownNames = new Set(focus?.chords.map(nameOf))
+  const { knows, slashes } = chordsOf(focus ? [...watched, focus] : watched)
+  const focusNames = new Set(focus?.chords.map(nameOf))
   const slashFocus = focus?.chords.every(isSlash) === true
-  const isOwn = (chord: CourseChord) =>
-    slashFocus ? isSlash(chord) : ownNames.has(nameOf(chord))
-  const found: { piece: Piece; own: number }[] = []
-  for (const source of [...PROGRESSIONS, ...SONGS]) {
+  const isFocus = (chord: CourseChord) =>
+    slashFocus ? isSlash(chord) : focusNames.has(nameOf(chord))
+  const found: { piece: Piece; focused: number }[] = []
+  for (const source of [...PROGRESSIONS, ...SONGS, ...own]) {
     if (!carries(rhythm, source)) continue
-    for (const key of ALL_PITCH_CLASSES) {
-      const plain: CourseChord[][] = progressionInKey(source, key)
-      const bars =
-        focus && !isSong(source)
-          ? plain.map((bar) => bar.map((chord) => dress(focus, chord, key)))
-          : plain
+    // The player's own in its own key, or the first that has only known chords.
+    const mine = isOwnSong(source)
+    const keys = mine ? [source.key, ...ALL_PITCH_CLASSES] : ALL_PITCH_CLASSES
+    for (const key of keys) {
+      const plain = !mine && !isSong(source)
+      const bars = progressionInKey(source, key).map((bar) =>
+        bar.map((chord): CourseChord => {
+          if (focus && plain) return dress(focus, chord, key)
+          // Until slash chords are watched, one is played over its root.
+          return mine && !slashes ? { ...chord, bass: chord.root } : chord
+        }),
+      )
       const chords = bars.flat()
       if (!chords.every(knows)) continue
-      const tonic = formatSpelling(keyTonic(key, source.mode))
       found.push({
-        piece: {
-          id: source.id,
-          name: source.name,
-          key: source.mode === 'minor' ? `${tonic}m` : tonic,
-          bars: toLength(bars, rhythm, isSong(source)),
-        },
-        own: chords.filter(isOwn).length / chords.length,
+        piece: pieceOf(source, key, bars, rhythm),
+        focused: chords.filter(isFocus).length / chords.length,
       })
+      if (mine) break
     }
   }
   if (focus === null) return found.map(({ piece }) => piece)
   // For a chord lesson, the ones that are mostly about its chords.
-  const most = Math.max(0, ...found.map(({ own }) => own))
+  const most = Math.max(0, ...found.map(({ focused }) => focused))
   return most === 0
     ? []
-    : found.filter(({ own }) => own >= most * 0.75).map(({ piece }) => piece)
+    : found
+        .filter(({ focused }) => focused >= most * 0.75)
+        .map(({ piece }) => piece)
 }
 
 export type Rng = () => number
@@ -180,10 +238,10 @@ const pick = <T>(list: readonly T[], random: Rng): T | undefined =>
 function pickPiece(
   pieces: readonly Piece[],
   random: Rng,
-  notId: string | null,
+  not: ReadonlySet<string | undefined>,
 ): Piece | undefined {
   const ids = [...new Set(pieces.map(({ id }) => id))]
-  const others = ids.filter((id) => id !== notId)
+  const others = ids.filter((id) => !not.has(id))
   const id = pick(others.length > 0 ? others : ids, random)
   return pick(
     pieces.filter((piece) => piece.id === id),
@@ -194,8 +252,8 @@ function pickPiece(
 const isRhythm = (lesson: Lesson): lesson is RhythmLesson =>
   lesson.kind === 'rhythm'
 
-// The rhythms new chords can go into, out of the lessons before theirs: solid
-// ones first, then the latest.
+// The rhythms chords can go into, out of the lessons before theirs: solid ones
+// first, then the latest.
 function rhythmsForChords(record: CourseRecord, own: Lesson): RhythmId[] {
   const watched = OPEN_LESSONS.slice(0, OPEN_LESSONS.indexOf(own))
     .filter(isRhythm)
@@ -207,39 +265,131 @@ function rhythmsForChords(record: CourseRecord, own: Lesson): RhythmId[] {
 
 export interface SittingOptions {
   random: Rng
-  // One lesson picked by the player, and which version of its rhythm.
-  only?: { lesson: Lesson; rhythm?: RhythmId }
-  // The progression played last, not to be dealt again at once.
-  notId?: string | null
+  today: string
+  minutes: number // the daily goal
+  // Progressions the player wrote.
+  own?: readonly OwnProgression[]
 }
 
-export function planSitting(
+// A lesson and something to play it on: not what it was played on last, nor what
+// this sitting has already. Play takes a song every other time, where one fits:
+// there are far fewer of them.
+function deal(
   record: CourseRecord,
-  { random, only, notId = null }: SittingOptions,
-): Sitting | null {
+  kind: SittingPart['kind'],
+  lesson: Lesson,
+  { random, own }: Pick<SittingOptions, 'random' | 'own'>,
+  { version, not = [] }: { version?: RhythmId; not?: readonly string[] } = {},
+): SittingPart | null {
+  if (lesson.kind === 'circle') return null
   const watched = watchedLessons(record)
-  const lesson = only?.lesson ?? lessonInHand(record, watched, random)
-  if (lesson === undefined || lesson.kind === 'circle') return null
-  const teach = only !== undefined || record.fresh.includes(lesson.id)
   const rhythms =
     lesson.kind === 'rhythm'
-      ? [only?.rhythm ?? lesson.rhythm]
+      ? [version ?? lesson.rhythm]
       : rhythmsForChords(record, lesson)
   const focus = lesson.kind === 'chords' ? lesson : null
+  const taken = new Set([...not, record.reviews[lesson.id]?.piece])
   for (const rhythm of rhythms) {
-    const piece = pickPiece(piecesFor(rhythm, watched, focus), random, notId)
-    if (piece) return { lesson, rhythm, teach, piece }
+    const all = piecesFor(rhythm, watched, focus, own)
+    const songs = all.filter(({ id, isSong }) => isSong && !taken.has(id))
+    const aSong = kind === 'play' && songs.length > 0 && random() < 0.5
+    const piece = pickPiece(aSong ? songs : all, random, taken)
+    if (piece) return { kind, lesson, rhythm, piece }
   }
   return null
 }
 
+const tempoIn = ({ tempos }: CourseRecord, rhythm: RhythmId) =>
+  tempos[rhythm] ?? startTempo(rhythm)
+
+// How long the whole of it takes, with the bar that counts in.
+export function minutesOf(
+  record: CourseRecord,
+  { rhythm, piece }: SittingPart,
+): number {
+  const { meter } = getRhythm(rhythm)
+  const countMs = msPerCount(meter, tempoIn(record, rhythm))
+  return ((piece.bars.length + 1) * meter.counts * countMs) / 60_000
+}
+
+// A new lesson gets half of the sitting, but no less than this.
+export const LEAST_NEW_MINUTES = 2
+// Play is played again after the change that held it back.
+const PLAY_ROUNDS = 2
+
+export function planSitting(
+  record: CourseRecord,
+  options: SittingOptions,
+): Sitting | null {
+  const { random, today, minutes } = options
+  const lesson = lessonInHand(record, random)
+  if (lesson === undefined) return null
+  const play = deal(record, 'play', lesson, options)
+  if (play === null) return null
+  const isNew = record.fresh.includes(lesson.id)
+  const newMinutes = Math.max(LEAST_NEW_MINUTES, minutes / 2)
+  const reviews: SittingPart[] = []
+  let left =
+    minutes - (isNew ? newMinutes : 0) - PLAY_ROUNDS * minutesOf(record, play)
+  for (const due of dueLessons(record, today)) {
+    if (due.id === lesson.id) continue
+    const not = [play, ...reviews].map(({ piece }) => piece.id)
+    const review = deal(record, 'review', due, options, { not })
+    if (review === null) continue
+    left -= minutesOf(record, review)
+    // Always one, or a short goal would never get to any.
+    if (left < 0 && reviews.length > 0) break
+    reviews.push(review)
+  }
+  return {
+    parts: [
+      ...(isNew ? [{ ...play, kind: 'new' as const }] : []),
+      ...reviews,
+      play,
+    ],
+    minutes,
+    newMinutes,
+  }
+}
+
+// One lesson picked by the player, and which version of its rhythm.
+export function planLesson(
+  record: CourseRecord,
+  lesson: Lesson,
+  options: Pick<SittingOptions, 'random' | 'own'>,
+  version?: RhythmId,
+): Sitting | null {
+  const play = deal(record, 'play', lesson, options, {
+    ...(version && { version }),
+  })
+  return (
+    play && {
+      parts: [{ ...play, kind: 'new' }, play],
+      minutes: 0,
+      newMinutes: Infinity,
+    }
+  )
+}
+
+// Another one to play, while there is time: any lesson but the last one's.
+export function anotherPlay(
+  record: CourseRecord,
+  played: readonly SittingPart[],
+  options: Pick<SittingOptions, 'random' | 'own'>,
+): SittingPart | null {
+  const learnt = watchedLessons(record).filter(
+    ({ id }) => !record.fresh.includes(id),
+  )
+  const others = learnt.filter(({ id }) => id !== played.at(-1)?.lesson.id)
+  const lesson = pick(others.length > 0 ? others : learnt, options.random)
+  const not = played.map(({ piece }) => piece.id)
+  return lesson ? deal(record, 'play', lesson, options, { not }) : null
+}
+
 // The first new one. With nothing new, the latest that isn't solid yet, and
 // once all are, any of them.
-function lessonInHand(
-  record: CourseRecord,
-  watched: readonly Lesson[],
-  random: Rng,
-): Lesson | undefined {
+function lessonInHand(record: CourseRecord, random: Rng): Lesson | undefined {
+  const watched = watchedLessons(record)
   return (
     watched.find(({ id }) => record.fresh.includes(id)) ??
     watched.findLast(({ id }) => !isSolid(record, id)) ??

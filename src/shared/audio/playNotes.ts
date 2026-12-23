@@ -1,6 +1,6 @@
 // The app-wide note player at the shared Note volume (DESIGN.md §2): Ear's
-// hidden chords, Reading's and Pieces' Listen, the hand Pieces leaves out, and
-// the volume's own test.
+// hidden chords, Reading's and Pieces' Listen, the hand Pieces leaves out, the
+// hand and tune Course plays along with, and the volume's own test.
 // Melodies plays through its Sound interface, at the same volume.
 
 import { appStore } from '../appStore'

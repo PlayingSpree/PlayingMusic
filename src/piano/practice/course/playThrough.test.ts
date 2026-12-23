@@ -52,6 +52,36 @@ describe('a whole play', () => {
   })
 })
 
+describe('help in a play', () => {
+  it('is needed after two slipped bars in a row, and stays', () => {
+    expect(playAll([3, 5]).needsGrid).toBe(false)
+    expect(playAll([3, 4]).needsGrid).toBe(true)
+  })
+
+  it('knows whether anybody played', () => {
+    const play = new PlayThrough('straight-beat', bars, 90, 0)
+    expect(play.touched).toBe(false)
+    play.press(30, 10)
+    expect(play.touched).toBe(true)
+  })
+})
+
+describe('the tune', () => {
+  it('sounds in time with the bars, its pickup in the count', () => {
+    const play = new PlayThrough('straight-beat', bars, 60, 1000, [
+      { start: -1, length: 1, midi: 67 },
+      { start: 0, length: 2, midi: 72 },
+    ])
+    const notes = play.run
+      .soundsUntil(Infinity)
+      .filter(({ kind }) => kind === 'note')
+    expect(notes).toEqual([
+      { kind: 'note', at: 4000, midi: 67, lengthMs: 950, tune: true },
+      { kind: 'note', at: 5000, midi: 72, lengthMs: 1900, tune: true },
+    ])
+  })
+})
+
 describe('the score', () => {
   const score = (clean: number, beatsPerMinute = 90): PlayScore => ({
     clean,
@@ -74,5 +104,15 @@ describe('the score', () => {
     expect(nextTempo(score(10, 70), 'straight-beat')).toBe(70)
     expect(nextTempo(score(3, 70), 'straight-beat')).toBe(65)
     expect(nextTempo(score(3, 60), 'straight-beat')).toBe(60)
+  })
+
+  it('goes half the way up in a review', () => {
+    const next = (clean: number, tempo: number) =>
+      nextTempo(score(clean, tempo), 'oom-pah', { review: true })
+    expect(next(16, 60)).toBe(85)
+    expect(next(16, 85)).toBe(100)
+    expect(next(16, 110)).toBe(112)
+    expect(next(16, 112)).toBe(112)
+    expect(next(3, 85)).toBe(80)
   })
 })

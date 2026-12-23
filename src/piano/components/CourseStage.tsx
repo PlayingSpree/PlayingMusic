@@ -1,9 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { allDays, useApp } from '../../shared/appStore'
-import { computeStreak, localDateKey, minutesOn } from '../../shared/days'
-import { cx } from '../../shared/ui/cx'
-import { RaisedButton } from '../../shared/ui/ui'
 import {
+  computeStreak,
+  daysBetween,
+  localDateKey,
+  minutesOn,
+} from '../../shared/days'
+import { cx } from '../../shared/ui/cx'
+import { RaisedButton, Toggle } from '../../shared/ui/ui'
+import {
+  CLEAN_PASSES,
   cleanNeeded,
   courseChordLabel,
   DAYS_FOR_SOLID,
@@ -13,16 +19,18 @@ import {
   rightHandNotes,
   TARGET_TEMPO,
   type CourseChord,
+  type Slip,
 } from '../practice/course'
 import {
   courseStore,
   useCourse,
+  type Before,
   type CourseSession,
 } from '../store/courseStore'
 import { useMidi } from '../store/midiStore'
 import { BeatGrid, GridLegend } from './BeatGrid'
 import { ChordKeys } from './ChordKeys'
-import { lessonLabel, slipText, tempoLabel } from './courseText'
+import { heldBackText, lessonLabel, slipText, tempoLabel } from './courseText'
 import { goalLine } from './goalLine'
 
 // Well within what the store gives the audio device ahead.
@@ -30,12 +38,16 @@ const MUSIC_MS = 40
 
 type Of<P extends CourseSession['phase']> = Extract<CourseSession, { phase: P }>
 
+const PART_NAMES = { new: 'New', review: 'Review', play: 'Play' } as const
+
 // Course's Stage (PIANO.md §6.11): new chords one by one, a rhythm hand by hand,
-// then the chart of a whole progression and how many bars of it were clean.
+// then charts of whole progressions, how many bars of the last were clean and the
+// change that held it back.
 export function CourseStage({ onEnd }: { onEnd: () => void }) {
   const session = useCourse((s) => s.session)
   const phase = session?.phase
-  const running = phase === 'learning' || phase === 'playing'
+  // The music, or a screen that goes on by itself.
+  const running = phase !== undefined && phase !== 'chords'
   useEffect(() => {
     if (!running) return
     let frame = requestAnimationFrame(function run() {
@@ -47,24 +59,31 @@ export function CourseStage({ onEnd }: { onEnd: () => void }) {
     const timer = setInterval(() => {
       if (!document.hidden) courseStore.getState().tick()
     }, MUSIC_MS)
+    const onHide = () => {
+      if (document.hidden) courseStore.getState().hush()
+    }
+    document.addEventListener('visibilitychange', onHide)
     return () => {
+      document.removeEventListener('visibilitychange', onHide)
       cancelAnimationFrame(frame)
       clearInterval(timer)
     }
   }, [running])
 
   if (session === null) return null
-  const { sitting } = session
-  const teaching = session.phase === 'chords' || session.phase === 'learning'
+  const { part, review } = session
   return (
     <main className="flex min-h-screen flex-col bg-surface text-ink">
       <header className="flex items-center gap-3 px-4 py-4 sm:px-6">
         <span className="min-w-0 flex-1 truncate font-semibold text-ink-soft">
-          <b className="text-ink">{teaching ? 'New' : 'Play'}</b> ·{' '}
-          {lessonLabel(sitting)}
+          <b className="text-ink">
+            {PART_NAMES[part.kind]}
+            {review && review.of > 1 && ` ${review.number} of ${review.of}`}
+          </b>{' '}
+          · {lessonLabel(part)}
         </span>
         <span className="flex-none font-semibold tabular-nums text-ink-soft">
-          {tempoLabel(sitting.rhythm, session.beatsPerMinute)}
+          {tempoLabel(part.rhythm, session.beatsPerMinute)}
         </span>
         <RaisedButton variant="outline" size="sm" onClick={onEnd}>
           End
@@ -75,17 +94,18 @@ export function CourseStage({ onEnd }: { onEnd: () => void }) {
         {session.phase === 'learning' && <Learning session={session} />}
         {session.phase === 'ready' && <Ready session={session} />}
         {session.phase === 'playing' && <Playing session={session} />}
+        {session.phase === 'change' && <Change session={session} />}
         {session.phase === 'done' && <Done session={session} onHome={onEnd} />}
       </div>
     </main>
   )
 }
 
-function PlayNow() {
-  const playNow = useCourse((s) => s.playNow)
+function GoOn({ children }: { children: string }) {
+  const goOn = useCourse((s) => s.goOn)
   return (
-    <RaisedButton variant="outline" size="sm" onClick={playNow}>
-      Skip to Play ▶
+    <RaisedButton variant="outline" size="sm" onClick={goOn}>
+      {children} ▶
     </RaisedButton>
   )
 }
@@ -124,7 +144,7 @@ function NewChords({ session }: { session: Of<'chords'> }) {
           'Play both hands together. Any inversion is right, and any octave.'
         )}
       </p>
-      <PlayNow />
+      <GoOn>Go on</GoOn>
     </>
   )
 }
@@ -180,10 +200,21 @@ function Learning({ session }: { session: Of<'learning'> }) {
             `Coming up: ${comingText(bar, coming)}`
           )}
         </span>
-        <LastBar lastBar={lastBar} />
+        {lastBar !== null && lastBar.part !== 'none' && (
+          <LastBar
+            clean={
+              lastBar.part === 'right'
+                ? lastBar.verdict.right
+                : lastBar.verdict.both
+            }
+            slips={lastBar.verdict.slips.filter(
+              ({ hand }) => lastBar.part === 'both' || hand !== 'lh',
+            )}
+          />
+        )}
       </div>
       {chord && <Keys chord={chord} />}
-      <PlayNow />
+      <GoOn>Go on</GoOn>
     </>
   )
 }
@@ -202,7 +233,15 @@ function comingText(
 }
 
 // Clean bars in a row, out of what the step takes.
-function Pips({ clean, needed }: { clean: number; needed: number }) {
+function Pips({
+  clean,
+  needed,
+  of = 'clean bars',
+}: {
+  clean: number
+  needed: number
+  of?: string
+}) {
   const full = Math.min(clean, needed)
   return (
     <>
@@ -217,22 +256,17 @@ function Pips({ clean, needed }: { clean: number; needed: number }) {
           />
         ))}
       </span>
-      {full} of {needed} clean bars
+      {full} of {needed} {of}
     </>
   )
 }
 
 const MOST_SLIPS = 2
 
-function LastBar({ lastBar }: { lastBar: Of<'learning'>['lastBar'] }) {
-  if (lastBar === null || lastBar.part === 'none') return null
-  const { verdict, part } = lastBar
-  if (part === 'right' ? verdict.right : verdict.both) {
+function LastBar({ clean, slips }: { clean: boolean; slips: readonly Slip[] }) {
+  if (clean) {
     return <span className="text-primary-light">✓ Last bar clean</span>
   }
-  const slips = verdict.slips.filter(
-    ({ hand }) => part === 'both' || hand !== 'lh',
-  )
   const more = slips.length - MOST_SLIPS
   return (
     <span className="text-danger">
@@ -249,7 +283,7 @@ function PieceTitle({
   session: CourseSession
   children?: ReactNode
 }) {
-  const { piece, rhythm } = session.sitting
+  const { piece, rhythm } = session.part
   return (
     <div className="flex w-full items-end justify-between gap-4">
       <div>
@@ -257,32 +291,77 @@ function PieceTitle({
           {piece.name} in {piece.key}
         </h1>
         <p className="text-ink-soft">{getRhythm(rhythm).name}</p>
+        {piece.tune && <Tune />}
       </div>
       {children}
     </div>
   )
 }
 
+function Tune() {
+  const on = useCourse((s) => s.record.tune)
+  const setTune = useCourse((s) => s.setTune)
+  return (
+    <span className="mt-2 flex items-center gap-2.5 font-semibold">
+      <Toggle aria-label="Tune" checked={on} onChange={setTune} />
+      {on ? 'Tune, played by the app' : 'Tune off'}
+    </span>
+  )
+}
+
 function Ready({ session }: { session: Of<'ready'> }) {
-  const countIn = useCourse((s) => s.countIn)
-  const { bars } = session.sitting.piece
+  const goOn = useCourse((s) => s.goOn)
+  const { part, before, goesOnIn } = session
+  const review = part.kind === 'review'
   return (
     <>
+      {before && <WhatWas before={before} />}
       <PieceTitle session={session} />
-      <Chart bars={bars} at={null} results={[]} />
+      <Chart bars={part.piece.bars} at={null} results={[]} />
       <p className="text-center text-ink-soft">
-        Any key starts the count, one bar, and then it doesn’t stop. If you
-        slip, join back in anywhere.
+        {goesOnIn === null
+          ? 'Any key starts the count.'
+          : `Counts itself in after ${goesOnIn} s, or any key does.`}{' '}
+        {review
+          ? 'From memory: two slipped bars bring the beat back.'
+          : 'If you slip, join back in anywhere.'}
       </p>
-      <RaisedButton variant="primary" size="lg" onClick={countIn}>
+      <RaisedButton variant="primary" size="lg" onClick={goOn}>
         Start ▶
       </RaisedButton>
     </>
   )
 }
 
+// What the part before came to.
+function beforeText(before: Before, today: string): string {
+  if (before.kind === 'quiet') {
+    return 'No keys for the last four bars, so that one doesn’t count.'
+  }
+  const { name } = before
+  if (before.kind !== 'reviewed') {
+    return before.kind === 'learned'
+      ? `✓ ${name} is learned.`
+      : `Enough new for today. ${name} goes on next time.`
+  }
+  const { clean, bars } = before.score
+  const days = daysBetween(today, before.due)
+  const back = days <= 1 ? 'tomorrow' : `in ${days} days`
+  const title = before.solid ? `★ ${name} is solid` : name
+  return `${title}: ${clean} of ${bars} bars clean. Back ${back}.`
+}
+
+function WhatWas({ before }: { before: Before }) {
+  const today = useCourse((s) => s.today)
+  return (
+    <p role="status" className="text-center font-semibold text-info-light">
+      {beforeText(before, today)}
+    </p>
+  )
+}
+
 function Playing({ session }: { session: Of<'playing'> }) {
-  const { bar, count, results, sitting } = session
+  const { bar, count, results, part, grid } = session
   return (
     <>
       <PieceTitle session={session}>
@@ -297,15 +376,71 @@ function Playing({ session }: { session: Of<'playing'> }) {
           {count < 0 ? '' : count + 1}
         </span>
       </PieceTitle>
-      <Chart bars={sitting.piece.bars} at={bar} results={results} />
-      <p role="status" className="min-h-6 text-ink-soft">
-        {bar < 0 && 'One bar to count in.'}
-      </p>
+      <Chart bars={part.piece.bars} at={bar} results={results} />
+      {/* A review keeps the room for the grid, or the chart would jump. */}
+      <div className={cx('w-full', part.kind === 'review' && 'min-h-[204px]')}>
+        {grid === null ? (
+          <p role="status" className="min-h-6 text-center text-ink-soft">
+            {bar < 0 && 'One bar to count in.'}
+          </p>
+        ) : (
+          <BeatGrid position={grid} />
+        )}
+      </div>
     </>
   )
 }
 
-// The chords, four bars to a line, as on a chart.
+function Change({ session }: { session: Of<'change'> }) {
+  const { change, clean, position, next, lastBar } = session
+  const [from, to] = [change.from, change.to].map(courseChordLabel)
+  const chord = position.bar.chords[0]
+  const now = chord && courseChordLabel(chord)
+  const after = next?.chords[0]
+  const then = after && courseChordLabel(after)
+  return (
+    <>
+      <div className="flex w-full items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+            {from} ⇄ {to}
+          </h1>
+          <p className="text-ink-soft">
+            Round and round, until it is clean {CLEAN_PASSES} times running.
+          </p>
+        </div>
+        <div className="text-right">
+          <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {now}
+          </span>
+          <p className="min-h-6 text-ink-soft">
+            {then !== undefined && then !== now && `next ${then}`}
+          </p>
+        </div>
+      </div>
+      <BeatGrid position={position} />
+      <div
+        role="status"
+        className="flex min-h-[76px] w-full flex-col items-center gap-1 text-center"
+      >
+        <span className="font-extrabold text-ink-soft">
+          <Pips clean={clean} needed={CLEAN_PASSES} of="times clean" />
+        </span>
+        {lastBar?.asks && (
+          <LastBar clean={lastBar.both} slips={lastBar.slips} />
+        )}
+      </div>
+      {chord && <Keys chord={chord} />}
+      <GoOn>Back to the song</GoOn>
+    </>
+  )
+}
+
+const BARS_IN_LINE = 4
+const LINES_SHOWN = 4
+
+// The chords, four bars to a line, as on a chart. While it plays only a few lines
+// of a long one are up: the one before, the one being played and what follows.
 function Chart({
   bars,
   at,
@@ -315,9 +450,18 @@ function Chart({
   at: number | null
   results: readonly (boolean | null)[]
 }) {
+  const lines = Math.ceil(bars.length / BARS_IN_LINE)
+  const line = Math.floor(Math.max(0, at ?? 0) / BARS_IN_LINE)
+  const top = Math.max(0, Math.min(line - 1, lines - LINES_SHOWN))
+  const first = at === null ? 0 : top * BARS_IN_LINE
+  const last = at === null ? bars.length : first + LINES_SHOWN * BARS_IN_LINE
   return (
-    <ol className="grid w-full grid-cols-4 gap-1.5 sm:gap-2.5">
+    <ol
+      start={first + 1}
+      className="grid w-full grid-cols-4 gap-1.5 sm:gap-2.5"
+    >
       {bars.map((chords, i) => {
+        if (i < first || i >= last) return null
         const result = results[i] ?? null
         const here = i === at
         return (
@@ -325,9 +469,10 @@ function Chart({
             key={i}
             aria-current={here || undefined}
             className={cx(
-              'relative flex h-16 items-center justify-around rounded-xl border-2 px-1 font-extrabold sm:h-20',
+              'relative flex h-16 flex-wrap content-center items-center justify-around rounded-xl border-2 px-1 font-extrabold sm:h-20',
+              // Long names go under one another on a phone.
               chords.length > 1
-                ? 'text-base sm:text-2xl'
+                ? 'gap-x-1 text-base leading-tight sm:text-2xl'
                 : 'text-xl sm:text-3xl',
               here
                 ? 'border-ink bg-ink text-surface'
@@ -365,14 +510,15 @@ function Done({
   onHome: () => void
 }) {
   const onceMore = useCourse((s) => s.onceMore)
+  const goOn = useCourse((s) => s.goOn)
   const goalMinutes = useApp((s) => s.goalMinutes)
   const [days] = useState(allDays)
   const [todayKey] = useState(() => localDateKey(new Date()))
-  const { score, results, sitting } = session
+  const { score, results, part, heldBack, upNext, goesOnIn } = session
   return (
     <>
       <PieceTitle session={session} />
-      <Chart bars={sitting.piece.bars} at={null} results={results} />
+      <Chart bars={part.piece.bars} at={null} results={results} />
       <div
         role="status"
         className="flex flex-col items-center gap-1 text-center"
@@ -380,7 +526,20 @@ function Done({
         <span className="text-3xl font-extrabold tracking-tight sm:text-4xl">
           {score.clean} of {score.bars} bars clean
         </span>
-        <NextStep session={session} />
+        {heldBack ? (
+          <>
+            <span className="text-lg">
+              The change to <b>{courseChordLabel(heldBack.to)}</b> held you
+              back: {heldBackText(heldBack)}.
+            </span>
+            <b className="text-lg text-info-light">
+              Any key practices {courseChordLabel(heldBack.from)} ⇄{' '}
+              {courseChordLabel(heldBack.to)}, then the song again.
+            </b>
+          </>
+        ) : (
+          <NextStep session={session} />
+        )}
         <span className="text-ink-muted">
           {goalLine(
             minutesOn(days, todayKey),
@@ -389,10 +548,30 @@ function Done({
           )}
         </span>
       </div>
+      {upNext && goesOnIn !== null && (
+        <p className="text-center text-ink-soft">
+          Next, in {goesOnIn} s: {upNext.piece.name} in {upNext.piece.key}
+          {heldBack ? '.' : ', or any key goes on.'}
+        </p>
+      )}
       <div className="flex flex-wrap justify-center gap-3">
-        <RaisedButton variant="primary" size="lg" onClick={onceMore}>
-          Once more ▶
-        </RaisedButton>
+        {upNext ? (
+          <RaisedButton
+            variant={heldBack ? 'outline' : 'primary'}
+            size="lg"
+            onClick={goOn}
+          >
+            Next ▶
+          </RaisedButton>
+        ) : (
+          <RaisedButton
+            variant={heldBack ? 'outline' : 'primary'}
+            size="lg"
+            onClick={onceMore}
+          >
+            Once more ▶
+          </RaisedButton>
+        )}
         <RaisedButton variant="outline" size="lg" onClick={onHome}>
           Home
         </RaisedButton>
@@ -403,8 +582,8 @@ function Done({
 
 function NextStep({ session }: { session: Of<'done'> }) {
   const record = useCourse((s) => s.record)
-  const { sitting, score, nextTempo, upToSpeed } = session
-  const { lesson, rhythm } = sitting
+  const { part, score, nextTempo, upToSpeed } = session
+  const { lesson, rhythm } = part
   const target = TARGET_TEMPO[rhythm]
   const days = record.solidDays[lesson.id]?.length ?? 0
   const text = (() => {

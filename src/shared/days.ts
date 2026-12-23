@@ -34,6 +34,17 @@ export function previousDateKey(key: string): string {
   return localDateKey(date)
 }
 
+export function addDays(key: string, days: number): string {
+  const date = parseDateKey(key)
+  date.setDate(date.getDate() + days)
+  return localDateKey(date)
+}
+
+export function daysBetween(from: string, to: string): number {
+  const ms = parseDateKey(to).getTime() - parseDateKey(from).getTime()
+  return Math.round(ms / 86_400_000)
+}
+
 // The last `count` day keys ending at `todayKey`, oldest first.
 export function lastDateKeys(todayKey: string, count: number): string[] {
   const keys: string[] = []

@@ -1,16 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { daysBetween } from '../../shared/days'
 import { cx } from '../../shared/ui/cx'
 import { Card, Chip, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import {
   courseChordLabel,
   DAYS_FOR_SOLID,
+  dueOn,
   getRhythm,
   isSolid,
+  isDue,
   isWatched,
   nextLesson,
   OPEN_LESSONS,
   startTempo,
   TARGET_TEMPO,
+  type CourseRecord,
   type Lesson,
   type RhythmId,
   type RhythmLesson,
@@ -23,6 +27,8 @@ import { pageLabel, tempoLabel } from './courseText'
 // lessons in the course's order with how each one stands.
 export function CourseHome({ onOpen }: { onOpen: () => void }) {
   const plan = useCourse((s) => s.plan)
+  // The goal or the day may be another since it was planned.
+  useEffect(() => courseStore.getState().refresh(), [])
   const start = () => {
     courseStore.getState().start()
     onOpen()
@@ -44,51 +50,76 @@ export function CourseHome({ onOpen }: { onOpen: () => void }) {
           </span>
         </Card>
       ) : (
-        <Continue plan={plan} onStart={start} />
+        <Today plan={plan} onStart={start} />
       )}
       <Lessons onPractice={practice} />
     </div>
   )
 }
 
-function Continue({ plan, onStart }: { plan: Sitting; onStart: () => void }) {
+const MOST_NAMED = 4
+
+function reviewNames(names: readonly string[]): string {
+  if (names.length === 0) return 'Nothing is due'
+  if (names.length <= MOST_NAMED) return names.join(', ')
+  const named = names.slice(0, MOST_NAMED - 1)
+  return `${named.join(', ')} and ${names.length - named.length} more`
+}
+
+// The three parts of today's sitting.
+function Today({ plan, onStart }: { plan: Sitting; onStart: () => void }) {
   const tempos = useCourse((s) => s.record.tempos)
-  const { lesson, rhythm, piece, teach } = plan
+  const { parts, minutes } = plan
+  const reviews = parts.filter(({ kind }) => kind === 'review')
+  const fresh = parts.find(({ kind }) => kind === 'new')
+  const play = parts.find(({ kind }) => kind === 'play')
   // The rhythm where it doesn't stand above already, and the tempo where the
   // lesson won't change it first.
-  const about = [
-    (!teach || getRhythm(rhythm).name !== lesson.name) &&
-      getRhythm(rhythm).name,
-    !teach && tempoLabel(rhythm, tempos[rhythm] ?? startTempo(rhythm)),
-  ]
-    .filter(Boolean)
-    .join(', ')
+  const about = play
+    ? [
+        getRhythm(play.rhythm).name !== fresh?.lesson.name &&
+          getRhythm(play.rhythm).name,
+        !fresh &&
+          tempoLabel(
+            play.rhythm,
+            tempos[play.rhythm] ?? startTempo(play.rhythm),
+          ),
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : ''
   return (
     <Card className="flex flex-col gap-3.5 p-5">
-      <SectionLabel>Continue</SectionLabel>
-      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2">
-        {teach && (
+      <SectionLabel>Today, about {minutes} min</SectionLabel>
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5">
+        {fresh && (
           <>
             <dt className="font-semibold text-ink-muted">New</dt>
             <dd className="text-2xl font-extrabold leading-tight">
-              {lesson.name}{' '}
-              <span className="text-[15px] font-semibold text-ink-soft">
-                {pageLabel(lesson)}
+              {fresh.lesson.name}{' '}
+              <span className="whitespace-nowrap text-[15px] font-semibold text-ink-soft">
+                {pageLabel(fresh.lesson)}
               </span>
             </dd>
           </>
         )}
-        <dt className="font-semibold text-ink-muted">Play</dt>
-        <dd>
-          <span
-            className={teach ? 'font-extrabold' : 'text-2xl font-extrabold'}
-          >
-            {piece.name} in {piece.key}
-          </span>{' '}
-          {about !== '' && (
-            <span className="block text-[15px] text-ink-soft">{about}</span>
-          )}
+        <dt className="font-semibold text-ink-muted">Review</dt>
+        <dd className={reviews.length > 0 ? 'font-extrabold' : 'text-ink-soft'}>
+          {reviewNames(reviews.map(({ lesson }) => lesson.name))}
         </dd>
+        {play && (
+          <>
+            <dt className="font-semibold text-ink-muted">Play</dt>
+            <dd>
+              <span className="font-extrabold">
+                {play.piece.name} in {play.piece.key}
+              </span>
+              {about !== '' && (
+                <span className="block text-[15px] text-ink-soft">{about}</span>
+              )}
+            </dd>
+          </>
+        )}
       </dl>
       <RaisedButton
         variant="primary"
@@ -160,6 +191,7 @@ function Standing({ lesson, isNext }: { lesson: Lesson; isNext: boolean }) {
   const watched = isWatched(record, id)
   const solid = isSolid(record, id)
   const here = record.place === id
+  const due = useCourse((s) => isDue(s.record, id, s.today)) && watched
   const [sign, word, color] = here
     ? ['➤', solid ? 'You are here, solid' : 'You are here', 'text-info-light']
     : solid
@@ -187,6 +219,7 @@ function Standing({ lesson, isNext }: { lesson: Lesson; isNext: boolean }) {
       {!isNext && (
         <span className={cx('flex-none text-sm font-semibold', color)}>
           {word}
+          {due && <b className="text-warn">, due</b>}
         </span>
       )}
     </>
@@ -206,6 +239,7 @@ function Details({
   const watch = useCourse((s) => s.watch)
   const unwatch = useCourse((s) => s.unwatch)
   const [version, setVersion] = useState<RhythmId | null>(null)
+  const today = useCourse((s) => s.today)
   const watched = isWatched(record, lesson.id)
   const rhythm = lesson.kind === 'rhythm' ? (version ?? lesson.rhythm) : null
   const days = record.solidDays[lesson.id]?.length ?? 0
@@ -226,6 +260,7 @@ function Details({
               `${tempoLabel(rhythm, record.tempos[rhythm] ?? startTempo(rhythm))} of ${TARGET_TEMPO[rhythm]}. `}
             {days < DAYS_FOR_SOLID &&
               `Solid takes a clean play up to speed on two days: ${days} so far.`}
+            {days >= DAYS_FOR_SOLID && nextReview(record, lesson.id, today)}
           </p>
           <div className="flex flex-wrap gap-2.5">
             <RaisedButton
@@ -257,6 +292,12 @@ function Details({
       )}
     </div>
   )
+}
+
+function nextReview(record: CourseRecord, id: string, today: string): string {
+  if (isDue(record, id, today)) return 'It is due for review.'
+  const days = daysBetween(today, dueOn(record, id))
+  return `Its next review is ${days === 1 ? 'tomorrow' : `in ${days} days`}.`
 }
 
 function Versions({

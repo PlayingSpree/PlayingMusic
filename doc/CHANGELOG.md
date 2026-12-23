@@ -9,6 +9,24 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.22.0 — 2026-12-23 — Course: the planned sitting
+
+- **Course plans the sitting.** Start plays New, then Review, then Play, moving on by itself
+  or on any key, for about as long as the daily goal. Home shows the three parts beforehand.
+  A play whose last four bars had no key doesn't count (PIANO.md §6.11).
+- **Review**: lessons come back from memory, with the beat grid hidden and on another
+  progression. Ones not yet solid come back every day, solid ones after 2 days, then 4, 8
+  and so on, and after a slip tomorrow, then after half the wait. Two slipped bars bring the
+  grid back. The lesson list says which are due.
+- **The change that held you back** is named after Play. Any key loops its two chords until
+  three clean rounds in a row, then the song comes once more. Four bars without a key and it
+  goes back to the song.
+- **Tunes**: on a traditional song the app plays the tune while you play the chords. The
+  switch is remembered.
+- Your own progressions are offered in Course too, with their slash basses and two chords in
+  a bar.
+- A lesson that got solid is no longer new, also when learning it was skipped.
+
 ## 1.21.0 — 2026-12-23 — Pieces: options and repeats
 
 - Pieces, in time: **Speed climbs** makes a loop 5% faster after three clean passes in a row,

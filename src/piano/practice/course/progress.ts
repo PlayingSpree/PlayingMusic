@@ -13,6 +13,17 @@ export interface CourseRecord {
   tempos: Readonly<Partial<Record<RhythmId, number>>>
   // The first days each lesson was played whole, clean and up to speed.
   solidDays: Readonly<Record<string, readonly string[]>>
+  // When each lesson comes back, once it was played (reviews.ts).
+  reviews: Readonly<Record<string, Review>>
+  // Whether the app plays a song's tune.
+  tune: boolean
+}
+
+export interface Review {
+  due: string // a date
+  days: number // how long it was left alone for
+  slipped?: true // it is back for a slip, and is left alone that long after
+  piece?: string // what it was played on last
 }
 
 export const EMPTY_COURSE: CourseRecord = {
@@ -20,6 +31,8 @@ export const EMPTY_COURSE: CourseRecord = {
   fresh: [],
   tempos: {},
   solidDays: {},
+  reviews: {},
+  tune: true,
 }
 
 // One good day can be luck, so solid takes two.

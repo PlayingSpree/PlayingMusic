@@ -26,7 +26,7 @@ interface Span {
   end: number
 }
 
-function sameChord(a: NamedChord, b: NamedChord): boolean {
+export function sameChord(a: NamedChord, b: NamedChord): boolean {
   return (
     a.chord.root === b.chord.root &&
     a.chord.type === b.chord.type &&

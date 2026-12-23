@@ -25,7 +25,13 @@ export interface RunBar {
 
 export type RunSound =
   | { kind: 'click'; at: number; accented: boolean }
-  | { kind: 'note'; at: number; midi: number; lengthMs: number }
+  | {
+      kind: 'note'
+      at: number
+      midi: number
+      lengthMs: number
+      tune?: true // the song's, not one of the hands'
+    }
 
 export interface PlacedBar extends RunBar {
   index: number
@@ -60,7 +66,11 @@ export class BarRun {
       notes: bar.notes,
       ...(bar.freeFrom !== undefined && { freeFrom: bar.freeFrom }),
     })
-    this.sounds.push(...clicks(placed), ...ownNotes(placed))
+    this.addSounds([...clicks(placed), ...ownNotes(placed)])
+  }
+
+  addSounds(sounds: readonly RunSound[]): void {
+    this.sounds.push(...sounds)
     this.sounds.sort((a, b) => a.at - b.at)
   }
 

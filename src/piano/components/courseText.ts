@@ -1,9 +1,10 @@
 import {
   countsPerBeat,
   getRhythm,
+  type HeldBack,
   type Lesson,
   type RhythmId,
-  type Sitting,
+  type SittingPart,
   type Slip,
 } from '../practice/course'
 
@@ -22,7 +23,7 @@ const AFTER: Record<number, string> = { 0: '', 0.25: 'a', 0.5: '&', 0.75: '&a' }
 
 // The lesson, and the rhythm it is practiced in where that has another name: a
 // version picked, or the one new chords go into.
-export function lessonLabel({ lesson, rhythm }: Sitting): string {
+export function lessonLabel({ lesson, rhythm }: SittingPart): string {
   const { name } = getRhythm(rhythm)
   return name === lesson.name ? name : `${lesson.name}, ${name}`
 }
@@ -43,4 +44,19 @@ export function slipText({ kind, hand, count }: Slip): string {
   return kind === 'missed'
     ? `${who}missed ${where}`
     : `${who}${kind} on ${where}`
+}
+
+const SLIPPED: Record<Slip['kind'], string> = {
+  missed: 'missed',
+  wrong: 'wrong key',
+  late: 'late',
+  early: 'early',
+  extra: 'extra note',
+}
+
+// "late 3 of 4 times"
+export function heldBackText({ kind, slips, times }: HeldBack): string {
+  const what = kind === null ? 'slipped' : SLIPPED[kind]
+  if (times === 1) return `${what} the one time it came`
+  return `${what} ${slips} of ${times} times`
 }

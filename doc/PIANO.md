@@ -1790,9 +1790,25 @@ What was played is never thrown away by it. No new lesson starts until its butto
 **The list is section 1 for now**, without its interludes made of single notes, and the
 sections after it. They are in the data and not on the list.
 
-**Start** plays the new lesson and then a progression. With nothing new it plays the
-progression alone, for the latest lesson that isn't solid. A lesson can also be picked from the
-list, and there one of its versions.
+**Start plays a sitting in three parts**, planned beforehand and shown on Home
+(`practice/course/sitting.ts`): **New**, the lesson just watched; **Review**, older ones from
+memory; **Play**, a whole progression. It moves on by itself, so the hands can stay on the
+piano: a chart counts itself in after a few seconds, and any key does it at once. The keys have
+to have been up, and just after the music ends they don't count, since the hands are still in it.
+Four bars without a key mean nobody is there: the play counts for nothing, and the chart waits for
+a key. That goes for four bars from the start and for the last four of a play. In between a
+player may only have lost the place, so it goes on. A tune is played to its end even with no key
+at all, since it can be listened to on purpose.
+
+It is **as long as the daily goal**, whatever was practiced today already. New gets half of it.
+When that is up it stops at a bar line, and the lesson stays new and goes on the next time.
+Reviews take what is left beside Play, and there is always one when any is due, or a short
+goal would never get to them. When Play is over and there is time left, another one follows, on
+another lesson. With nothing new the sitting is Review and Play, and Play is on the latest lesson
+that isn't solid.
+
+A lesson can also be picked from the list, and there one of its versions: that lesson, then a
+progression on it, and no more.
 
 **New, a rhythm: the music never stops** (`practice/course/steps.ts`).
 
@@ -1819,13 +1835,48 @@ rhythm played before starts 10 below where it had got to.
 and waits until both hands hold it. Then they go round in a rhythm from an earlier lesson, at its
 first tempo: one new thing at a time. A solid rhythm is preferred.
 
-**Play:** a progression of about 16 bars as a chord chart, without the grid. Any key starts it,
-once the hands have been up. One bar is counted in, and then it never stops: a slipped bar gets
+**Review** is a play from memory, on something else than the lesson was played on last. Two slipped
+bars in a row bring the beat grid back, for the rest of it. What comes when
+(`practice/course/reviews.ts`):
+
+- A lesson that isn't solid is due **every day**, and these come up most: two of them to each
+  solid one. So a lesson watched before Course was first opened is due at once, and how it is
+  played sorts it out. A clean review goes half the way up to the target tempo instead of 5
+  beats, since ten plays to find a tempo the hands already know would be ten days.
+- A solid one is due **2 days** after it became solid, then after 4, 8 and so on. A slip brings it
+  back **tomorrow**, and then after half as long as it had been left alone, so one bad day doesn't
+  start a well-known rhythm from the beginning.
+- Play on a lesson counts like a review of it. Playing a solid one before it is due doesn't put
+  it off any further. One that is further off than it was ever left alone for was played while the
+  clock was wrong, and is due.
+
+**Play:** a progression of about 16 bars as a chord chart, without the grid. One bar is counted in,
+and then it never stops: a slipped bar gets
 a ✕, and the player joins back in anywhere. It ends in a count, *13 of 16 bars clean*. A clean one
 is 5 faster the next time, one with less than half its bars clean 5 slower. It draws only on
 chords already watched, and always on C Am F G, which every rhythm is learned on. A song is
 taken only in its own meter. Plain progressions have no sixths or added notes, so a lesson
 on those puts its own chords on the same roots.
+
+**The change that held you back.** After Play the screen names the change of chords that was landed
+badly most often, and how: *The change to F held you back: late 3 of 4 times*
+(`practice/course/heldBack.ts`). Landing is each hand's first note of the new chord, and a wrong key
+nearer to it than to the note after. **Any key
+starts a loop** of the two chords, until three times round are clean in a row, and then the song
+comes once more. Two bad rounds in a row make it 5 slower, and four bars without a key lead back to the
+song, which waits. With no change slipped there is nothing
+to loop.
+
+**Songs and their tunes.** About every other Play is a song, where one fits. On a traditional one
+the app plays the **tune** while the player plays the chords, like backing a singer. It follows the
+clock and goes on through slips, so the ear hears where to join back in. The *Tune* switch is on at
+first and remembered. A song whose tune isn't certain has none, and a plain progression never
+gets a made-up one.
+
+**The player's own progressions** (§6.5) are among the songs, bar for bar as they were written and in
+their own key, or in the first key whose chords have all been watched. Two chords in a bar stay
+together, so such a song is only played in rhythms that can change there. A bass of its
+own is played once slash chords have been watched, and until then the root.
 
 **What counts as right** (`practice/course/judge.ts`).
 
@@ -1856,7 +1907,8 @@ hear. Sounds are scheduled ahead on the audio device's own time, so a slow frame
 beat uneven, and a key's own time stamp is compared with what was *coming out of the speakers*
 just then. That is some tens of milliseconds behind what the device was given, and a few
 hundred over Bluetooth, which would otherwise make everyone late. Without sound the page's clock carries on alone. After a
-gap, such as a computer that slept, the music starts over from its count.
+gap, such as a computer that slept, the music starts over from its count, and the time away is
+no part of the sitting. A hidden page is silent at once.
 
 **Solid** is a whole progression with 9 of 10 bars clean at the target tempo, on **two
 different days**, since one good day can be luck. It counts for the lesson and for the rhythm it
@@ -1962,10 +2014,11 @@ The entry screen — the app boots here, not into practice. The no-device gate
   **Change**, how many new pages (3/5/10/∞, default 5), the three switches, and **Start**. Before
   a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
   Reading's own **Progress**. Daily isn't shown, since Reading is no part of it.
-- **Course** has a card with **Start** and what it will play, and under it the lessons in the
+- **Course** has a card with today's three parts, how long they take and **Start**, and under it the
+  lessons in the
   course's order, each with its workbook page and how it stands: *solid*, *learning*, *you are
-  here* or *not yet*. The next one has *I've watched it*. A tap on a lesson opens it: its
-  versions, how close it is to solid, *Practice this*, and the way to take it back. Before there
+  here* or *not yet*, and whether it is *due*. The next one has *I've watched it*. A tap on a lesson opens it: its
+  versions, how close it is to solid or when it comes back, *Practice this*, and the way to take it back. Before there
   is a place, the list alone is shown and a tap sets it (§6.11). It opens without MIDI; playing
   says what is missing.
 - **Pieces** lists the player's pieces (§6.9): the one played last on top with **Continue**,
@@ -2307,8 +2360,9 @@ count as prompts, a hit being a first-try success (§6.5).
   ending without a finished one goes back Home. *Find my level* ends in the level it found
   instead. What follows is about Chords and Scales.
 - **Course has no Report.** Its last screen is the chart that was just played with its slips
-  still marked, the count of clean bars, what it means for the next tempo or for solid, the goal
-  line, and *Once more* or *Home* (§6.11).
+  still marked, the count of clean bars, then the change that held it back, or what the count means
+  for the next tempo or for solid. Under that are the goal line and *Next*, with what is next, or
+  *Once more* when the sitting is over (§6.11). What a review came to is said on the chart after it.
 - **Session grade** (S–F): the session's first-try accuracy and average
   time-to-correct fed through the §5 chord-score formula — accuracy scaled by
   the speed ramp — mapped to the same letter thresholds as the chord-stats
@@ -2669,7 +2723,9 @@ and the right answers since. A fixed one is dropped, so it stays small. Absent r
 
 Course adds one more, without a migration: the place, the lessons watched since then and not
 yet learned, the tempo each rhythm was last played at, and per lesson the first two days it was
-played up to speed. **Lessons and rhythms are saved by id, so an id is never renamed.** An
+played up to speed. Later came when each lesson is due again, how long it was left alone and what it
+was played on last, and the Tune switch. Absent, a lesson not yet solid is due, a solid one
+counts from its second day, and tunes are on. **Lessons and rhythms are saved by id, so an id is never renamed.** An
 unknown one is dropped on load, and the rest is kept. Absent reads as never opened.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own

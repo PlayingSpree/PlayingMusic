@@ -8,11 +8,13 @@ import {
   getLesson,
   learned,
   MAX_TEMPO,
+  reviewed,
   RHYTHMS,
   startTempo,
   unwatch,
   watch,
   type CourseRecord,
+  type Review,
   type RhythmId,
 } from '../practice/course'
 import { DATE_KEY_PATTERN, localDateKey } from '../../shared/days'
@@ -47,7 +49,7 @@ export function sanitizeCourse(value: unknown): CourseRecord {
 
 function sanitizePlayed(
   raw: Record<string, unknown>,
-): Pick<CourseRecord, 'tempos' | 'solidDays'> {
+): Omit<CourseRecord, 'place' | 'fresh'> {
   const tempos: Partial<Record<RhythmId, number>> = {}
   for (const [id, tempo] of Object.entries(asRecord(raw.tempos))) {
     if (!Object.hasOwn(RHYTHMS, id)) continue
@@ -65,15 +67,30 @@ function sanitizePlayed(
       .slice(0, DAYS_FOR_SOLID)
     if (isLesson(id) && days.length > 0) solidDays[id] = days
   }
-  return { tempos, solidDays }
+  const reviews: Record<string, Review> = {}
+  for (const [id, value] of Object.entries(asRecord(raw.reviews))) {
+    const { due, days, slipped, piece } = asRecord(value)
+    if (!isLesson(id) || typeof due !== 'string') continue
+    if (!DATE_KEY_PATTERN.test(due) || !isDayCount(days)) continue
+    reviews[id] = {
+      due,
+      days,
+      ...(slipped === true && { slipped }),
+      ...(typeof piece === 'string' && { piece }),
+    }
+  }
+  return { tempos, solidDays, reviews, tune: raw.tune !== false }
 }
+
+const isDayCount = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 1
 
 export const emptyCourse = (): CourseRecord => EMPTY_COURSE
 
 // Where the course store keeps its record.
 export class PersistedCourse {
   private readonly storage: AppStorage
-  private readonly today: () => string
+  readonly today: () => string
 
   constructor(
     storage: AppStorage,
@@ -108,6 +125,15 @@ export class PersistedCourse {
 
   addSolidDay(id: string): void {
     this.update((course) => addSolidDay(course, id, this.today()))
+  }
+
+  // After addSolidDay, which says how long it can be left alone.
+  reviewed(id: string, play: { clean: boolean; piece: string }): void {
+    this.update((course) => reviewed(course, id, this.today(), play))
+  }
+
+  setTune(tune: boolean): void {
+    this.update((course) => ({ ...course, tune }))
   }
 
   private update(change: (course: CourseRecord) => CourseRecord): void {

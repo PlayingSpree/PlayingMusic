@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import {
+  getSong,
+  parseBars,
+  type OwnProgression,
+  type PitchClass,
+} from '../../theory'
 import { courseChordLabel, notesToPlay } from './hands'
 import { TARGET_TEMPO } from './tempos'
 import { getRhythm } from './patterns'
@@ -17,7 +23,16 @@ import {
   watchedLessons,
   type CourseRecord,
 } from './progress'
-import { piecesFor, planSitting, type Piece } from './sitting'
+import { reviewed } from './reviews'
+import {
+  anotherPlay,
+  minutesOf,
+  piecesFor,
+  planLesson,
+  planSitting,
+  type Piece,
+  type Sitting,
+} from './sitting'
 import { keysFor, pressAll } from './testing'
 
 const at = (id: string) => watch(EMPTY_COURSE, id)
@@ -64,7 +79,7 @@ describe('the player’s place', () => {
 
   it('has nothing watched before there is one', () => {
     expect(watchedLessons(EMPTY_COURSE)).toEqual([])
-    expect(planSitting(EMPTY_COURSE, { random: Math.random })).toBeNull()
+    expect(plan(EMPTY_COURSE)).toBeNull()
   })
 
   it('is solid after two different days', () => {
@@ -172,62 +187,214 @@ describe('what there is to play', () => {
   })
 })
 
-describe('a sitting', () => {
-  const random = () => 0
-  const plan = (record: CourseRecord) => planSitting(record, { random })
+const TODAY = '2026-12-23'
+const random = () => 0
+const plan = (
+  record: CourseRecord,
+  more: { minutes?: number; own?: readonly OwnProgression[] } = {},
+) => planSitting(record, { random, today: TODAY, minutes: 10, ...more })
+const partsOf = (sitting: Sitting | null) =>
+  sitting?.parts.map((part) => `${part.kind} ${part.lesson.id}`)
+const playOf = (sitting: Sitting | null) => sitting?.parts.at(-1)
+const solidOn = (record: CourseRecord, id: string, ...days: string[]) =>
+  days.reduce((course, day) => addSolidDay(course, id, day), record)
 
-  it('teaches the new lesson, then plays it', () => {
+describe('a sitting', () => {
+  it('is the new lesson, what is due, and a progression', () => {
     const sitting = plan(at('half-beat-bounce'))
-    expect(sitting?.lesson.id).toBe('half-beat-bounce')
-    expect(sitting?.teach).toBe(true)
-    expect(sitting?.rhythm).toBe('half-beat-bounce')
+    expect(partsOf(sitting)).toEqual([
+      'new half-beat-bounce',
+      'review left-note-right-chord',
+      'review c-family',
+      'play half-beat-bounce',
+    ])
+    expect(sitting?.newMinutes).toBe(5)
+    const pieces = sitting?.parts.slice(1).map(({ piece }) => piece.id)
+    expect(new Set(pieces).size).toBe(3)
+  })
+
+  it('has no new part once the lesson is learned', () => {
+    const record = learned(at('half-beat-bounce'), 'half-beat-bounce')
+    expect(partsOf(plan(record))).toEqual([
+      'review left-note-right-chord',
+      'review c-family',
+      'review straight-beat',
+      'play half-beat-bounce',
+    ])
+  })
+
+  it('is as long as the goal, with one review even in the shortest', () => {
+    const record = at('more-six-eight')
+    const minutes = (goal: number) => {
+      const sitting = plan(record, { minutes: goal })
+      const last = playOf(sitting)
+      if (!sitting || !last) throw new Error('no sitting')
+      const played = sitting.parts
+        .slice(1)
+        .reduce((sum, part) => sum + minutesOf(record, part), 0)
+      return played + sitting.newMinutes + minutesOf(record, last)
+    }
+    for (const goal of [10, 20, 30]) {
+      expect(minutes(goal)).toBeLessThanOrEqual(goal)
+      expect(minutes(goal)).toBeGreaterThan(goal - 3)
+    }
+    expect(plan(record, { minutes: 1 })?.newMinutes).toBe(2)
+    expect(plan(record, { minutes: 1 })?.parts).toHaveLength(3)
+    // Everything once, and no more.
+    expect(plan(record, { minutes: 1440 })?.parts).toHaveLength(22)
   })
 
   it('takes two new ones in turn', () => {
     const two = watch(at('half-beat-bounce'), 'oom-pah')
-    expect(plan(two)?.lesson.id).toBe('half-beat-bounce')
-    expect(plan(learned(two, 'half-beat-bounce'))?.lesson.id).toBe('oom-pah')
+    expect(playOf(plan(two))?.lesson.id).toBe('half-beat-bounce')
+    const next = learned(two, 'half-beat-bounce')
+    expect(playOf(plan(next))?.lesson.id).toBe('oom-pah')
   })
 
-  it('only plays once a lesson is learned, the latest not yet solid', () => {
-    let record = learned(at('half-beat-bounce'), 'half-beat-bounce')
-    expect(plan(record)).toMatchObject({ teach: false })
-    expect(plan(record)?.lesson.id).toBe('half-beat-bounce')
-    record = addSolidDay(record, 'half-beat-bounce', '2026-12-01')
-    record = addSolidDay(record, 'half-beat-bounce', '2026-12-02')
-    expect(plan(record)?.lesson.id).toBe('straight-beat')
+  it('plays the latest lesson not yet solid', () => {
+    const id = 'half-beat-bounce'
+    const record = solidOn(learned(at(id), id), id, '2026-12-21', '2026-12-22')
+    expect(partsOf(plan(record))).toEqual([
+      'review left-note-right-chord',
+      'review c-family',
+      'play straight-beat',
+    ])
   })
 
   it('puts new chords in a rhythm watched before', () => {
-    const sitting = plan(at('d-e-a-b-flat'))
-    expect(sitting?.lesson.kind).toBe('chords')
-    expect(sitting?.rhythm).toBe('oom-pah')
+    const last = playOf(plan(at('d-e-a-b-flat')))
+    expect(last?.lesson.kind).toBe('chords')
+    expect(last?.rhythm).toBe('oom-pah')
     // A solid one is easier still.
-    let record = at('d-e-a-b-flat')
-    for (const day of ['2026-12-01', '2026-12-02']) {
-      record = addSolidDay(record, 'straight-beat', day)
-    }
-    expect(plan(record)?.rhythm).toBe('straight-beat')
+    const record = solidOn(
+      at('d-e-a-b-flat'),
+      'straight-beat',
+      '2026-12-01',
+      '2026-12-02',
+    )
+    expect(playOf(plan(record))?.rhythm).toBe('straight-beat')
   })
 
   it('has something for every lesson on the list, and each version', () => {
     for (const own of OPEN_LESSONS) {
-      const record = at(own.id)
-      const ids = own.kind === 'rhythm' ? [own.rhythm, ...own.versions] : [null]
+      const ids =
+        own.kind === 'rhythm' ? [own.rhythm, ...own.versions] : [undefined]
       for (const id of ids) {
-        const only = { lesson: own, ...(id && { rhythm: id }) }
-        const sitting = planSitting(record, { random, only })
-        expect(sitting, `${own.id} ${id}`).not.toBeNull()
-        if (id) expect(sitting?.rhythm).toBe(id)
+        const sitting = planLesson(at(own.id), own, { random }, id)
+        expect(partsOf(sitting), `${own.id} ${id}`).toEqual([
+          `new ${own.id}`,
+          `play ${own.id}`,
+        ])
+        if (id) expect(playOf(sitting)?.rhythm).toBe(id)
       }
     }
   })
 
-  it('doesn’t deal the same progression twice running', () => {
+  it('plays another progression than the last time', () => {
     const record = at('straight-beat')
-    const first = plan(record)?.piece.id ?? ''
-    const next = planSitting(record, { random, notId: first })
-    expect(next?.piece.id).not.toBe(first)
+    const first = playOf(plan(record))?.piece.id ?? ''
+    const next = reviewed(record, 'straight-beat', TODAY, {
+      clean: true,
+      piece: first,
+    })
+    expect(playOf(plan(next))?.piece.id).not.toBe(first)
+  })
+
+  it('goes on with another lesson while there is time', () => {
+    const id = 'half-beat-bounce'
+    const record = learned(at(id), id)
+    const played = plan(record)?.parts.slice(-1) ?? []
+    const next = anotherPlay(record, played, { random })
+    expect(next).toMatchObject({ kind: 'play' })
+    expect(next?.lesson.id).not.toBe(id)
+    expect(next?.piece.id).not.toBe(played[0]?.piece.id)
+  })
+})
+
+describe('the player’s own progressions', () => {
+  const own = (bars: string, key: PitchClass): OwnProgression => ({
+    id: 'own',
+    name: 'Mine',
+    mode: 'major',
+    key,
+    bars: parseBars(bars),
+  })
+  const pieces = (
+    id: Parameters<typeof piecesFor>[0],
+    place: string,
+    song: OwnProgression,
+  ) =>
+    piecesFor(id, watchedLessons(at(place)), null, [song]).filter(
+      (piece) => piece.id === 'own',
+    )
+
+  it('are offered in the key they were written in, bar for bar', () => {
+    const [piece, ...more] = pieces(
+      'oom-pah-pah',
+      'oom-pah-pah',
+      own('I | IV | V | I', 7),
+    )
+    expect(more).toEqual([])
+    expect(piece && chart(piece)).toBe(
+      Array.from({ length: 4 }, () => 'G | C | D | G').join(' | '),
+    )
+    expect(piece).toMatchObject({ key: 'G', isSong: true })
+  })
+
+  it('move to a key whose chords are known, or wait', () => {
+    const song = own('I | vi | IV | V', 3)
+    expect(pieces('straight-beat', 'straight-beat', song)[0]?.key).toBe('C')
+    expect(pieces('straight-beat', 'straight-beat', own('I | IV7', 0))).toEqual(
+      [],
+    )
+  })
+
+  it('keep two chords in a bar where the rhythm can change there', () => {
+    const song = own('I V | vi IV', 0)
+    const [piece] = pieces('straight-beat', 'straight-beat', song)
+    expect(piece && chart(piece).slice(0, 11)).toBe('C G | Am F ')
+    expect(
+      pieces('six-eight-split', 'six-eight-split', own('I V vi IV', 0)),
+    ).toEqual([])
+  })
+
+  it('keep a bass of their own once slash chords are watched', () => {
+    const song = own('I | V/7 | vi | V', 0)
+    const text = (place: string) => {
+      const [piece] = pieces('straight-beat', place, song)
+      return piece && chart(piece).slice(0, 14)
+    }
+    expect(text('straight-beat')).toBe('C | G | Am | G')
+    expect(text('slash-chords')).toBe('C | G/B | Am |')
+  })
+
+  it('are played for as long as they are', () => {
+    const long = own(Array.from({ length: 40 }, () => 'I').join(' | '), 0)
+    expect(pieces('oom-pah-pah', 'oom-pah-pah', long)[0]?.bars).toHaveLength(40)
+  })
+})
+
+describe('tunes', () => {
+  it('go round with the song, and other progressions have none', () => {
+    const all = piecesFor(
+      'half-beat-bounce',
+      watchedLessons(at('more-six-eight')),
+      null,
+    )
+    const auld = all.find((p) => p.id === 'auld-lang-syne' && p.key === 'C')
+    expect(auld?.bars).toHaveLength(16)
+    const { tune = [] } = getSong('auld-lang-syne')
+    expect(auld?.tune).toHaveLength(2 * tune.length)
+    // The second pickup falls in the last bar of the first round.
+    expect(auld?.tune?.[0]).toMatchObject({ start: -1, midi: 67 })
+    expect(auld?.tune?.[tune.length]).toMatchObject({ start: 31, midi: 67 })
+    // And isn't played on top of the last note.
+    const last = auld?.tune?.[tune.length - 1]
+    expect(last).toMatchObject({ start: 28, length: 3 })
+    expect(auld?.tune?.at(-1)).toMatchObject({ start: 60, length: 4 })
+    expect(all.filter(({ isSong }) => !isSong).some(({ tune }) => tune)).toBe(
+      false,
+    )
   })
 })
 

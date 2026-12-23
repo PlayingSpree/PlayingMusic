@@ -12,6 +12,12 @@ const played: CourseRecord = {
   fresh: ['half-beat-bounce'],
   tempos: { 'straight-beat': 90, 'half-beat-bounce': 65 },
   solidDays: { 'straight-beat': ['2026-12-20', '2026-12-23'] },
+  reviews: {
+    'straight-beat': { due: '2026-12-25', days: 2, piece: 'auld-lang-syne' },
+    'c-family': { due: '2026-12-24', days: 1 },
+    'left-note-right-chord': { due: '2026-12-24', days: 4, slipped: true },
+  },
+  tune: false,
 }
 
 // A save as 1.4.0 left it: everything but the course field.
@@ -59,6 +65,22 @@ describe('the course record', () => {
     expect(migrateState({ version: 1 }).course).toEqual(EMPTY_COURSE)
   })
 
+  it('has no reviews, and tunes on, in a save from before them', () => {
+    const { reviews: _, tune: __, ...before } = played
+    const state = { ...defaultState(), course: before }
+    const expected = { ...played, reviews: {}, tune: true }
+    expect(migrateState(JSON.parse(JSON.stringify(state))).course).toEqual(
+      expected,
+    )
+    const file = JSON.stringify({
+      kind: 'playingchord-backup',
+      exportedAt: '2026-12-23T10:00:00.000Z',
+      state,
+    })
+    const backup = parseBackup(file)
+    expect(backup.ok && backup.state.course).toEqual(expected)
+  })
+
   it('drops what can’t be right and keeps the rest', () => {
     expect(
       sanitizeCourse({
@@ -75,12 +97,22 @@ describe('the course record', () => {
           twist: ['2026-12-20', 'yesterday', '2026-12-20'],
           nonsense: ['2026-12-20'],
         },
+        reviews: {
+          twist: { due: '2026-12-20', days: 4, piece: 7, slipped: 'x' },
+          reggae: { due: 'soon', days: 2 },
+          'c-family': { due: '2026-12-20', days: 0.5 },
+          nonsense: { due: '2026-12-20', days: 2 },
+          'oom-pah': null,
+        },
+        tune: 'x',
       }),
     ).toEqual({
       place: null,
       fresh: [],
       tempos: { 'straight-beat': 80 },
       solidDays: { twist: ['2026-12-20'] },
+      reviews: { twist: { due: '2026-12-20', days: 4 } },
+      tune: true,
     })
     for (const garbage of [undefined, null, 4, 'x', []]) {
       expect(sanitizeCourse(garbage)).toEqual(EMPTY_COURSE)
@@ -100,13 +132,23 @@ describe('the course record', () => {
     saved.unwatch('oom-pah')
     saved.setTempo('half-beat-bounce', 70)
     saved.addSolidDay('half-beat-bounce')
+    saved.reviewed('half-beat-bounce', { clean: true, piece: 'one-four-five' })
     saved.learned('half-beat-bounce')
+    saved.setTune(false)
     const { course, ...rest } = new AppStorage(browser.open()).state
     expect(course).toEqual({
       place: 'half-beat-bounce',
       fresh: [],
       tempos: { 'half-beat-bounce': 70 },
       solidDays: { 'half-beat-bounce': ['2026-12-23'] },
+      reviews: {
+        'half-beat-bounce': {
+          due: '2026-12-24',
+          days: 1,
+          piece: 'one-four-five',
+        },
+      },
+      tune: false,
     })
     expect(rest).toEqual(migrateRest())
   })
