@@ -19,3 +19,12 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      # The smoke tests (playwright.config.ts) run against the build above.
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-results
+          path: test-results/
+          retention-days: 7

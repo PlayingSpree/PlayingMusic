@@ -180,6 +180,13 @@ backup, and the app says what is missing from it.
 `src/shared`; only `src/app` knows both. Within a side, `theory/`, `practice/` and
 `storage/` stay pure TypeScript, tested directly.
 
+The screens are tested only as a whole: a smoke run per screen (`e2e/`) drives the
+production build in a browser, with a stand-in for a MIDI keyboard on the piano side and
+Safari's engine at phone size for Melodies. It answers "does this screen still open,
+take input and end", which a player would otherwise find first; how well a mode judges
+stays in the unit tests and in playing it. They run in CI but don't hold up a deploy, so
+a flaky run can't keep a fix off the site.
+
 Same-named files on the two sides (`dealer`, `progress`, `stats`, `session`) are
 deliberately not merged: they solve different problems with the same words. Something
 moves to `shared/` when both sides need it to *be* the same, as the streak does, not

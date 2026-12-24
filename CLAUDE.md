@@ -69,10 +69,20 @@ npm run test:watch                       # vitest watch mode
 npm run lint                             # oxlint (not ESLint)
 npm run format                           # prettier --write (md files ignored)
 npm run build                            # tsc -b typecheck + vite build
+npm run e2e                              # build, then the Playwright smoke tests (e2e/)
+npx playwright test e2e/desktop/chords.spec.ts  # one smoke test, against the last build
 ```
 
-CI (GitHub Actions) runs lint → format:check → test → build; run these locally before
-committing.
+CI (GitHub Actions) runs lint → format:check → test → build → smoke tests; run these
+locally before committing. The smoke tests need Playwright's browsers once:
+`npx playwright install chromium webkit`.
+
+The smoke tests (`e2e/`) drive the production build, not the dev server: `?midi=sim`
+doesn't exist there, so `e2e/fakeMidi.ts` stands in for Web MIDI before the page loads.
+`desktop/` is Chromium with that keyboard; `iphone/` is WebKit at phone size with no
+MIDI. They check that each screen opens, answers and ends, and fail on any page error;
+how a mode judges belongs in the unit tests. Find things by role and visible name, as
+a player would, so a run that breaks means the screen changed.
 
 ## Architecture ([DESIGN.md](doc/DESIGN.md) §6)
 
