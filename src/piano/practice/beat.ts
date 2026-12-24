@@ -1,7 +1,8 @@
 // Playing written music to a beat that doesn't wait (PIANO.md §6.8): every note
-// has its moment, and a key pressed is matched to the nearest moment that wants
-// it. Like the follower, it knows only a list of notes. Reading's Keep the beat and
-// Pieces' In time (§6.9) both play to it; a piece says more about each spot.
+// has its moment, and a key pressed is matched to the earliest moment that wants
+// it and is on the beat, or else the nearest. Like the follower, it knows only a
+// list of notes. Reading's Keep the beat and Pieces' In time (§6.9) both play to
+// it; a piece says more about each spot.
 
 import { CLOCK_GAP_MS, MIN_REACH_MS, ON_BEAT_MS } from './tolerances'
 
@@ -125,6 +126,7 @@ export class BeatFollower {
     if (first === undefined || at < first.atMs - this.reachOf(first)) return
     this.pressed = at
     let wanted = -1
+    let onBeat = -1
     let nearest = 0
     this.spots.forEach((spot, i) => {
       const off = Math.abs(at - spot.atMs)
@@ -132,9 +134,13 @@ export class BeatFollower {
       if (at < spot.atMs - this.reachOf(spot)) return
       if (at > this.closesAt(spot, i) || !spot.notes.includes(note)) return
       if (this.played[i]?.off.has(note)) return
+      if (onBeat < 0 && off <= ON_BEAT_MS) onBeat = i
       const best = this.spots[wanted]
       if (best === undefined || off < Math.abs(at - best.atMs)) wanted = i
     })
+    // On the beat for two that want it, the player is behind, not ahead: a
+    // repeated note played steadily a little late is each its own (§6.8).
+    if (onBeat >= 0) wanted = onBeat
     if (wanted >= 0) {
       this.played[wanted]?.off.set(note, at - (this.spots[wanted]?.atMs ?? 0))
       return

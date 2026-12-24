@@ -1,4 +1,4 @@
-// The versioned localStorage schema (PIANO.md §8), currently v2. Pure TS: types,
+// The versioned localStorage schema (PIANO.md §8), currently v3. Pure TS: types,
 // defaults, and sanitizers that coerce unknown persisted data (hand-edited,
 // stale, corrupted) into a valid state. Reading/writing localStorage happens
 // only in localStorageAdapter.ts.
@@ -53,7 +53,12 @@ import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
 import { sanitizeSongsByEar } from './songsByEar'
 import { sanitizeWrongNotes } from './wrongNotes'
 
-export const SCHEMA_VERSION = 2
+// Any field added to what is saved moves this, with a migration, even one the
+// sanitizers default when it's absent: the version is all a window still on
+// the older build, or an older build restoring a backup, can tell a newer
+// state by (DESIGN.md §4), and without the bump it would save or restore the
+// state without the field. savedShape.test.ts fails when one is added alone.
+export const SCHEMA_VERSION = 3
 
 // The single versioned key. The version lives *inside* the payload so
 // migrations read one blob, check `version`, and upgrade in a chain.
@@ -175,7 +180,7 @@ export interface PersistedStateV1 {
 
 // v2 adds flashcard unlock progress (§5), keyed by preset id.
 export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
-  version: typeof SCHEMA_VERSION
+  version: 2
   presetProgress: Record<string, PresetProgressRecord>
   // Added within v2 (§7 History): the longest combo streak (consecutive
   // first-try prompts) ever reached, across all sessions. Absent in early-v2
@@ -202,8 +207,15 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
   wrongNotes: WrongNotes
 }
 
+// v3 is v2 as 1.25.0 left it, every field above included. Those came within
+// v2, so a window still on an older build saved the state back without the
+// ones it didn't know; the new number makes such a window stop saving instead.
+export interface PersistedStateV3 extends Omit<PersistedStateV2, 'version'> {
+  version: typeof SCHEMA_VERSION
+}
+
 // The current schema — what AppStorage holds and every consumer reads.
-export type PersistedState = PersistedStateV2
+export type PersistedState = PersistedStateV3
 
 export function defaultState(): PersistedState {
   return {
@@ -851,10 +863,12 @@ export function sanitizeScalePresetId(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
 }
 
-export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
+export function sanitizeStateV2(
+  raw: Record<string, unknown>,
+): PersistedStateV2 {
   return {
     ...sanitizeStateV1(raw),
-    version: SCHEMA_VERSION,
+    version: 2,
     presetProgress: sanitizePresetProgress(raw.presetProgress),
     bestComboStreak: sanitizeBestComboStreak(raw.bestComboStreak),
     side: sanitizeSide(raw.side),
@@ -866,4 +880,8 @@ export function sanitizeStateV2(raw: Record<string, unknown>): PersistedState {
     songsByEar: sanitizeSongsByEar(raw.songsByEar),
     wrongNotes: sanitizeWrongNotes(raw.wrongNotes),
   }
+}
+
+export function sanitizeStateV3(raw: Record<string, unknown>): PersistedState {
+  return { ...sanitizeStateV2(raw), version: SCHEMA_VERSION }
 }

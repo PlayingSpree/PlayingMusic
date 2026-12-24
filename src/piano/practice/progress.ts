@@ -277,16 +277,33 @@ export function reorderProgress(
       .map((index) => newOrder.indexOf(oldOrder[index] ?? ''))
       .filter((index) => index >= 0)
   const passed = moved(passedIndices(record))
-  return reconcileProgress(
+  const aside = moved(record.setAsideIndices)
+  const learningWindow = Math.max(learning, waitingCount(record))
+  let next = reconcileProgress(
     {
       unlockedCount: 0,
       masteredIndices: passed,
-      setAsideIndices: moved(record.setAsideIndices),
+      setAsideIndices: aside,
       aheadIndices: passed,
     },
     newOrder.length,
-    Math.max(learning, waitingCount(record)),
+    learningWindow,
   )
+  // Reconciling keeps a set-aside place only once it is open, and the new
+  // order's places open only as it settles, so an unpassed one was dropped
+  // before its place was reached. Each the opening reached is set aside again;
+  // that leaves the window a place short, which may open another.
+  for (;;) {
+    const again = reconcileProgress(
+      { ...next, setAsideIndices: aside },
+      newOrder.length,
+      learningWindow,
+    )
+    if (again.setAsideIndices.length <= next.setAsideIndices.length) {
+      return again
+    }
+    next = again
+  }
 }
 
 // The chords actually in play: unlocked and not set aside (§5.2). Every

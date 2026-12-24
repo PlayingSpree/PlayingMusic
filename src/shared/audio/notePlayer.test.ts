@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { frequencyOf, NotePlayer } from './notePlayer'
 import { FakeAudioContext, sharedOn } from './fakeAudio'
+import { SharedAudioContext } from './context'
 
 function playerOn(ctx: FakeAudioContext): NotePlayer {
   return new NotePlayer(sharedOn(ctx))
@@ -105,6 +106,41 @@ describe('NotePlayer', () => {
     // The later note is stopped before it starts, so it never sounds.
     const late = ctx.oscillators[3]!
     expect(late.stoppedAt.at(-1)!).toBeLessThan(late.startedAt[0]!)
+  })
+
+  it('silence cuts every note at once while the context is interrupted', () => {
+    // iOS can interrupt the context before the page hears it's hidden; its
+    // clock then stands still, and resumes where it stopped.
+    const ctx = new FakeAudioContext()
+    const player = playerOn(ctx)
+    player.play([
+      { midi: 60, atMs: 0, durationMs: 900 },
+      { midi: 64, atMs: 1600, durationMs: 900 },
+      { midi: 67, atMs: 2500, durationMs: 1500 },
+    ])
+    ctx.currentTime += 0.5
+    ctx.state = 'interrupted' as AudioContextState
+    player.silence()
+    for (const osc of ctx.oscillators) {
+      expect(osc.stoppedAt.at(-1)).toBe(ctx.currentTime)
+    }
+    // Nothing is left to cut again once it runs.
+    ctx.unlock()
+    player.silence()
+    expect(ctx.oscillators.every((o) => o.stoppedAt.length === 2)).toBe(true)
+  })
+
+  it('silence creates no context when none exists yet', () => {
+    let created = 0
+    const player = new NotePlayer(
+      new SharedAudioContext(() => {
+        created += 1
+        return new FakeAudioContext() as unknown as AudioContext
+      }),
+    )
+    player.silence()
+    player.dropWaiting()
+    expect(created).toBe(0)
   })
 
   it('dropWaiting takes back only what hasn’t started', () => {

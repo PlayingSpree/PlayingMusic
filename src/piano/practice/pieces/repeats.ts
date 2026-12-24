@@ -86,10 +86,21 @@ export function playOut(
     })
     tempo = bar.tempos?.at(-1)?.tempo ?? tempo
     for (const note of inBar.get(page) ?? []) {
+      // A second ending's note tied from the bar before the first: what that
+      // bar struck holds on through it.
+      const start = note.at + by
+      const held = note.tiedIn ? heldInto(played.notes, note, start) : -1
+      const from = played.notes[held]
+      if (from) {
+        const length = start + note.length - from.at
+        played.notes[held] = { ...from, length }
+      }
       const again =
         back && note.kind === 'tied' && note.at < bar.at + SAME
           ? struckAgain(note, notes, bar.at)
-          : note
+          : from
+            ? { ...note, kind: 'tied' as const }
+            : note
       // Nothing rings on into a bar that doesn't come next.
       const ringsTo = after !== undefined && after <= page ? length : Infinity
       played.notes.push({
@@ -123,6 +134,23 @@ function struckAgain(
   )
   const length = from ? from.at + from.length - start : tied.length
   return { ...tied, kind: 'note', length }
+}
+
+// The note played so far that still sounds at `start` with this one's key, or -1.
+function heldInto(
+  played: readonly WrittenNote[],
+  { midi, part, staff }: WrittenNote,
+  start: number,
+): number {
+  return played.findLastIndex(
+    (note) =>
+      note.kind === 'note' &&
+      note.midi === midi &&
+      note.part === part &&
+      note.staff === staff &&
+      note.at < start - SAME &&
+      note.at + note.length > start + SAME,
+  )
 }
 
 // What each bar starts at, going down the page, and whether it says so itself.

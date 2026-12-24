@@ -10,7 +10,6 @@ import { cx } from '../../shared/ui/cx'
 import { RaisedButton, Toggle } from '../../shared/ui/ui'
 import {
   CLEAN_PASSES,
-  cleanNeeded,
   courseChordLabel,
   courseChordName,
   DAYS_FOR_SOLID,
@@ -241,7 +240,7 @@ const LEFT_ALONE = {
 } as const satisfies Record<Part, readonly [title: string, note: string]>
 
 function Learning({ session }: { session: Of<'learning'> }) {
-  const { position, next, step, target, coming, lastBar } = session
+  const { position, next, step, needed, coming, lastBar } = session
   const { bar, count } = position
   const { chords, meter } = bar
   const chord =
@@ -252,7 +251,6 @@ function Learning({ session }: { session: Of<'learning'> }) {
   const { rhythm } = session.part
   const solo = !hasRightHand(getRhythm(rhythm))
   const [title, note] = (solo ? LEFT_ALONE : HANDS)[bar.part]
-  const needed = cleanNeeded(step, target)
   return (
     <>
       <div className="flex w-full items-start justify-between gap-4">

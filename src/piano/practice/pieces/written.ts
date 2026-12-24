@@ -15,6 +15,9 @@ export interface WrittenNote {
   staff: number // of that instrument, from the top
   // A tied note's later halves are 'tied': they are already sounding.
   kind: 'note' | 'grace' | 'tied'
+  // Tied into from no note of the page: the first of a second ending, tied from
+  // the bar before the first. Down the page it is struck; see repeats.ts.
+  tiedIn?: true
   // A trill and its like (turns, mordents) touch the keys around the note, a
   // tremolo the note again.
   ornament: 'trill' | 'tremolo' | null

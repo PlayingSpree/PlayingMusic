@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Drone } from './drone'
 import { frequencyOf } from '../../shared/audio/notePlayer'
 import { FakeAudioContext, sharedOn } from '../../shared/audio/fakeAudio'
+import { SharedAudioContext } from '../../shared/audio/context'
 
 function droneOn(ctx: FakeAudioContext): Drone {
   return new Drone(sharedOn(ctx))
@@ -110,6 +111,33 @@ describe('Drone', () => {
     expect(ctx.sounding()).toHaveLength(0)
     drone.stop()
     expect(ctx.oscillators.every((o) => o.stoppedAt.length === 1)).toBe(true)
+  })
+
+  it('a stop while the context is interrupted cuts it at once', () => {
+    const ctx = new FakeAudioContext()
+    const drone = droneOn(ctx)
+    drone.start(48)
+    ctx.currentTime = 10
+    ctx.state = 'interrupted' as AudioContextState
+    drone.stop()
+    // Stopped at the frozen clock, not queued to fade once it runs again.
+    expect(ctx.oscillators.every((o) => o.stoppedAt[0] === 10)).toBe(true)
+    ctx.unlock()
+    expect(ctx.oscillators.every((o) => o.stoppedAt.length === 1)).toBe(true)
+    drone.start(48)
+    expect(pitchesOf(ctx)).toHaveLength(3)
+  })
+
+  it('a stop creates no context when none exists yet', () => {
+    let created = 0
+    const drone = new Drone(
+      new SharedAudioContext(() => {
+        created += 1
+        return new FakeAudioContext() as unknown as AudioContext
+      }),
+    )
+    drone.stop()
+    expect(created).toBe(0)
   })
 
   it('a retune to the tonic already sounding changes nothing', () => {

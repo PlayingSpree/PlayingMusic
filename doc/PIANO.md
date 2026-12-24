@@ -440,7 +440,10 @@ LH / Both, default RH (§6.6) — and the prompt names the hand it wants (§7.3)
 *Both* deals every run once per hand, so the §5 weighting leans on whichever hand
 is weaker without any rule of its own, and since an item's grade is its worst
 combo's over the combos dealt (§5.1), a scale passes only once **both** hands reach
-D. That is what makes a lagging hand hold the unlock queue until it catches up —
+D. A hand not yet played counts against it too — the one exception to §5.1's rule
+that combos with no history don't — or two clean runs of the right hand would pass
+it before the left was dealt; until then the scale reads *pending* (§7.5), not F.
+That is what makes a lagging hand hold the unlock queue until it catches up —
 the push to practice it. One hand dealt, the other's record stands aside rather
 than counting against the item. `block` — every note at once, which no one hand can
 hold — has no hand, and expands once whatever the setting says. The hand is a
@@ -682,7 +685,8 @@ items at a time, flashcard-style, instead of the whole pool at once:
   An item spanning several combos — voicings, or shapes and hands — takes the
   **worst** combo's grade, the same figure Home's In play row shows, so an item
   can't read red there and pass
-  here; combos with no history yet don't count against it, and only the combos
+  here; combos with no history yet don't count against it (save a scale's second
+  hand, §3.6), and only the combos
   the preset deals are folded: of the hands, those its hand setting deals (§3.3, §3.6). Passing is a **latch** —
   an item whose grade later falls back to F stays passed and its unlock stays
   open, since the unlock queue is a ratchet and the live grade is reported
@@ -1258,8 +1262,8 @@ run exactly as they take a chord.
 - **Note-ons are the input.** Only a key going down is judged; releases, and keys
   still held from the previous note, are ignored — legato is fine, overlapping
   notes are fine.
-- **The first note must be the root**, in any octave; that note fixes where the run
-  is judged — the keyboard keeps drawing it where it was shown (§7.3). After it, each note-on must be the **exact next MIDI note** of the run — the
+- **The first note must be the root**, in any octave whose run stays on an 88-key
+  piano (A0–C8); that note fixes where the run is judged — the keyboard keeps drawing it where it was shown (§7.3). After it, each note-on must be the **exact next MIDI note** of the run — the
   scale's notes upward, and for up-and-down shapes back down, the top note played
   once. Anything else is a miss.
 - **A miss doesn't end the attempt.** The run waits on the expected note and
@@ -1273,7 +1277,10 @@ run exactly as they take a chord.
   the expected one restarts the run from the top, with no further miss and the
   clock still running. It is the natural recovery after a slip, and punishing it
   would train players out of it. It can't be confused with the end of an
-  up-and-down run, where that note *is* the expected one.
+  up-and-down run, where that note *is* the expected one. While only the first note
+  has been played, the root in another octave starts the run there too: one begun
+  too high for the keyboard could otherwise never be finished nor begun again lower,
+  and with one note played there is nothing to lose. Further in, it is a miss.
 - **Correct** is the last note of the run: ✔, reaction time (prompt shown → last
   note), optional chime, auto-advance — §6.2's advance window and the §6.2 ceiling
   (scaled, §3.6) apply unchanged.
@@ -1530,7 +1537,9 @@ least twice as often as the other one.
 - **Keep the beat** — a metronome that doesn't wait, at 40 to 100 beats a minute (60 at
   first; a dotted quarter in 6/8). The page stands still until a key is pressed, so there is
   time to look it over, and then one bar is counted in. A note is **right** when its key
-  comes near its moment and **on the beat** within 0.2 s of it. A note that goes by turns
+  comes near its moment and **on the beat** within 0.2 s of it; a key on the beat for two
+  notes is the earlier one's, as a repeated note played steadily a little late is behind,
+  not ahead. A note that goes by turns
   red and the band moves on. There is no pace to grade, as the tempo was the app's. A
   computer that slept starts the page's count over.
 
@@ -1572,7 +1581,8 @@ no clock, and the first key played is already the first note.
 - A wrong key is a slip: an ✕ lands on the staff where that key would be written, and the
   band stays. The **3rd slip** at a spot lights the right keys on the on-screen keyboard, as
   on a scale run (§6.4). Played notes turn green.
-- A **tied** note needs no second press.
+- A **tied** note needs no second press, nor does one tied into a second ending from the
+  bar before the first.
 - A **quarter tone** is the nearest key, and a bar written as a repeat of the one before (%) is
   drawn as its notes.
 - **Grace notes and trills** are drawn, not required, and playing them is no slip. A trill's
@@ -1631,9 +1641,10 @@ the beat instead of following the player.
 - **A rolled chord is judged by its first note.** The rest have a second and a half, or until
   the next note.
 - **What is heard is the clock.** Clicks and the app's hand are set ahead on the audio clock,
-  and keys are compared with the sound coming out of the speaker, which may be a fifth of a
-  second later over Bluetooth. A computer that slept, sound that stopped or a keyboard
-  unplugged stands still again in the same bar, with nothing marked.
+  and a page that stops drawing for a moment doesn't stop them. Keys are compared with the
+  sound coming out of the speaker, which may be a fifth of a second later over Bluetooth. A
+  computer that slept, sound that stopped or a keyboard unplugged stands still again in the
+  same bar, with nothing marked.
 
 How long notes are held isn't judged here either.
 
@@ -1828,7 +1839,9 @@ progression on it, and no more.
    right hand alone make it 5 beats a minute slower, and so does losing the left hand twice
    at one tempo, or a tempo that had got too high would be a trap.
 5. Three clean bars with both hands make it 5 faster, up to the rhythm's target. Then the
-   chords change, C Am F G, or C F G for a blues. A clean run through them ends the lesson.
+   chords change, C Am F G, or C F G for a blues. A clean run through all of them with both
+   hands, and at least four bars, ends the lesson; a slip, or the left hand taken back,
+   starts the run over.
 
 A pattern for the left hand alone, under a tune, has no step 2: after the two bars it is the
 player's, and when the app takes it back it is heard again. The keyboard on the screen shows every
@@ -2782,11 +2795,16 @@ played. Absent, a lesson not yet solid is due, a solid one
 counts from its second day, and tunes are on. **Lessons and rhythms are saved by id, so an id is never renamed.** An
 unknown one is dropped on load, and the rest is kept. Absent reads as never opened.
 
+All of these came within schema v2, so a window still on an older build saved the state back
+without them. **Schema v3** (app version 1.26.0) is that v2 under a new number, and any field
+added since moves the version (DESIGN.md §4).
+
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands,
 bars, pace, speed and options picked, its marks, and the keyboard's size. Choices and marks
-came after the first pieces, then pace and speed, then the options, without a migration: absent
-reads as a new piece's. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+came after the first pieces, then pace and speed, then the options, all within version 1: absent
+reads as a new piece's. Version 2 is that version 1 under a new number, for the same reason as
+schema v3. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

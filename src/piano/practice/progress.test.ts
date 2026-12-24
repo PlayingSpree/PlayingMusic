@@ -797,4 +797,26 @@ describe('passed ahead of the frontier (§5.5)', () => {
       expect(reorderProgress(fifths, order, there, W)).toEqual(record)
     }
   })
+
+  it('keeps one set aside unpassed aside where the new order reaches it, and locks it where not', () => {
+    const fifths = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5].map((r) => `${r}:maj`)
+    // C, C♯ and D passed, three waiting — and one of E (4) or F♯ (6) set aside.
+    const aside = (index: number): PresetProgressRecord => ({
+      unlockedCount: 7,
+      masteredIndices: [0, 1, 2],
+      setAsideIndices: [index],
+    })
+    const there = reorderProgress(order, fifths, aside(4), W)
+    // E's new place (4) opens: it stays aside, out of play, still owed…
+    expect(fifths.indexOf('4:maj')).toBeLessThan(there.unlockedCount)
+    expect(there.setAsideIndices).toEqual([fifths.indexOf('4:maj')])
+    expect(unlockedChordKeys(fifths, there).has('4:maj')).toBe(false)
+    // …and the window still holds as many waiting as before.
+    expect(notPassedChordKeys(fifths, there).size).toBe(W)
+
+    const locked = reorderProgress(order, fifths, aside(6), W)
+    // F♯'s new place (6) isn't reached: back among the locked ones.
+    expect(fifths.indexOf('6:maj')).toBeGreaterThanOrEqual(locked.unlockedCount)
+    expect(locked.setAsideIndices).toEqual([])
+  })
 })

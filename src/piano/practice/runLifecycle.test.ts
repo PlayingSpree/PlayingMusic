@@ -244,6 +244,37 @@ describe('run lifecycle — starting over (§6.6)', () => {
     play(48)
     expect(machine.state.run?.played).toBe(1)
   })
+
+  it('moves to the root in another octave before the run is past its first note', () => {
+    const { machine, play } = setup()
+    machine.promptShown(cMajor('up-2'))
+    // C6 fixes C6 … C8, off a 61-key keyboard (top C7); the player goes lower.
+    play(84)
+    play(60)
+    expect(machine.state.run).toEqual({
+      notes: [...C_UP, ...C_UP.slice(1).map((n) => n + 12)],
+      played: 1,
+    })
+    expect(machine.state.missCount).toBe(0)
+    // Gone further, the exact start restarts it there, and the root again
+    // moves it: no start leaves only End.
+    play(62, 64, 60, 84)
+    expect(machine.state.run?.notes[0]).toBe(84)
+    expect(machine.state.missCount).toBe(0)
+  })
+
+  it('takes no first note whose run would leave an 88-key piano', () => {
+    const { machine, play } = setup()
+    machine.promptShown(cMajor('up-2'))
+    play(96) // C7 … C9: past C8
+    expect(machine.state.phase).toBe('missed')
+    expect(machine.state.run?.played).toBe(0)
+    play(84) // C6 … C8 fits
+    expect(machine.state.run?.played).toBe(1)
+    play(108) // and the root at C8 isn't a place to move it to
+    expect(machine.state.run?.notes[0]).toBe(84)
+    expect(machine.state.missCount).toBe(2)
+  })
 })
 
 describe('run lifecycle — hints (§6.4)', () => {

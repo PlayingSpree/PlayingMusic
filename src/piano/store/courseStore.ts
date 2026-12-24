@@ -119,7 +119,7 @@ export type CourseSession = {
   | {
       phase: 'learning'
       step: LoopState
-      target: number // beats a minute
+      needed: number // clean bars in a row the step takes
       position: Position
       next: PlacedBar | null
       // The next bar, up to where it is settled, that isn't like this one.
@@ -411,7 +411,7 @@ export function createCourseStore({
           ...about(part, bar.beatsPerMinute),
           phase: 'learning',
           step: state,
-          target: hands.target,
+          needed: hands.needed,
           position,
           next: later[0] ?? null,
           coming:

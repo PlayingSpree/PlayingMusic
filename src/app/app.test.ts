@@ -3,6 +3,7 @@ import {
   AppStorage as PianoStorage,
   defaultState as pianoDefaults,
   exportBackupJson,
+  PIECES_VERSION,
   PiecesStorage,
   type PiecesState,
 } from '../piano/storage'
@@ -32,7 +33,7 @@ const melodies = { ...melodiesDefaults(), dailyRecords: DAY }
 const SCORE = new TextEncoder().encode('<score-partwise/>')
 const NAMED = { name: 'Waltz', bars: 32, parts: 1, part: null, openedAt: 5 }
 const pieces: PiecesState = {
-  version: 1,
+  version: PIECES_VERSION,
   keyboard: 61,
   pieces: [{ ...NAMED, id: 'a' }],
 }
@@ -87,6 +88,27 @@ describe('backup', () => {
       melodies,
       pieces: null,
     })
+  })
+
+  it('restores a file from 1.25.0, from before the versions moved', async () => {
+    const file = JSON.parse(await everything()) as {
+      piano: { state: { version: number } }
+      pieces: { version: number }
+    }
+    file.piano.state.version = 2
+    file.pieces.version = 1
+    expect(parsed(JSON.stringify(file))).toEqual(parsed(await everything()))
+  })
+
+  it('is newer than 1.25.0 reads, which refuses it', async () => {
+    // 1.25.0 read up to piano v2 and pieces v1: it says so rather than restore
+    // the file without the fields it doesn't know (DESIGN.md §4).
+    const file = JSON.parse(await everything()) as {
+      piano: { state: { version: number } }
+      pieces: { version: number }
+    }
+    expect(file.piano.state.version).toBeGreaterThan(2)
+    expect(file.pieces.version).toBeGreaterThan(1)
   })
 
   it('brings back what was picked for a piece, and its marks', async () => {
@@ -173,7 +195,7 @@ describe('backup', () => {
       null,
       [],
       {},
-      { ...file.pieces, version: 2 },
+      { ...file.pieces, version: PIECES_VERSION + 1 },
       { ...file.pieces, files: { a: '%%%' } },
       { ...file.pieces, files: { a: 7 } },
       { ...file.pieces, files: { a: btoa('https://example.com/a.xml') } },
@@ -255,7 +277,7 @@ describe('restoreBackup', () => {
     // keyboard's size is still this machine's.
     const [id = ''] = files.data.keys()
     expect(s.state).toEqual({
-      version: 1,
+      version: PIECES_VERSION,
       keyboard: 49,
       pieces: [{ ...NAMED, id }],
     })

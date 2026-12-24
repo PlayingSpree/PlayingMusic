@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { beatTicks, spotsOf } from '../../theory'
+import { BeatFollower } from '../beat'
 import { ScoreFollower } from '../follow'
 import {
   addTallies,
@@ -85,6 +86,39 @@ describe('beatResult', () => {
       timed: spots.length - 1,
       inRhythm: spots.length - 2,
     })
+  })
+
+  // §6.8: on the beat within 0.2 s, so a player steadily a little behind or
+  // ahead of the metronome plays a page clean, repeated notes and all.
+  it.each([60, 80, 100])('takes steady playing as clean at %i', (tempo) => {
+    const misjudged: string[] = []
+    for (let level = 4; level <= 10; level++) {
+      for (let seed = 0; seed < 20; seed++) {
+        const { score } = generatePage(level, seed * 7919)
+        const spots = spotsOf(score)
+        const beatMs = 60_000 / tempo
+        const tickMs = beatMs / beatTicks(score.time)
+        for (const by of [150, -150]) {
+          const follower = new BeatFollower(
+            spots.map(({ at, notes }) => ({
+              atMs: at * tickMs,
+              notes: notes.map(({ note }) => note.midi),
+            })),
+            beatMs,
+          )
+          for (const { at, notes } of spots) {
+            const t = at * tickMs + by
+            follower.onHeld(new Set(), t - 1)
+            follower.onHeld(new Set(notes.map(({ note }) => note.midi)), t)
+          }
+          follower.onTime(1e9)
+          const { tally } = beatResult(score, follower.results)
+          if (tally.right !== tally.spots || tally.inRhythm !== tally.timed)
+            misjudged.push(`level ${level}, seed ${seed}, ${by} ms`)
+        }
+      }
+    }
+    expect(misjudged).toEqual([])
   })
 })
 

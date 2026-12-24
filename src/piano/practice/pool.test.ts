@@ -335,6 +335,37 @@ describe('pool grades (§5.1/§7.5)', () => {
     expect(pool.chordOrder.slice(0, 2)).toEqual(['s:0:major', 's:7:major'])
     expect(pool.inPlay).toHaveLength(6)
   })
+
+  it('holds a scale dealt for both hands until the other hand has a record too (§3.6)', () => {
+    const { resolve, stats } = setup({
+      presets: () => builtInScalePresets(),
+      scaleHands: () => ['rh', 'lh'],
+    })
+    // Two clean right-hand runs at an ordinary pace; the left never dealt yet.
+    stats.record('s:0:major:up-1', 'first-try', 3000)
+    stats.record('s:0:major:up-1', 'first-try', 3000)
+    const pool = resolve('major-scales', 0)
+    expect(pool.chordGrade('s:0:major')).toBe('F')
+    expect(pool.pass('s:0:major').progress.passed).toBe(0)
+    // Home reads the missing hand as owed reps, not a red verdict.
+    expect(pool.displayGrade('s:0:major')).toBe('pending')
+
+    // The left hand's two clean runs pass it.
+    stats.record('s:0:major:up-1:lh', 'first-try', 3000)
+    stats.record('s:0:major:up-1:lh', 'first-try', 3000)
+    expect(pool.pass('s:0:major').progress.passed).toBe(1)
+
+    // One hand dealt, the other's absence counts for nothing.
+    const rh = setup({
+      presets: () => builtInScalePresets(),
+      scaleHands: () => ['rh'],
+    })
+    rh.stats.record('s:0:major:up-1', 'first-try', 3000)
+    rh.stats.record('s:0:major:up-1', 'first-try', 3000)
+    expect(
+      rh.resolve('major-scales', 0).pass('s:0:major').progress.passed,
+    ).toBe(1)
+  })
 })
 
 describe('a pool by hand (§3.3, §5.1)', () => {

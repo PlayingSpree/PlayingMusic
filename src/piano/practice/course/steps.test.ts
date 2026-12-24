@@ -4,7 +4,7 @@ import { notesToPlay } from './hands'
 import type { RhythmId } from './patterns'
 import type { PlacedBar } from './run'
 import { FIRST_CHORDS } from './sitting'
-import { chordLoop, HandByHand, rhythmLoop } from './steps'
+import { chordLoop, CLEAN_FOR_DONE, HandByHand, rhythmLoop } from './steps'
 import { startTempo, TARGET_TEMPO } from './tempos'
 import { keysFor, type KeyPress } from './testing'
 
@@ -26,18 +26,22 @@ function practice(
   return { lesson, bars: lesson.run.bars.slice(0, bars) }
 }
 
+type Judged = NonNullable<HandByHand['lastBar']>
+
+// Gives back each bar as it was judged.
 function playOn(
   lesson: HandByHand,
   how: (bar: PlacedBar) => How,
   bars: number,
 ) {
   const queue: KeyPress[] = []
+  const judged: Judged[] = []
   let queued = 0
   const last = () => lesson.run.bars[bars - 1]
   for (let now = -500; now < 1e7; now += 20) {
     const end = last()
-    if (end && now > end.at + end.meter.counts * end.countMs + 300) return
-    if (lesson.isOver(now)) return
+    if (end && now > end.at + end.meter.counts * end.countMs + 300) break
+    if (lesson.isOver(now)) break
     for (; queued < lesson.run.bars.length; queued++) {
       const bar = lesson.run.bars[queued]
       if (!bar) continue
@@ -55,8 +59,11 @@ function playOn(
       const key = queue.shift()
       if (key) lesson.run.press(key.note, key.at)
     }
+    const before = lesson.lastBar
     lesson.advance(now)
+    if (lesson.lastBar && lesson.lastBar !== before) judged.push(lesson.lastBar)
   }
+  return judged
 }
 
 const parts = (bars: readonly PlacedBar[]) =>
@@ -228,6 +235,70 @@ describe('hand by hand', () => {
     expect(lesson.state.done).toBe(true)
     expect(new Set(tempos(lesson.run.bars))).toEqual(new Set([60]))
     expect(lesson.run.bars.length).toBeGreaterThanOrEqual(2 + 7)
+  })
+})
+
+describe('the end of a new lesson', () => {
+  const SEVEN = [...'CDEFGAB'].map((root) =>
+    namedChord(spellingOf(root), 'maj7'),
+  )
+  // The chords of the clean bars with both hands, from the last slip on.
+  const cleanRun = (lesson: HandByHand, judged: readonly Judged[]) => {
+    const both = judged.filter(({ part }) => part === 'both')
+    const slip = both.findLastIndex(({ verdict }) => !verdict.both)
+    return both
+      .slice(slip + 1)
+      .map(
+        ({ verdict }) => lesson.run.bars[verdict.bar]?.chords[0]?.root.letter,
+      )
+  }
+
+  it('is a clean run through every chord with both hands', () => {
+    const lesson = new HandByHand(chordLoop('straight-beat', SEVEN), 0)
+    // The right hand alone had three of the chords.
+    const judged = playOn(lesson, asAsked, 200)
+    expect(lesson.state.done).toBe(true)
+    expect(new Set(cleanRun(lesson, judged))).toEqual(new Set('ABCDEFG'))
+  })
+
+  it('starts the run again after a slip', () => {
+    const lesson = new HandByHand(chordLoop('straight-beat', SEVEN), 0)
+    const judged = playOn(
+      lesson,
+      (bar) => (bar.index === 7 ? 'bad' : asAsked(bar)),
+      200,
+    )
+    expect(lesson.state.done).toBe(true)
+    expect(cleanRun(lesson, judged).length).toBeGreaterThanOrEqual(7)
+  })
+
+  it('takes every bar of a two-bar rhythm, after a slip too', () => {
+    // At its target, so the chords change after three clean bars.
+    const lesson = new HandByHand(rhythmLoop('oom-pah-pah', CHORDS, 130), 0)
+    let slipped = false
+    const judged = playOn(
+      lesson,
+      (bar) => {
+        const onF = bar.chords[0]?.root.letter === 'F'
+        if (slipped || bar.part !== 'both' || !onF) return asAsked(bar)
+        slipped = true
+        return 'bad'
+      },
+      200,
+    )
+    expect(lesson.state.done).toBe(true)
+    expect(cleanRun(lesson, judged).length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('shows as many clean bars as it takes', () => {
+    const lesson = new HandByHand(chordLoop('straight-beat', SEVEN), 0)
+    playOn(lesson, asAsked, 200)
+    expect(lesson.needed).toBe(7)
+    expect(lesson.state.clean).toBe(7)
+    const four = new HandByHand(rhythmLoop('straight-beat', CHORDS, 130), 0)
+    playOn(four, asAsked, 200)
+    expect(four.needed).toBe(CLEAN_FOR_DONE)
+    expect(four.state.clean).toBe(CLEAN_FOR_DONE)
   })
 })
 

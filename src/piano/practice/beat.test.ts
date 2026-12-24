@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BeatFollower, ON_BEAT_MS } from './beat'
+import { BeatFollower, ON_BEAT_MS, type TimedNotes } from './beat'
+import { OUT_OF_TIME_MS } from './tolerances'
 
 const BEAT = 1000
 const spots = [
@@ -82,5 +83,96 @@ describe('BeatFollower', () => {
     const follower = new BeatFollower(spots, BEAT)
     expect(follower.onTime(-500)).toMatchObject({ position: 0, entered: -1 })
     expect(follower.onTime(0)).toMatchObject({ position: 0, entered: 0 })
+  })
+})
+
+// Eighths at 100 a minute, 300 ms apart: the moments of a repeated note are both
+// within reach of a key between them.
+describe('BeatFollower, a repeated note', () => {
+  const EIGHTHS = [
+    { atMs: 0, notes: [60] },
+    { atMs: 300, notes: [60] },
+    { atMs: 600, notes: [62] },
+  ]
+  const judge = (
+    presses: [key: number, at: number][],
+    spots: TimedNotes[] = EIGHTHS,
+    options?: { outOfTimeMs: number },
+    beatMs = 600,
+  ) => {
+    const follower = new BeatFollower(spots, beatMs, new Set(), options)
+    for (const [key, at] of presses) {
+      follower.onHeld(new Set([key]), at)
+      follower.onHeld(new Set(), at + 1)
+    }
+    follower.onTime(9000)
+    return follower.results
+  }
+  const offs = (...args: Parameters<typeof judge>) =>
+    judge(...args).map(({ offMs }) => offMs)
+  const late = (by: number): [number, number][] =>
+    EIGHTHS.map(({ atMs, notes: [key = 0] }) => [key, atMs + by])
+
+  it('is each its own when played steadily a little late', () => {
+    expect(offs(late(160))).toEqual([160, 160, 160])
+    // With a piece's settings too.
+    const inTime = { outOfTimeMs: OUT_OF_TIME_MS }
+    expect(offs(late(160), EIGHTHS, inTime, 0)).toEqual([160, 160, 160])
+  })
+
+  it('is the second, on the beat, when the first was left out', () => {
+    expect(
+      offs([
+        [60, 300],
+        [62, 600],
+      ]),
+    ).toEqual([null, 0, 0])
+    expect(
+      offs([
+        [60, 300 + ON_BEAT_MS],
+        [62, 600],
+      ]),
+    ).toEqual([null, 200, 0])
+  })
+
+  it('is the second when it comes early after the first', () => {
+    expect(
+      offs([
+        [60, 0],
+        [60, 150],
+        [62, 600],
+      ]),
+    ).toEqual([0, -150, 0])
+  })
+
+  it('is each its own in chords that share it', () => {
+    const chords = [
+      { atMs: 0, notes: [60, 64] },
+      { atMs: 300, notes: [60, 67] },
+    ]
+    const presses: [number, number][] = [
+      [60, 160],
+      [64, 170],
+      [60, 460],
+      [67, 470],
+    ]
+    expect(judge(presses, chords)).toEqual([
+      { offMs: 170, missing: [], wrong: [] },
+      { offMs: 170, missing: [], wrong: [] },
+    ])
+  })
+
+  it('is a rolled chord’s, though the next note is nearer', () => {
+    const rolled = [
+      { atMs: 0, notes: [48, 55, 60], reachMs: 150, rollEndsMs: 300 },
+      { atMs: 300, notes: [60], reachMs: 150 },
+    ]
+    const presses: [number, number][] = [
+      [48, 0],
+      [55, 80],
+      [60, 160],
+      [60, 300],
+    ]
+    expect(offs(presses, rolled, undefined, 0)).toEqual([160, 0])
   })
 })

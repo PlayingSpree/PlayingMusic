@@ -290,6 +290,11 @@ function read(display: OpenSheetMusicDisplay): {
                   : tie && tie.StartNote !== note
                     ? 'tied'
                     : 'note',
+                // The library ties the bar before the endings to the first
+                // only, and marks the second's note as a tie without a start.
+                ...(note.TieStopWithoutStartDirection !== undefined && {
+                  tiedIn: true,
+                }),
                 ornament: voice.OrnamentContainer
                   ? 'trill'
                   : note.TremoloInfo

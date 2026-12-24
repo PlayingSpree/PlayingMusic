@@ -143,6 +143,65 @@ describe('playOut', () => {
       [3, 'tied', 0.5],
     ])
   })
+
+  describe('a note tied into the second ending', () => {
+    // 3/4: 0 pickup G4 |: 1 C5 | 2 D5 E5~ |1. ~E5 G4 :|2. ~E5 (dotted half) |,
+    // as engrave reads it: bar 2's tie goes to the first ending only, and the
+    // second's E5 is a tie with no start.
+    const three = (at: number, length = 0.75): WrittenBar => ({
+      ...four(at, { meter: { beats: 3, unit: 4 } }),
+      length,
+    })
+    const bars = [
+      three(0, 0.25),
+      three(0.25),
+      three(1),
+      three(1.75),
+      three(2.5),
+    ]
+    const notes = (tiedIn: boolean) => [
+      written({ bar: 0, at: 0, midi: 67 }),
+      written({ bar: 1, at: 0.25, midi: 72, length: 0.75 }),
+      written({ bar: 2, at: 1, midi: 74, length: 0.5 }),
+      written({ bar: 2, at: 1.5, midi: 76, length: 0.75 }),
+      written({ bar: 3, at: 1.75, midi: 76, length: 0.75, kind: 'tied' }),
+      written({ bar: 3, at: 2.25, midi: 67 }),
+      written({
+        bar: 4,
+        at: 2.5,
+        midi: 76,
+        length: 0.75,
+        ...(tiedIn && { tiedIn }),
+      }),
+    ]
+    const order = [0, 1, 2, 3, 1, 2, 4]
+    const ending = (tiedIn: boolean) =>
+      playOut({ notes: notes(tiedIn), bars }, order)
+        .notes.filter(({ bar }) => bar >= 5)
+        .map(({ bar, kind, length }) => [bar, kind, length])
+
+    it('holds on from the bar before the first, with no second press', () => {
+      expect(ending(true)).toEqual([
+        [5, 'note', 0.5],
+        // Struck in bar 2, the E5 lasts to the end of the second ending.
+        [5, 'note', 1],
+        [6, 'tied', 0.75],
+      ])
+    })
+
+    it('is struck where the page has no tie into it', () => {
+      expect(ending(false)).toEqual([
+        [5, 'note', 0.5],
+        [5, 'note', 0.75],
+        [6, 'note', 0.75],
+      ])
+    })
+
+    it('is struck going down the page', () => {
+      const piece = playOut({ notes: notes(true), bars }, [0, 1, 2, 3, 4])
+      expect(piece.notes.at(-1)?.kind).toBe('note')
+    })
+  })
 })
 
 describe('barsShown', () => {

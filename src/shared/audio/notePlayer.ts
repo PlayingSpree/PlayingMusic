@@ -133,7 +133,7 @@ export class NotePlayer {
   dropWaiting(): void {
     for (const timer of this.waiting) clearTimeout(timer)
     this.waiting.clear()
-    const ctx = this.shared.running()
+    const ctx = this.shared.current()
     if (ctx === null) return
     const now = ctx.currentTime
     // Stopped ahead of its start, a note never sounds.
@@ -144,12 +144,23 @@ export class NotePlayer {
     })
   }
 
-  // Cut every note, sounding or still scheduled.
+  // Cut every note, sounding or still scheduled, whatever the context's state:
+  // a stopped context's clock stands still, so a note left scheduled on it
+  // would play on after it runs again, over whatever comes next.
   silence(): void {
     for (const timer of this.waiting) clearTimeout(timer)
     this.waiting.clear()
-    const ctx = this.shared.running()
+    const ctx = this.shared.current()
     if (ctx === null) return
+    if (ctx.state !== 'running') {
+      // Nothing is rendering, so no fade is needed: a stop at the frozen
+      // clock takes effect before the first sound once it runs again.
+      for (const voice of this.voices) {
+        for (const osc of voice.oscillators) osc.stop(ctx.currentTime)
+      }
+      this.voices = []
+      return
+    }
     const from = ctx.currentTime + CUT_LEAD_SECONDS
     const end = from + CUT_SECONDS
     for (const voice of this.voices) {

@@ -25,6 +25,7 @@ import {
   type OpenPiece,
 } from '../store/piecesStore'
 import { CountNumber } from './CountNumber'
+import { keepTicking } from './keepTicking'
 import { loadPieceSheet } from './loadPiece'
 import { useMissingMidi } from './missingMidi'
 import { PieceChoices } from './PieceChoices'
@@ -61,11 +62,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   const beating = phase === 'counting' || phase === 'playing'
   useEffect(() => {
     if (!beating) return
-    let frame = requestAnimationFrame(function run() {
-      piecesStore.getState().tick()
-      frame = requestAnimationFrame(run)
-    })
-    return () => cancelAnimationFrame(frame)
+    return keepTicking(() => piecesStore.getState().tick())
   }, [beating])
   const scroller = useRef<HTMLDivElement>(null)
   const missing = useMissingMidi({

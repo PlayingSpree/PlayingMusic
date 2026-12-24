@@ -27,7 +27,6 @@ export interface HandStep {
 export interface LoopState extends HandStep {
   clean: number // in a row
   bad: number
-  bars: number // since the chords began to change
   helpedAt: number // the tempo the app last took the left hand back at, 0 for none
   done: boolean
 }
@@ -54,36 +53,40 @@ export function afterBar(
   const good = state.part === 'both' ? verdict.both : verdict.right
   const clean = good ? state.clean + 1 : 0
   const bad = good ? 0 : state.bad + 1
-  const bars = state.changing ? state.bars + 1 : 0
-  const next = { ...state, clean, bad, bars }
+  const next = { ...state, clean, bad }
   const tempo = state.beatsPerMinute
   const slower = Math.max(slowest, tempo - TEMPO_STEP)
 
   if (state.part === 'right') {
-    if (clean >= CLEAN_FOR_BOTH) return { ...fresh, bars, part: 'both' }
+    if (clean >= CLEAN_FOR_BOTH) return { ...fresh, part: 'both' }
     if (bad < BAD_FOR_HELP) return next
-    return { ...fresh, bars, beatsPerMinute: slower }
+    return { ...fresh, beatsPerMinute: slower }
   }
   if (bad >= BAD_FOR_HELP) {
     // A second time at one tempo, and the tempo is what is wrong.
     const beatsPerMinute = state.helpedAt === tempo ? slower : tempo
-    return { ...fresh, bars, part: 'right', beatsPerMinute, helpedAt: tempo }
+    return { ...fresh, part: 'right', beatsPerMinute, helpedAt: tempo }
   }
   if (clean >= CLEAN_FOR_TEMPO && tempo < target) {
     const faster = Math.min(target, tempo + TEMPO_STEP)
-    return { ...fresh, bars, beatsPerMinute: faster }
+    return { ...fresh, beatsPerMinute: faster }
   }
   if (clean >= CLEAN_FOR_TEMPO && !state.changing) {
-    return { ...fresh, bars: 0, changing: true }
+    return { ...fresh, changing: true }
   }
-  return { ...next, done: clean >= CLEAN_FOR_DONE && bars >= cycle }
+  return { ...next, done: clean >= cleanNeeded(state, { target, cycle }) }
 }
 
-// How many clean bars in a row the step takes.
-export function cleanNeeded(state: LoopState, target: number): number {
+// How many clean bars in a row the step takes. To end, a run through the whole
+// round with both hands: bars that went by with the right hand alone, or before
+// a slip, have not had every chord with the left.
+export function cleanNeeded(
+  state: LoopState,
+  { target, cycle }: { target: number; cycle: number },
+): number {
   if (state.part === 'right') return CLEAN_FOR_BOTH
   return state.changing && state.beatsPerMinute >= target
-    ? CLEAN_FOR_DONE
+    ? Math.max(CLEAN_FOR_DONE, cycle)
     : CLEAN_FOR_TEMPO
 }
 
@@ -123,6 +126,7 @@ export class HandByHand {
   private readonly loop: LessonLoop
   private readonly held: readonly LaidBar[]
   private readonly changing: readonly LaidBar[]
+  private readonly cycle: number // bars that ask for keys in a round
   private turn = 0
   // The change each bar began under, by the bar's index.
   private readonly eras: number[] = []
@@ -135,6 +139,7 @@ export class HandByHand {
     this.held =
       loop.first === null ? [] : layLoop(rhythm, [loop.first], loop.tune)
     this.changing = layLoop(rhythm, loop.chords, loop.tune)
+    this.cycle = this.changing.filter(asksFor).length
     this.run = new BarRun(startAt)
     this.current = {
       // With nothing for the right hand there is no step for it alone.
@@ -143,7 +148,6 @@ export class HandByHand {
       changing: loop.first === null,
       clean: 0,
       bad: 0,
-      bars: 0,
       helpedAt: 0,
       done: false,
     }
@@ -156,8 +160,10 @@ export class HandByHand {
     return this.current
   }
 
-  get target(): number {
-    return this.loop.target
+  // How many clean bars in a row the step takes.
+  get needed(): number {
+    const { target } = this.loop
+    return cleanNeeded(this.current, { target, cycle: this.cycle })
   }
 
   // The last bar that is over, and what the player had in it.
@@ -183,7 +189,7 @@ export class HandByHand {
         {
           slowest: startTempo(this.loop.rhythm),
           target: this.loop.target,
-          cycle: this.changing.filter(asksFor).length,
+          cycle: this.cycle,
         },
       )
       if (changed(was, this.current)) this.era++

@@ -4,6 +4,13 @@ import type { AttemptPhase, LifecycleHost, LifecycleState } from './lifecycle'
 import type { ScalePrompt } from './prompts'
 import { HEAR_OUT_MS, readRunNote } from './wrongNotes'
 
+// A0 and C8, the ends of an 88-key piano. The app doesn't know the keyboard's
+// own size here, so only a run off every piano is refused at its start; the
+// root in another octave straight after it is what gets a player out of one
+// off theirs (noteOn).
+const PIANO_LOWEST = 21
+const PIANO_HIGHEST = 108
+
 // The §6.6 scale-run attempt machine: a run is a sequence of single notes,
 // which §6.2's held-set judging can't express, so it gets its own machine
 // reporting the same LifecycleState — the pill, stats recording, callouts
@@ -100,20 +107,12 @@ export class RunLifecycle {
   private noteOn(note: number): void {
     const prompt = this.prompt
     if (!prompt) return
-    const start = this.notes[0]
+    const isRoot = pitchClass(note) === pitchClass(prompt.scale.root)
     if (this.played === 0) {
       // The first note must be the root, in any octave; it fixes where the
       // run sits.
-      if (
-        start === undefined ||
-        pitchClass(note) !== pitchClass(prompt.scale.root)
-      ) {
-        this.miss(note)
-        return
-      }
-      const shift = note - start
-      this.notes = this.notes.map((n) => n + shift)
-      this.progress()
+      if (isRoot && this.fixAt(note)) this.progress()
+      else this.miss(note)
       return
     }
     if (note === this.notes[this.played]) {
@@ -123,13 +122,31 @@ export class RunLifecycle {
     // Starting over is free (§6.6): the exact starting note, while it isn't
     // the awaited one, restarts the run — no miss, the clock still running.
     // At the end of an up-and-down run it *is* the awaited one, so it can't
-    // be mistaken for this.
-    if (note === start) {
+    // be mistaken for this. So does the root in another octave while the run
+    // hasn't got past its first note: one begun too high for the keyboard
+    // could otherwise never be finished, nor begun again lower, and with one
+    // note played there is nothing yet to lose. Further in, it is a miss.
+    if (note === this.notes[0] || (isRoot && this.played === 1)) {
+      if (!this.fixAt(note)) {
+        this.miss(note)
+        return
+      }
       this.played = 0
       this.progress()
       return
     }
     this.miss(note)
+  }
+
+  // Moves the run to begin on this note, unless it would then run off an
+  // 88-key piano — a start no keyboard can finish, so it fixes nothing.
+  private fixAt(note: number): boolean {
+    const start = this.notes[0]
+    if (start === undefined) return false
+    const moved = this.notes.map((n) => n + note - start)
+    if (moved.some((n) => n < PIANO_LOWEST || n > PIANO_HIGHEST)) return false
+    this.notes = moved
+    return true
   }
 
   // One more note of the run played: the last is ✔, anything before it

@@ -49,3 +49,28 @@ export function fakeFiles(
     remove: async (ids) => ids.forEach((id) => data.delete(id)),
   }
 }
+
+// Test-only: every field of a saved value, as paths ('pieces[].choices.pace'),
+// the items of a list taken together, sorted. What the saved-shape tests
+// record beside each key's version (DESIGN.md §4).
+export function fieldPaths(value: unknown): string[] {
+  const paths = new Set<string>()
+  const walk = (item: unknown, path: string) => {
+    if (Array.isArray(item)) {
+      if (item.length === 0) paths.add(`${path}[]`)
+      for (const each of item) walk(each, `${path}[]`)
+    } else if (
+      typeof item === 'object' &&
+      item !== null &&
+      Object.keys(item).length > 0
+    ) {
+      for (const [key, each] of Object.entries(item)) {
+        walk(each, path === '' ? key : `${path}.${key}`)
+      }
+    } else {
+      paths.add(path)
+    }
+  }
+  walk(value, '')
+  return [...paths].sort()
+}

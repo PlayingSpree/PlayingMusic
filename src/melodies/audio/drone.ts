@@ -54,8 +54,17 @@ export class Drone {
     this.request(tonicMidi, fadeMs / 1000)
   }
 
+  // Takes effect now, not once the context runs: queued, a stop made while
+  // iOS has the context interrupted would let the drone sound again on
+  // resume before fading.
   stop(): void {
-    this.request(null, FADE_OUT_SECONDS)
+    this.wanted = null
+    const ctx = this.shared.current()
+    if (ctx === null || this.voice === null) return
+    if (ctx.state === 'running') this.release(ctx, this.voice, FADE_OUT_SECONDS)
+    // The clock stands still: stopped at it, nothing more of it sounds.
+    else for (const osc of this.voice.oscillators) osc.stop(ctx.currentTime)
+    this.voice = null
   }
 
   setVolume(volume: number): void {

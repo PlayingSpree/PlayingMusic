@@ -5,9 +5,11 @@ import {
   defaultState,
   sanitizeStateV1,
   sanitizeStateV2,
+  sanitizeStateV3,
   SCHEMA_VERSION,
   type PersistedState,
   type PersistedStateV1,
+  type PersistedStateV2,
 } from './schema'
 import { emptySongsByEar } from '../practice'
 import { emptyCourse } from './course'
@@ -17,10 +19,10 @@ import { emptyReading } from './reading'
 // initial unlock count on first use; the lifetime best combo streak (also
 // new in v2) starts at 0, same as a fresh install — and so does everything
 // v2 gained with scales, since a v1 state is chords-only.
-export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
+export function migrateV1ToV2(state: PersistedStateV1): PersistedStateV2 {
   return {
     ...state,
-    version: SCHEMA_VERSION,
+    version: 2,
     presetProgress: {},
     bestComboStreak: 0,
     side: 'chords',
@@ -34,6 +36,13 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
   }
 }
 
+// v2 → v3: everything carries over as it is. Only the number moved, so that a
+// window still on a build from before it stops saving rather than dropping the
+// fields it doesn't know (schema.ts, at SCHEMA_VERSION).
+export function migrateV2ToV3(state: PersistedStateV2): PersistedState {
+  return { ...state, version: SCHEMA_VERSION }
+}
+
 // `raw` is the parsed value at STATE_STORAGE_KEY. Version upgrades chain
 // here (v1 → v2 → … before the final sanitize) as the schema evolves. An
 // unrecognized version — i.e. a *newer* build's state read by an older one —
@@ -42,8 +51,11 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedState {
 export function migrateState(raw: unknown): PersistedState {
   if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
     const state = raw as Record<string, unknown>
-    if (state.version === SCHEMA_VERSION) return sanitizeStateV2(state)
-    if (state.version === 1) return migrateV1ToV2(sanitizeStateV1(state))
+    if (state.version === SCHEMA_VERSION) return sanitizeStateV3(state)
+    if (state.version === 2) return migrateV2ToV3(sanitizeStateV2(state))
+    if (state.version === 1) {
+      return migrateV2ToV3(migrateV1ToV2(sanitizeStateV1(state)))
+    }
   }
   return defaultState()
 }

@@ -52,6 +52,13 @@ export class SharedAudioContext {
     return this.context?.state === 'running' ? this.context : null
   }
 
+  // The context in whatever state it's in, without creating or resuming it:
+  // for cutting sound, which needs no gesture and mustn't wait for the clock
+  // to run again (iOS can interrupt it before the page hears it's hidden).
+  current(): AudioContext | null {
+    return this.context
+  }
+
   // For the one sound that must not be dropped (the drone): run `fn` now if
   // the context is running, otherwise as soon as it starts. The Start tap
   // primes and starts the drone in the same tick, before resume() settles.

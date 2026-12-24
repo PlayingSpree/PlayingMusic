@@ -17,7 +17,11 @@ import { parseJson, type KeyValueStore } from '../../shared/kv'
 import { SavedState } from '../../shared/savedState'
 
 export const PIECES_STORAGE_KEY = 'playingmusic:pieces'
-export const PIECES_VERSION = 1
+// Moves, as the piano side's SCHEMA_VERSION does, whenever a field is added
+// (schema.ts says why). 2 is 1 as 1.25.0 left it: the choices, their pace,
+// speed and options, and the bar marks came within 1, so a window from before
+// them saved the pieces back without them. sanitizePieces reads a 1 as it is.
+export const PIECES_VERSION = 2
 
 export interface Piece {
   id: string

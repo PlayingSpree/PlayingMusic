@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   APP_STATE_KEY,
+  APP_STATE_VERSION,
   DEFAULT_GOAL_MINUTES,
   DEFAULT_NOTE_VOLUME,
   loadAppState,
@@ -13,7 +14,7 @@ import {
 } from './appState'
 import { createAppStore } from './appStore'
 import type { KeyValueStore } from './kv'
-import { fakeBrowser } from './testing'
+import { fakeBrowser, fieldPaths } from './testing'
 
 function memoryKV(initial: Record<string, unknown> = {}): KeyValueStore & {
   data: Map<string, string>
@@ -176,5 +177,20 @@ describe('appStore', () => {
       kv.data.get(PLAYINGCHORD_KEY),
       kv.data.get(PLAYINGMELODIES_KEY),
     ]).toEqual(before)
+  })
+})
+
+describe('the saved shape', () => {
+  // A window still on an older build can tell a newer state only by its
+  // version (§4): a field added without moving it is saved back without it.
+  it('is recorded with its version', () => {
+    const saved = sanitizeAppState({ goalMinutes: 15, noteVolume: 0.6 })
+    expect(
+      { version: APP_STATE_VERSION, fields: fieldPaths(saved) },
+      'the saved shape changed: if a field was added, bump APP_STATE_VERSION and read the older one too, then record the new shape here',
+    ).toEqual({
+      version: 1,
+      fields: ['goalMinutes', 'noteVolume', 'part', 'version'],
+    })
   })
 })

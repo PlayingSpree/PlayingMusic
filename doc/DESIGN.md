@@ -4,7 +4,7 @@ One web app for learning music. **Chords**, **Scales**, **Reading**, **Course** 
 **Pieces** are practiced on a MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.25.0** (2026-12-23). Revision history lives in
+Spec version: **1.26.0** (2026-12-24). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -119,7 +119,12 @@ in all, and once it is full progress stops being saved; a few scores must not do
 **Several windows share them.** Each window works from its own copy, so before saving
 it takes over what another has saved since, and a running session carries on from the
 combined records. A window left open across an update that changed a schema stops
-saving rather than resetting data it can't read.
+saving rather than resetting data it can't read, or dropping fields it doesn't know.
+
+**Any field added to a key moves its version**, with a migration, even one that defaults
+when absent: the version is all an older build can tell a newer state by, in storage or in a
+backup. The price is that an older build *started* on newer data resets it, so a published
+version isn't taken back by publishing the one before it.
 
 **First launch takes over the separate apps' progress.** PlayingChord and
 PlayingMelodies are served from the same origin, so their saved state is readable.

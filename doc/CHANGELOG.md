@@ -9,6 +9,29 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.26.0 — 2026-12-24 — Nine fixes from a bug hunt
+
+- **Reading, Keep the beat**: a repeated note played steadily a little late is no longer given
+  to the next one, which marked the first missed and a later one wrong (PIANO.md §6.8).
+- **Course**: a New lesson ends on a clean run through all its chords with both hands. Bars
+  with the right hand alone, and bars before a slip, counted toward it until now (PIANO.md
+  §6.11).
+- **Scales** dealt for both hands no longer pass on the right hand alone: a hand not yet
+  played holds the scale back, shown as *pending* (PIANO.md §3.6).
+- Switching the circle-of-fifths order leaves a chord set aside where its new place is open,
+  rather than dealing it again (PIANO.md §5.1).
+- A scale run begun too high for the keyboard can be begun again in another octave straight
+  after its first note, and one that would leave an 88-key piano isn't begun (PIANO.md §6.6).
+- **Pieces**: with Repeats on, a note tied into a second ending needs no second press. In
+  time's clicks and the app's hand go on when the page stops drawing for a moment (PIANO.md
+  §6.9).
+- **Melodies**: a pause made while the phone has interrupted the sound still cuts the notes and
+  the drone, so nothing old plays on after Resume (MELODIES.md §6).
+- A window left open on an older version stops saving, where it dropped what newer versions
+  had added, and an older version refuses a newer backup. The piano side's saved state is
+  schema v3 and the pieces' version 2, both the same data under a new number. 1.25.0 started
+  on it would reset it, so don't publish that again over this one (DESIGN.md §4).
+
 ## 1.25.0 — 2026-12-23 — Passes stay on their chords
 
 - Switching the circle-of-fifths order keeps every pass on its chord. Until now passes stayed

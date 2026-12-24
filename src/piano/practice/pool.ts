@@ -404,9 +404,10 @@ export class Pool {
 
   // The §5.1 pass grade of a whole chord: the worst of its combos in this pool
   // — the same figure Home's In play row shows (§7.1), so a chord can't read
-  // red there and pass here. Combos with no history don't count against it;
-  // with none at all the chord has no grade. `source` swaps in other records
-  // than the pool's own — the learn loop's session-local ones (§5.4).
+  // red there and pass here. Combos with no history don't count against it,
+  // save a scale's hand (handUnplayed); with none at all the chord has no
+  // grade. `source` swaps in other records than the pool's own — the learn
+  // loop's session-local ones (§5.4).
   chordGrade(
     chordKey: string,
     source: ComboStatsSource = this.#stats,
@@ -418,12 +419,14 @@ export class Pool {
       const record = source.get(key)
       if (record !== null) records.push([key, record])
     }
-    return worstChordGrade(records)
+    const grade = worstChordGrade(records)
+    return grade !== null && this.#handUnplayed(chordKey, source) ? 'F' : grade
   }
 
   // The same fold through the display rule (§7.5) — an unproven combo reads
-  // `pending`, not F. What the §5.2 suggestion judges on: a chord that has barely
-  // been played needs reps, not a bench.
+  // `pending`, not F, and so does a scale held back only by a hand not played
+  // yet: that F is a missing hand, not a verdict. What the §5.2 suggestion
+  // judges on: a chord that has barely been played needs reps, not a bench.
   displayGrade(chordKey: string): DisplayGrade | null {
     const records: KeyedRecord[] = []
     for (const combo of this.combos) {
@@ -432,7 +435,30 @@ export class Pool {
       const record = this.#stats.get(key)
       if (record !== null) records.push([key, record])
     }
-    return worstChordDisplayGrade(records)
+    const grade = worstChordDisplayGrade(records)
+    return grade !== null && grade !== 'F' && this.#handUnplayed(chordKey)
+      ? 'pending'
+      : grade
+  }
+
+  // Is this a scale dealt for both hands, one of which has no record yet
+  // (§3.6)? Then it isn't passed: a scale passes only once both hands reach D,
+  // which is what makes a lagging hand hold the unlock queue. Otherwise two
+  // clean right-hand runs would pass it before the left was ever dealt. An
+  // untried voicing or shape still doesn't count against an item (§5.1); a hand
+  // is what the player chose to have both of.
+  #handUnplayed(
+    chordKey: string,
+    source: ComboStatsSource = this.#stats,
+  ): boolean {
+    const played = new Map<Hand, boolean>()
+    for (const combo of this.combos) {
+      if (!isScaleCombo(combo) || combo.hand === null) continue
+      if (poolChordKey(combo) !== chordKey) continue
+      const record = source.get(comboKey(combo))
+      played.set(combo.hand, played.get(combo.hand) === true || record !== null)
+    }
+    return played.size > 1 && [...played.values()].includes(false)
   }
 
   // Was this chord ever played for another hand than the ones dealt, or for none
