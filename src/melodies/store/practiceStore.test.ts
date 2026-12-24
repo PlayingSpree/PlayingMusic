@@ -662,4 +662,30 @@ describe('two windows (DESIGN.md §4)', () => {
     vi.advanceTimersByTime(RIGHT_FEEDBACK_MS)
     expect(one.phase()?.kind).toBe('answering')
   })
+
+  it('leaves the preset reset, and still counts the answers', () => {
+    const browser = fakeBrowser()
+    const one = setup(allPassed('major'), NO_KEY_CUE, memoryStorage(browser))
+    const two = setup(undefined, NO_KEY_CUE, memoryStorage(browser))
+    one.start({ mode: 'speed' })
+    vi.advanceTimersByTime(SETTLE_MS)
+    one.answerWrong()
+    while (one.phase()?.kind === 'feedback') vi.advanceTimersByTime(100)
+    two.store.getState().resetPreset('major')
+    one.answerWrong()
+    two.storage.refresh()
+    const { presetProgress, presetStats, confusions, totals } =
+      two.storage.state
+    expect(presetProgress.major).toBeUndefined()
+    expect(presetStats.major).toBeUndefined()
+    expect(confusions).toEqual([])
+    expect(totals.major?.speed?.answered).toBe(2)
+
+    // The next session is on the records again.
+    one.store.getState().close()
+    one.start({ mode: 'notes' })
+    vi.advanceTimersByTime(SETTLE_MS)
+    one.answerRight()
+    expect(one.storage.state.presetProgress.major).toBeDefined()
+  })
 })

@@ -218,11 +218,15 @@ function play(state: SessionState, cue: Cue): SessionEffect {
   return { kind: 'play', tonicMidi: tonicMidi(state.tonic), cue }
 }
 
-// The state with the player listening to this cue (§5). Not after a Speed
-// timeout: prompts that run out by themselves are nobody's practice, and
-// would otherwise hold the clock open for as long as they kept coming.
+// The state with the player listening to this cue (§5). Not once two Speed
+// prompts in a row have timed out: prompts that run out by themselves are
+// nobody's practice, and would otherwise hold the clock open for as long as
+// they kept coming. After one, the player may only have hesitated.
 function listening(state: SessionState, cue: Cue, nowMs: number): SessionState {
-  if (state.answers.at(-1)?.timeMs === null) return state
+  const last = state.answers.slice(-2)
+  if (last.length === 2 && last.every(({ timeMs }) => timeMs === null)) {
+    return state
+  }
   return {
     ...state,
     activity: listenActivity(state.activity, nowMs, cue.lengthMs),

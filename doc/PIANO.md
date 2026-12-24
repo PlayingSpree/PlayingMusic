@@ -1562,7 +1562,10 @@ is refused and adds nothing.
 - A second file of the same name asks whether to replace the first. What was picked for the
   piece, and its marks, stay when the number of bars does.
 - With several instruments the piano's is asked for, once, and the others aren't drawn.
-- Bars go by the numbers printed on the score, where a pickup is often bar 0.
+- Bars go by the numbers printed on the score, where a pickup is often bar 0. A bar the file
+  leaves out of its count, such as the second half of one split by a repeat, goes by the number
+  before it. Where the numbers don't count up, as with a second movement from 1 again, they are
+  counted from 1 through the file.
 
 **A file is somebody else's data.** The score library takes text that is no XML for a web
 address and fetches it, which would send a file's contents out of the browser, and it draws
@@ -1689,7 +1692,8 @@ D.S. *Listen* does the same.
   scrolled early, since that would move the notes being played. A loop that waits has it at its
   end too, for who goes straight on; in time the count-in is there to look at the first line.
 - Back in a bar, the tempo is what it was there. After an ending it goes on as it was, whatever
-  the ending passed over did. A repeated pickup is the end of its bar each time.
+  the ending passed over did, unless it has a tempo mark of its own, though it be the same as the
+  bar's above it. A repeated pickup is the end of its bar each time.
 
 It is played out into a longer piece without repeats (`practice/pieces/repeats.ts`), so nothing
 that follows, times or counts knows about them; only the page and the marks go back to the
@@ -1945,7 +1949,7 @@ the course's own keeps to that one.
   shape is asked for, that says which note is the lowest.
 - **MIDI doesn't say which hand pressed a key**, so notes are judged by pitch and time alone. A
   chord that fits one hand and lacks its root without its lowest note is a right hand with no
-  left, not the other way round.
+  left, not the other way round. So C E G close above a B is C/B, with both hands.
 - Pedal and note lengths aren't judged.
 - In a free rhythm (the static broken chord) only the chord and its bass are asked for, and
   any other note of the chord is welcome.

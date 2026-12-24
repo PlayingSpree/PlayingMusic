@@ -661,7 +661,8 @@ function leftNotes(ask: Ask, notes: readonly number[]): number[] | null {
 }
 
 // Whether the lowest note was the left hand's, and not the bottom of a chord
-// played with one hand.
+// played with one hand. The bass of a slash chord never is, however close: the
+// right hand has the whole chord without it, root and all.
 function standsApart(
   notes: readonly number[],
   rest: readonly number[],
@@ -671,6 +672,10 @@ function standsApart(
   if (typeof rh.play !== 'string') return true
   const span = (notes.at(-1) ?? 0) - (notes[0] ?? 0)
   if (span >= HAND_SPAN) return true
+  const { root, bass } = rh.chord
+  if (bass.pc !== root.pc && left.every((n) => pitchClass(n) === bass.pc)) {
+    return rest.some((n) => pitchClass(n) === root.pc)
+  }
   return left.every((note) => {
     const pc = pitchClass(note)
     return !rh.tones.all.has(pc) || rest.some((n) => pitchClass(n) === pc)

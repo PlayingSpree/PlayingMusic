@@ -3,6 +3,7 @@
 // and places on the page in pixels.
 
 import {
+  InstantaneousTempoExpression,
   MusicPartManagerIterator,
   OpenSheetMusicDisplay,
   RhythmInstruction,
@@ -14,7 +15,9 @@ import {
 import {
   barOrder,
   likelyPiano,
+  printedNumbers,
   scoreText,
+  tempoChanges,
   type ScoreContent,
   type WrittenBar,
   type WrittenNote,
@@ -232,12 +235,9 @@ function read(display: OpenSheetMusicDisplay): {
   let fifths = 0
   let tempo = 0
   let meter: WrittenBar['meter']
-  // Only where they count up: a file may number a second part from 1 again, or
-  // one bar in two halves.
-  const numbers = SourceMeasures.map((m) => m.getPrintedMeasureNumber())
-  const numbered = numbers.every(
-    (number, i) =>
-      Number.isInteger(number) && (i === 0 || number > (numbers[i - 1] ?? 0)),
+  // The file's own: for a bar without one the library counts for itself.
+  const numbers = printedNumbers(
+    SourceMeasures.map((m): number | undefined => m.MeasureNumberXML),
   )
   const bars = SourceMeasures.map((measure, i): WrittenBar => {
     fifths = measure.getKeyInstruction(keyStaff ?? 0)?.Key ?? fifths
@@ -246,17 +246,23 @@ function read(display: OpenSheetMusicDisplay): {
     // The library makes one up for a file without any.
     const changes = display.Sheet.HasBPMInfo ? temposOf(measure) : []
     const [first] = changes
-    if (first && first.at - at < 1e-6) tempo = changes.shift()?.tempo ?? tempo
-    const starts = tempo
-    tempo = changes.at(-1)?.tempo ?? tempo
+    const own = first && first.at - at < 1e-6 ? changes.shift() : undefined
+    const starts = own?.tempo ?? tempo
+    tempo = changes.at(-1)?.tempo ?? starts
     return {
       at,
       tempo: starts,
-      ...(changes.length > 0 && { tempos: changes }),
+      ...(own?.marked && { marked: true }),
+      ...(changes.length > 0 && {
+        tempos: changes.map((change) => ({
+          at: change.at,
+          tempo: change.tempo,
+        })),
+      }),
       length: measure.Duration.RealValue,
       ...(meter && { meter }),
       fifths,
-      ...(numbered && { number: numbers[i] }),
+      ...(numbers && { number: numbers[i] }),
     }
   })
   SourceMeasures.forEach((measure, bar) => {
@@ -341,22 +347,27 @@ function orderOf(
   }
 }
 
-// The tempo changes in a bar. A metronome mark has its own; the library tells what
-// other words set, or a tempo that is only heard, for the last one of the bar.
-function temposOf(measure: SourceMeasure): { at: number; tempo: number }[] {
-  const all = measure.TempoExpressions
-  return all.flatMap((expression, i) => {
-    const mark = expression.InstantaneousTempo
-    const tempo =
-      mark?.TempoType === TempoType.metronomeMark
-        ? mark.TempoInQuarterNotesPerMinute
-        : i === all.length - 1
-          ? measure.TempoInBPM
-          : 0
-    return tempo > 0
-      ? [{ at: expression.AbsoluteTimestamp.RealValue, tempo }]
-      : []
+function temposOf(measure: SourceMeasure) {
+  const directions = measure.TempoExpressions.map((expression) => {
+    const says = expression.InstantaneousTempo as
+      InstantaneousTempoExpression | undefined
+    const isMark = says?.TempoType === TempoType.metronomeMark
+    return {
+      at: expression.AbsoluteTimestamp.RealValue,
+      mark: isMark ? says.TempoInQuarterNotesPerMinute : null,
+      words:
+        says?.TempoType === TempoType.inst
+          ? {
+              tempo: says.TempoInBpm,
+              usual: InstantaneousTempoExpression.getDefaultValueForInstTempo(
+                says.InstTempo,
+              ),
+            }
+          : null,
+      onlyHeard: !says && !expression.ContinuousTempo,
+    }
   })
+  return tempoChanges(directions, measure.TempoInBPM)
 }
 
 // Null where it goes on as before.

@@ -341,6 +341,22 @@ describe('which keys are right', () => {
     expect(withRight([60, 64, 67], overB, 48)).not.toEqual([])
   })
 
+  it('hears both hands of a slash chord played close together', () => {
+    for (const chord of SLASH_CHORDS) {
+      const { root, bass } = chord
+      const right = [0, 4, 7].map((up) => 60 + root.pc + up)
+      const below = 48 + root.pc + ((bass.pc - root.pc + 12) % 12)
+      expect(withRight(right, chord, below), `${root.pc}/${bass.pc}`).toEqual(
+        [],
+      )
+    }
+    // The bass alone is still missed, and so is the chord without it.
+    const overB = SLASH_CHORDS[0]
+    if (!overB) throw new Error('no slash chord')
+    expect(withRight([60, 64, 67], overB, 60)).not.toEqual([])
+    expect(withRight([64, 67], overB, 59)).not.toEqual([])
+  })
+
   it('leaves trying the keys before the first bar alone', () => {
     const run = runOf('straight-beat', [C])
     const early = [61, 63, 66].map((note) => ({ note, at: START - 700 }))

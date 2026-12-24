@@ -152,6 +152,9 @@ export function createPracticeStore({
   now = () => Date.now(),
   rng = Math.random,
 }: PracticeStoreDeps = {}) {
+  // Whether the running session's records are no longer the preset's: it was
+  // reset in another window, and saving them would undo that.
+  let cutOff = false
   const store = createStore<PracticeStoreState>()((set, get) => {
     const timers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -224,9 +227,10 @@ export function createPracticeStore({
 
     // Writes a step's changes through: the preset's records once an answer
     // is graded, active time earned since the last step to today, and both
-    // to the totals and today's tally.
+    // to the totals and today's tally. A session cut off from its records
+    // still adds to those last two, as a reset leaves them.
     function persist(before: SessionState, after: SessionState): void {
-      const graded = after.practice !== before.practice
+      const graded = !cutOff && after.practice !== before.practice
       const earnedMs = after.activity.activeMs - before.activity.activeMs
       const totals = stepTotals(before, after)
       const tally = stepDayTally(before, after)
@@ -326,6 +330,7 @@ export function createPracticeStore({
           now(),
           rng,
         )
+        cutOff = false
         set({ session: state, lastOptions: options, ...DARK })
         storage.update((stored) => ({ ...stored, lastOptions: options }))
         carryOut(effects, state.phase.kind)
@@ -391,7 +396,8 @@ export function createPracticeStore({
   // Another window saved (DESIGN.md §4). A running session goes on from the
   // new records: every answer it graded is in them already, and writing its
   // own older copy back would undo the other window's. Unless they no longer
-  // allow its mode — the preset was reset there — which it plays out first.
+  // allow its mode — the preset was reset there — which it plays out on its own
+  // copy, saved no more.
   storage.onAdopt(() => {
     const records = recordsOf(storage.state)
     store.setState({ records })
@@ -399,7 +405,8 @@ export function createPracticeStore({
     if (session === null) return
     const { preset, options } = session.setup
     const practice = practiceIn(records, preset, session.practice.progress)
-    if (!isModeOpen(preset, practice.progress, options.mode)) return
+    cutOff = !isModeOpen(preset, practice.progress, options.mode)
+    if (cutOff) return
     store.setState({ session: { ...session, practice } })
   })
   return store

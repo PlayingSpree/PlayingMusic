@@ -248,7 +248,8 @@ tap and the next, as long as the player idles no more than 15 seconds in them.
 Listening isn't idling, so the 15 seconds start once the app has finished playing —
 the feedback on a long, slow melody and the prompt after it outlast them by
 themselves. A longer gap earns nothing, and neither do Speed prompts that time out one
-after another with nobody there.
+after another with nobody there. One that times out alone is a player who hesitated, and the
+listening after it still counts.
 
 **Day tallies.** Totals also land in the local day they happen: each daily record
 keeps, per preset and mode, the same answers, right answers and active time, plus

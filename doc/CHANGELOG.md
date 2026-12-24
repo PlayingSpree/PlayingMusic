@@ -9,6 +9,25 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.27.0 — 2026-12-24 — Nine smaller fixes
+
+- **Course**: a slash chord played with both hands close together counts, where its bass was
+  taken for the right hand's (PIANO.md §6.11).
+- **Pieces**: with Repeats on, a coda or an ending keeps its own tempo mark when the bar above it
+  has the same one (PIANO.md §6.9).
+- Pieces: one bar without a number of its own no longer takes the printed numbers from the
+  whole piece (PIANO.md §6.9).
+- Pieces: a tempo given by words is kept when another comes later in the same bar.
+- **Restore** puts everything back when it can't save it all, also with storage nearly full, and
+  succeeds where the parts only fit together (DESIGN.md §4).
+- With three windows open, closing the one in use leaves one in use rather than two
+  (DESIGN.md §3).
+- **Home** left open over midnight shows the new day (DESIGN.md §2).
+- **Melodies**: after a single Speed timeout, listening counts as active time again
+  (MELODIES.md §5).
+- Melodies: a preset reset in one window stays reset when a session in another goes on
+  (DESIGN.md §4).
+
 ## 1.26.0 — 2026-12-24 — Nine fixes from a bug hunt
 
 - **Reading, Keep the beat**: a repeated note played steadily a little late is no longer given

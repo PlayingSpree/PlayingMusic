@@ -13,9 +13,10 @@ import {
   exportStateJson,
 } from '../melodies/storage'
 import type { KeyValueStore } from '../shared/kv'
+import { lastDateKeys } from '../shared/days'
 import { fakeFiles } from '../shared/testing'
 import { NEW_PIECE } from '../piano/practice/pieces/choices'
-import { exportAppBackup, parseAppBackup } from './backup'
+import { exportAppBackup, parseAppBackup, type AppBackup } from './backup'
 import { goalDown, goalUp } from './goalSteps'
 import { defaultPart } from './part'
 import { restoreBackup, restoredGoal } from './restore'
@@ -456,6 +457,119 @@ describe('restoreBackup', () => {
     expect(p.state).toEqual(pianoDefaults())
     expect(m.state).toEqual(melodiesDefaults())
     expect(goals).toEqual([])
+  })
+
+  // One quota for every key together, as localStorage has.
+  function fullKV() {
+    const data = new Map<string, string>()
+    const used = () => [...data.values()].reduce((sum, v) => sum + v.length, 0)
+    let room = Infinity
+    const kv: KeyValueStore = {
+      get: (key) => data.get(key) ?? null,
+      set: (key, value) => {
+        const more = value.length - (data.get(key)?.length ?? 0)
+        if (used() + more > room) return false
+        data.set(key, value)
+        return true
+      },
+    }
+    return { kv, leave: (free: number) => void (room = used() + free) }
+  }
+  const manyDays = Object.fromEntries(
+    lastDateKeys('2026-12-20', 80).map((date) => [
+      date,
+      { date, activeMinutes: 12 },
+    ]),
+  )
+  const manyPianoDays = Object.fromEntries(
+    Object.entries(manyDays).map(([date, day]) => [
+      date,
+      {
+        ...day,
+        prompts: 40,
+        firstTrySuccesses: 30,
+        timedPrompts: 40,
+        timeToCorrectMs: 90_000,
+      },
+    ]),
+  )
+  const file: AppBackup = {
+    exportedAt: null,
+    goalMinutes: null,
+    noteVolume: null,
+    previousGoal: null,
+    piano: null,
+    melodies: null,
+    pieces: null,
+  }
+  const restore = (
+    backup: AppBackup,
+    p: PianoStorage,
+    m: MelodiesStorage,
+    s: PiecesStorage,
+  ) =>
+    restoreBackup(
+      backup,
+      p,
+      m,
+      () => {},
+      10,
+      () => {},
+      s,
+      fakeFiles(),
+    )
+
+  it('puts every side back when storage is nearly full', async () => {
+    const { kv, leave } = fullKV()
+    const p = new PianoStorage(kv)
+    const m = new MelodiesStorage(kv)
+    const s = new PiecesStorage(kv)
+    p.update((state) => ({ ...state, dailyRecords: manyPianoDays }))
+    leave(50)
+    // Melodies grows into the room the piano side makes, so the piano side only
+    // fits again once Melodies is back. The pieces don't fit at all.
+    const manyPieces = Array.from({ length: 200 }, (_, i) => ({
+      ...NAMED,
+      id: `p${i}`,
+    }))
+    const landed = await restore(
+      {
+        ...file,
+        piano: pianoDefaults(),
+        melodies: { ...melodiesDefaults(), dailyRecords: manyDays },
+        pieces: { state: { ...pieces, pieces: manyPieces }, files: new Map() },
+      },
+      p,
+      m,
+      s,
+    )
+    expect(landed).toBe(false)
+    // What a reload finds.
+    expect(new PianoStorage(kv).state.dailyRecords).toEqual(manyPianoDays)
+    expect(new MelodiesStorage(kv).state).toEqual(melodiesDefaults())
+    expect(new PiecesStorage(kv).state.pieces).toEqual([])
+  })
+
+  it('lands a side that only fits in the room another makes', async () => {
+    const { kv, leave } = fullKV()
+    const p = new PianoStorage(kv)
+    const m = new MelodiesStorage(kv)
+    const few = Object.fromEntries(Object.entries(manyPianoDays).slice(0, 20))
+    m.update((state) => ({ ...state, dailyRecords: manyDays }))
+    leave(50)
+    const landed = await restore(
+      {
+        ...file,
+        piano: { ...pianoDefaults(), dailyRecords: few },
+        melodies: melodiesDefaults(),
+      },
+      p,
+      m,
+      new PiecesStorage(kv),
+    )
+    expect(landed).toBe(true)
+    expect(new PianoStorage(kv).state.dailyRecords).toEqual(few)
+    expect(new MelodiesStorage(kv).state).toEqual(melodiesDefaults())
   })
 })
 

@@ -4,7 +4,7 @@ One web app for learning music. **Chords**, **Scales**, **Reading**, **Course** 
 **Pieces** are practiced on a MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
 one streak count all of it.
 
-Spec version: **1.26.0** (2026-12-24). Revision history lives in
+Spec version: **1.27.0** (2026-12-24). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -52,7 +52,8 @@ Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ 
   piano side, and Settings;
 - **Update ready**, when a new version is waiting (§5). Only Home shows it, so it
   never interrupts a session;
-- the **goal card** (§3): streak, today against the goal, the last 14 days;
+- the **goal card** (§3): streak, today against the goal, the last 14 days. Home left open
+  over midnight opens on the new day, as a home-screen app is resumed rather than opened;
 - the **Chords | Scales | Reading | Course | Pieces | Melodies** switch, then that one's own
   Home.
 
@@ -99,7 +100,8 @@ Grotesque, self-hosted. Feedback never relies on color alone.
   can't disagree with them.
 - **No minute counts twice.** Piano keys played during a Melodies session sound, but
   add nothing: that session is already counting. With the app open in several windows
-  the keyboard plays into the one used last, since all of them hear it.
+  the keyboard plays into the one used last, since all of them hear it. When that one closes,
+  it plays into the one used before it, and into no other.
 - Melodies' *Daily* length (MELODIES.md §7.2) runs for what is left of this goal,
   piano minutes included. The piano side's *Daily* (PIANO.md §5.3) is a drill with a
   length of its own and is not affected.
@@ -118,7 +120,8 @@ in all, and once it is full progress stops being saved; a few scores must not do
 
 **Several windows share them.** Each window works from its own copy, so before saving
 it takes over what another has saved since, and a running session carries on from the
-combined records. A window left open across an update that changed a schema stops
+combined records. A session whose preset was reset meanwhile, so that its mode isn't open any
+more, plays out without saving to that preset, or the reset would be undone. A window left open across an update that changed a schema stops
 saving rather than resetting data it can't read, or dropping fields it doesn't know.
 
 **Any field added to a key moves its version**, with a migration, even one that defaults

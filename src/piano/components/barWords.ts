@@ -28,10 +28,11 @@ export const barNumbers = (
   bars: readonly WrittenBar[],
   { from, to }: BarRange,
 ): string =>
-  [...new Set([from, to])].map((bar) => barNumber(bars, bar)).join('–')
+  // The two halves of a split bar have one number.
+  [...new Set([from, to].map((bar) => barNumber(bars, bar)))].join('–')
 
 export const barsNamed = (
   bars: readonly WrittenBar[],
   range: BarRange,
 ): string =>
-  `${range.from === range.to ? 'bar' : 'bars'} ${barNumbers(bars, range)}`
+  `${barNumber(bars, range.from) === barNumber(bars, range.to) ? 'bar' : 'bars'} ${barNumbers(bars, range)}`

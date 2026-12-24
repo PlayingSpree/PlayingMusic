@@ -885,6 +885,55 @@ describe('active time around the app’s own playing (§5)', () => {
     expect(inTime.activity.activeMs).toBe(open.now + 15_000)
   })
 
+  // Nine prompts are answered, `misses` time out, and the next is answered 3 s
+  // into its limit: how much of the time since the ninth answer counts. A new
+  // tonic and its cue come after the first miss, all of it the app playing.
+  function afterTimeouts(misses: number) {
+    let step = start(
+      { mode: 'speed', tonicChangeEvery: 10 },
+      ALL_PASSED,
+      1,
+      {},
+      true,
+    )
+    let now = 0
+    const toPrompt = () => {
+      while (step.state.phase.kind !== 'answering') {
+        const wake = wakes(step.effects).find((w) => w.call === 'advance')
+        if (wake === undefined) throw new Error(step.state.phase.kind)
+        now += wake.inMs
+        step = advance(step.state, now, seeded(3))
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      toPrompt()
+      now += 500
+      step = tap(step.state, playedDegree(step.state), now, seeded(3))
+    }
+    const from = { now, activeMs: step.state.activity.activeMs }
+    for (let i = 0; i < misses; i++) {
+      toPrompt()
+      now += SPEED_LIMIT_MS
+      step = timeout(step.state, 9 + i, seeded(3))
+    }
+    toPrompt()
+    now += 3000
+    const { activeMs } = tap(step.state, 0, now, seeded(3)).state.activity
+    return { gap: now - from.now, earned: activeMs - from.activeMs }
+  }
+
+  it('still counts listening after a single Speed timeout', () => {
+    const { gap, earned } = afterTimeouts(1)
+    expect(gap).toBeGreaterThan(15_000)
+    expect(earned).toBe(gap)
+  })
+
+  it('stops counting it once timeouts follow one another', () => {
+    const { gap, earned } = afterTimeouts(4)
+    expect(gap).toBeGreaterThan(15_000)
+    expect(earned).toBe(0)
+  })
+
   it('earns nothing from Speed prompts timing out unattended', () => {
     let step = firstPrompt(
       {

@@ -23,6 +23,7 @@ import {
   minutesOn,
 } from '../shared/days'
 import { reloadToUpdate, useReloadWhenDue, useUpdateReady } from '../shared/pwa'
+import { useToday } from '../shared/today'
 import { cx } from '../shared/ui/cx'
 import { Card, RaisedButton } from '../shared/ui/ui'
 
@@ -55,8 +56,11 @@ export function Home({
 }) {
   const updateReady = useUpdateReady()
   useReloadWhenDue()
+  // What is here is worked out for the day it opens on, so a new day opens it
+  // again.
+  const today = useToday()
   return (
-    <div className="flex flex-col gap-5">
+    <div key={today} className="flex flex-col gap-5">
       <header className="flex items-center gap-3">
         <div className="flex flex-col sm:flex-row sm:items-end sm:gap-3">
           <h1 className="text-2xl font-extrabold tracking-tight">
@@ -140,7 +144,7 @@ const CALENDAR_DAYS = 14
 // minutes from either side, so it sits above the switch between them.
 function GoalCard() {
   const goal = useApp((s) => s.goalMinutes)
-  // Read once per mount; Home remounts after every session.
+  // Read once per mount; Home remounts after every session and on a new day.
   const [{ days, todayKey }] = useState(() => ({
     days: allDays(),
     todayKey: localDateKey(new Date()),

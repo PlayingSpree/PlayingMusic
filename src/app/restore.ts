@@ -67,23 +67,35 @@ export async function restoreBackup(
     piano: pianoBefore,
     melodies: melodiesBefore,
   })
-  const landed =
-    (backup.piano === null ||
-      piano.replace(restoredState(backup.piano, pianoBefore))) &&
-    (backup.melodies === null || melodies.replace(backup.melodies)) &&
-    (incoming === null ||
-      pieces.replace({
-        ...incoming.state,
-        // Like the MIDI device: the keyboard is this machine's.
-        keyboard: piecesBefore.keyboard ?? incoming.state.keyboard,
-      }))
-  if (!landed) {
-    if (backup.piano !== null) piano.replace(pianoBefore)
-    if (backup.melodies !== null) melodies.replace(melodiesBefore)
-    if (incoming !== null) {
-      pieces.replace(piecesBefore)
-      await discard(files, [...incoming.files.keys()])
+  const writes: { land: () => boolean; undo: () => boolean }[] = []
+  if (backup.piano !== null) {
+    const restored = restoredState(backup.piano, pianoBefore)
+    writes.push({
+      land: () => piano.replace(restored),
+      undo: () => piano.replace(pianoBefore),
+    })
+  }
+  if (backup.melodies !== null) {
+    const restored = backup.melodies
+    writes.push({
+      land: () => melodies.replace(restored),
+      undo: () => melodies.replace(melodiesBefore),
+    })
+  }
+  if (incoming !== null) {
+    const restored = {
+      ...incoming.state,
+      // Like the MIDI device: the keyboard is this machine's.
+      keyboard: piecesBefore.keyboard ?? incoming.state.keyboard,
     }
+    writes.push({
+      land: () => pieces.replace(restored),
+      undo: () => pieces.replace(piecesBefore),
+    })
+  }
+  if (!writeAll(writes.map(({ land }) => land))) {
+    writeAll(writes.map(({ undo }) => undo))
+    if (incoming !== null) await discard(files, [...incoming.files.keys()])
     return false
   }
   if (goal !== goalNow) setGoal(goal)
@@ -95,6 +107,13 @@ export async function restoreBackup(
     )
   }
   return true
+}
+
+// Whether all of them landed. Near a full storage one may only fit once another
+// has made room, so those that didn't are tried again after the rest: what fits
+// all together, as what was there before does, always lands.
+function writeAll(writes: readonly (() => boolean)[]): boolean {
+  return writes.filter((write) => !write()).every((write) => write())
 }
 
 // Files nothing points to any more. Left behind they cost space, nothing else.

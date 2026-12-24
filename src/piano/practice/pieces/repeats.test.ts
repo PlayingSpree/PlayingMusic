@@ -204,6 +204,28 @@ describe('playOut', () => {
   })
 })
 
+describe('playOut, a tempo marked again', () => {
+  // 1 at 120 | 2 segno | 3 To Coda | 4 at 80, D.S. al Coda | 5 the coda, at 80
+  const bars = (coda: Partial<WrittenBar>) => [
+    four(0, { tempo: 120, marked: true }),
+    four(1, { tempo: 120 }),
+    four(2, { tempo: 120 }),
+    four(3, { tempo: 80, marked: true }),
+    four(4, { tempo: 80, ...coda }),
+  ]
+  const codaAt = (coda: Partial<WrittenBar>) =>
+    playOut({ notes: [], bars: bars(coda) }, [0, 1, 2, 3, 1, 2, 4]).bars.at(-1)
+      ?.tempo
+
+  it('is the coda’s own, though the bar above it has the same', () => {
+    expect(codaAt({ marked: true })).toBe(80)
+  })
+
+  it('goes on as it was into a coda without a mark', () => {
+    expect(codaAt({})).toBe(120)
+  })
+})
+
 describe('barsShown', () => {
   const shown = (now: number) => {
     const { bars } = playOut({ notes: [], bars: BARS }, ENDINGS)

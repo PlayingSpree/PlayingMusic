@@ -153,14 +153,15 @@ function heldInto(
   )
 }
 
-// What each bar starts at, going down the page, and whether it says so itself.
+// What each bar starts at, going down the page, and whether it says so itself. A
+// mark may well repeat the tempo of the bar above it.
 function pageTempos(
   bars: readonly WrittenBar[],
 ): { tempo: number; marked: boolean }[] {
   let tempo = DEFAULT_TEMPO
   return bars.map((bar) => {
     const starts = bar.tempo > 0 ? bar.tempo : tempo
-    const marked = starts !== tempo
+    const marked = bar.marked ?? starts !== tempo
     tempo = bar.tempos?.at(-1)?.tempo ?? starts
     return { tempo: starts, marked }
   })
