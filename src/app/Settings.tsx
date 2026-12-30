@@ -1,9 +1,10 @@
 // Settings (DESIGN.md §2): what is the whole app's first — the daily goal, the
-// note volume and one backup of everything — then either side's own settings
-// behind a tab. Reached from Home only, so nothing here runs mid-session.
+// note volume and one backup of everything — then each side's own settings
+// behind a tab, and Theory's. Reached from Home only, so nothing here runs mid-session.
 
 import { useEffect, useRef, useState } from 'react'
 import { PianoSettings } from '../piano/components/PianoSettings'
+import { TheorySettings } from '../piano/components/TheorySettings'
 import { startMidi } from '../piano/midiInput'
 import {
   appStorage as pianoStorage,
@@ -27,11 +28,12 @@ import {
 import { goalDown, goalUp } from './goalSteps'
 import { restoreBackup, restoredGoal } from './restore'
 
-type Tab = 'piano' | 'melodies'
+type Tab = 'piano' | 'melodies' | 'theory'
 
 const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'piano', label: 'Chords & scales' },
   { id: 'melodies', label: 'Melodies' },
+  { id: 'theory', label: 'Theory' },
 ]
 
 export function Settings({
@@ -61,7 +63,9 @@ export function Settings({
       <VolumeSection />
       <BackupSection />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
-      {tab === 'piano' ? <PianoSettings /> : <MelodiesSettings />}
+      {tab === 'piano' && <PianoSettings />}
+      {tab === 'melodies' && <MelodiesSettings />}
+      {tab === 'theory' && <TheorySettings />}
     </div>
   )
 }
@@ -77,7 +81,7 @@ function GoalSection() {
       <div>
         <b className="text-base">Daily goal</b>
         <div className="text-xs text-ink-muted">
-          Chords, scales, reading, Course, pieces and melodies all count
+          Chords, scales, reading, Course, pieces, melodies and theory all count
         </div>
       </div>
       <Stepper
@@ -108,8 +112,8 @@ function VolumeSection() {
       <Slider label="Note volume" value={volume} onChange={setVolume} />
       <div className="flex items-center justify-between gap-3">
         <span className="text-xs text-ink-muted">
-          The notes the app plays for you, in Ear, Reading, Course, Pieces and
-          Melodies
+          The notes the app plays for you, in Ear, Reading, Course, Pieces,
+          Melodies and Theory
         </span>
         <RaisedButton size="sm" onClick={() => playNotes(TEST_CHORD)}>
           ▶ Test
@@ -263,7 +267,7 @@ function describeRestore(backup: AppBackup): string {
     )
   }
   const sides = piano
-    ? 'Restoring replaces the Chords, Scales, Reading and Course progress, settings and custom presets in this browser. Pieces and Melodies stay as they are.'
-    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales, Reading, Course and Pieces stay as they are.'
+    ? 'Restoring replaces the Chords, Scales, Reading, Course and Theory progress, settings and custom presets in this browser. Pieces and Melodies stay as they are.'
+    : 'Restoring replaces the Melodies progress and settings in this browser. Chords, Scales, Reading, Course, Pieces and Theory stay as they are.'
   return sides + goalLine
 }

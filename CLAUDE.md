@@ -10,9 +10,9 @@ the player's own scores to IndexedDB. It is two apps merged with their git histo
 two sides of one:
 
 - **piano** (`src/piano`, was PlayingChord) — on a MIDI keyboard: Chords, Scales, Reading
-  (sight-reading), Course (the practice side of a piano course watched elsewhere) and
-  Pieces (the player's own MusicXML scores). Needs Web MIDI (Chrome/Edge/Opera; no
-  Safari); deliberately no mouse/QWERTY fallback.
+  (sight-reading), Course (the practice side of a piano course watched elsewhere),
+  Pieces (the player's own MusicXML scores) and Theory (quizzes answered by tapping). All but
+  Theory need Web MIDI (Chrome/Edge/Opera; no Safari); deliberately no mouse/QWERTY fallback.
 - **melodies** (`src/melodies`, was PlayingMelodies) — relative-pitch ear training on
   a tap pad over a drone. Phone browsers, **iPhone Safari first-class**.
 
@@ -30,7 +30,7 @@ bump and a migration (each side's `storage/migrate.ts`).
 | File | Covers | Cited from |
 |---|---|---|
 | [doc/DESIGN.md](doc/DESIGN.md) | what the whole app shares; wins where they disagree | `src/app`, `src/shared` |
-| [doc/PIANO.md](doc/PIANO.md) | Chords, Scales, Reading, Course and Pieces | `src/piano` |
+| [doc/PIANO.md](doc/PIANO.md) | Chords, Scales, Reading, Course, Pieces and Theory | `src/piano` |
 | [doc/MELODIES.md](doc/MELODIES.md) | Melodies | `src/melodies` |
 
 **A bare `§6.2` in a comment means the spec of the folder it's in.** Name the file when
@@ -106,8 +106,8 @@ voicing drawn on the staff; stats and weighted generation are keyed per **combo*
 `(root, typeId, voicingId)`, with a prefix for one asked by ear, of one hand or in Smooth.
 What a mode does differently is a row in `MODE_POLICY` (`practice/session.ts`).
 
-Reading, Pieces and Course each have a folder in `practice/` (`reading/`, `pieces/`,
-`course/`) and a store. In Pieces and Course, music and clicks are set on the audio clock;
+Reading, Pieces, Course and Theory each have a folder in `practice/` (`reading/`, `pieces/`,
+`course/`, `quiz/`) and a store. In Pieces and Course, music and clicks are set on the audio clock;
 don't let paint frames alone drive them, since a browser can stop painting for seconds.
 Timing allowances sit together: `practice/tolerances.ts` for Reading and Pieces,
 `practice/course/timing.ts` for Course. VexFlow draws the staff; OpenSheetMusicDisplay

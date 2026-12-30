@@ -1,4 +1,4 @@
-// The versioned localStorage schema (PIANO.md §8), currently v3. Pure TS: types,
+// The versioned localStorage schema (PIANO.md §8), currently v4. Pure TS: types,
 // defaults, and sanitizers that coerce unknown persisted data (hand-edited,
 // stale, corrupted) into a valid state. Reading/writing localStorage happens
 // only in localStorageAdapter.ts.
@@ -51,6 +51,7 @@ import type { CourseRecord } from '../practice/course'
 import { emptyCourse, sanitizeCourse } from './course'
 import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
 import { sanitizeSongsByEar } from './songsByEar'
+import { sanitizeTheory, type TheoryRecord } from './theory'
 import { sanitizeWrongNotes } from './wrongNotes'
 
 // Any field added to what is saved moves this, with a migration, even one the
@@ -58,7 +59,7 @@ import { sanitizeWrongNotes } from './wrongNotes'
 // the older build, or an older build restoring a backup, can tell a newer
 // state by (DESIGN.md §4), and without the bump it would save or restore the
 // state without the field. savedShape.test.ts fails when one is added alone.
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 // The single versioned key. The version lives *inside* the payload so
 // migrations read one blob, check `version`, and upgrade in a chain.
@@ -211,11 +212,17 @@ export interface PersistedStateV2 extends Omit<PersistedStateV1, 'version'> {
 // v2, so a window still on an older build saved the state back without the
 // ones it didn't know; the new number makes such a window stop saving instead.
 export interface PersistedStateV3 extends Omit<PersistedStateV2, 'version'> {
+  version: 3
+}
+
+// v4 adds Theory (§6.12).
+export interface PersistedStateV4 extends Omit<PersistedStateV3, 'version'> {
   version: typeof SCHEMA_VERSION
+  theory: TheoryRecord
 }
 
 // The current schema — what AppStorage holds and every consumer reads.
-export type PersistedState = PersistedStateV3
+export type PersistedState = PersistedStateV4
 
 export function defaultState(): PersistedState {
   return {
@@ -237,6 +244,7 @@ export function defaultState(): PersistedState {
     customProgressions: [],
     songsByEar: emptySongsByEar(),
     wrongNotes: {},
+    theory: {},
   }
 }
 
@@ -882,6 +890,16 @@ export function sanitizeStateV2(
   }
 }
 
-export function sanitizeStateV3(raw: Record<string, unknown>): PersistedState {
-  return { ...sanitizeStateV2(raw), version: SCHEMA_VERSION }
+export function sanitizeStateV3(
+  raw: Record<string, unknown>,
+): PersistedStateV3 {
+  return { ...sanitizeStateV2(raw), version: 3 }
+}
+
+export function sanitizeStateV4(raw: Record<string, unknown>): PersistedState {
+  return {
+    ...sanitizeStateV3(raw),
+    version: SCHEMA_VERSION,
+    theory: sanitizeTheory(raw.theory),
+  }
 }

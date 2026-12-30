@@ -65,6 +65,7 @@ export default function PieceSheet({
   bars,
   marks,
   earlyLate,
+  straightOn,
   playable,
   picked,
   onPickBar,
@@ -78,6 +79,7 @@ export default function PieceSheet({
   bars: BarRange
   marks: readonly BarMark[]
   earlyLate: boolean // say which each note was
+  straightOn: boolean // a loop in time has no count-in
   playable: boolean // without a keyboard there is no band to follow
   picked: number | null // the first of two bars
   onPickBar: ((bar: number) => void) | null
@@ -225,6 +227,7 @@ export default function PieceSheet({
         spots?.length !== 0 && (
           <BarsAhead
             key={`ahead ${drawing}`}
+            wraps={session.clock === null || straightOn}
             engraving={drawn}
             session={session}
             bars={bars}
@@ -290,6 +293,7 @@ function BarsAhead({
   bars,
   hands,
   now,
+  wraps,
   scroller,
 }: {
   engraving: Engraving
@@ -297,22 +301,36 @@ function BarsAhead({
   bars: BarRange
   hands: Hands
   now: number
+  wraps: boolean // a loop goes back without being counted in on its first line
   scroller: RefObject<HTMLElement | null>
 }) {
   const [ahead, setAhead] = useState<Ahead | null>(null)
   const { piece, spots, clock } = session
   const { from, to } = bars
+  // What was worked out for a bar holds as long as that does.
+  const [wrapped, setWrapped] = useState(wraps)
+  if (wrapped !== wraps) {
+    setWrapped(wraps)
+    setAhead(null)
+  }
   useLayoutEffect(() => {
     const view = scroller.current
     if (view === null) return
     setAhead((shown) =>
       shown?.bar === now
         ? stillClear(engraving, piece, hands, view, now, shown)
-        : aheadOf(engraving, session, { from, to }, hands, view, now),
+        : aheadOf(
+            engraving,
+            session,
+            wraps ? { from, to } : null,
+            hands,
+            view,
+            now,
+          ),
     )
     // Not at every note, only at every bar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engraving, piece, spots, from, to, hands, now, scroller])
+  }, [engraving, piece, spots, from, to, wraps, hands, now, scroller])
 
   const { picture } = engraving
   // The count-in is somewhere else to look, and gives the time to.
@@ -370,21 +388,20 @@ function lineInSight(
 
 function aheadOf(
   engraving: Engraving,
-  { piece, spots, clock }: PieceSession,
-  bars: BarRange,
+  { piece, spots }: PieceSession,
+  loop: BarRange | null,
   hands: Hands,
   view: HTMLElement,
   now: number,
 ): Ahead | null {
   const all = engraving.written.bars
-  // In time a loop is counted in on its first line.
-  const loops = bars.from > 0 || bars.to < all.length - 1
+  const loops = loop !== null && (loop.from > 0 || loop.to < all.length - 1)
   const withNotes = new Set(spots.map(({ bar }) => bar))
   const bar = jumpAhead(
     piece,
     now,
     (each) => withNotes.has(each),
-    loops && clock === null ? bars : null,
+    loops ? loop : null,
   )
   const line = lineInSight(engraving, pageBar(piece, now), hands, view)
   if (bar === null || line === null) return null

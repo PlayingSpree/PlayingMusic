@@ -16,6 +16,7 @@ test('Home opens every part and finds the keyboard', async ({ page }) => {
     ['Reading', 'Find my level ▶'],
     ['Course', /^Left note, right chord/],
     ['Pieces', '＋ Add a piece'],
+    ['Theory', /^Key signatures/],
     ['Melodies', /^Major/],
   ]
   for (const [part, button] of parts) {

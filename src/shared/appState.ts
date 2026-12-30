@@ -20,9 +20,11 @@ export const DEFAULT_GOAL_MINUTES = 10
 export const MAX_GOAL_MINUTES = 1_440 // one full day
 export const DEFAULT_NOTE_VOLUME = 0.8
 
-// Home's switch is Chords | Scales | Reading | Course | Pieces | Melodies (§2). Which
+// Home's switch is Chords | Scales | Reading | Course | Pieces | Melodies | Theory
+// (§2). Which
 // of the first two is open is the piano side's own state, so they are one part here.
-export type Part = 'piano' | 'reading' | 'course' | 'pieces' | 'melodies'
+export type Part =
+  'piano' | 'reading' | 'course' | 'pieces' | 'melodies' | 'theory'
 
 const PARTS: readonly unknown[] = [
   'piano',
@@ -30,6 +32,7 @@ const PARTS: readonly unknown[] = [
   'course',
   'pieces',
   'melodies',
+  'theory',
 ]
 
 export interface AppState {

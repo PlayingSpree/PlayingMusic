@@ -422,6 +422,8 @@ export interface PracticeStoreState {
   // or the session sheet opened over it (§7.2). Judging halts and the prompt
   // drops, but the session stays live: start() resumes it on return.
   pause(): void
+  // A tap in Theory (§6.12), which is practice without a key played.
+  countActivity(): void
   // Re-derive goal/streak state (e.g. after the goal setting changes), with
   // the minutes played so far saved first.
   refreshGoal(): void
@@ -1722,6 +1724,10 @@ export function createPracticeStore({
         }
         machine.stop()
         set({ prompt: null })
+      },
+
+      countActivity() {
+        touchActivity()
       },
 
       refreshGoal() {

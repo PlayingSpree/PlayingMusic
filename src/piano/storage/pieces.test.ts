@@ -95,7 +95,10 @@ describe('choices and marks', () => {
       ...NEW_PIECE,
       ...before,
     })
-    const odd = { ...before, climbs: 1, earlyLate: 'yes', stallWaits: null }
+    const odd = {
+      ...before,
+      ...{ climbs: 1, straightOn: 'on', earlyLate: 'yes', stallWaits: null },
+    }
     expect(read({ choices: odd })?.choices).toEqual({ ...NEW_PIECE, ...before })
   })
 

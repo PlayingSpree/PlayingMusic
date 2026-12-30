@@ -21,7 +21,8 @@ export const PIECES_STORAGE_KEY = 'playingmusic:pieces'
 // (schema.ts says why). 2 is 1 as 1.25.0 left it: the choices, their pace,
 // speed and options, and the bar marks came within 1, so a window from before
 // them saved the pieces back without them. sanitizePieces reads a 1 as it is.
-export const PIECES_VERSION = 2
+// 3 adds straightOn, off in an older save.
+export const PIECES_VERSION = 3
 
 export interface Piece {
   id: string
@@ -63,6 +64,7 @@ function sanitizeChoices(value: unknown, bars: number): Choices | null {
     speed: isSpeed(speed) ? speed : NEW_PIECE.speed,
     repeats: options.repeats === true,
     climbs: options.climbs === true,
+    straightOn: options.straightOn === true,
     earlyLate: options.earlyLate === true,
     stallWaits: options.stallWaits === true,
   }

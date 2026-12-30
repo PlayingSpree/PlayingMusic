@@ -26,6 +26,7 @@ const HAND_LABELS: Record<Hands, string> = {
 // The second one says what the signs on the score are.
 const OPTIONS: readonly { option: InTimeOption; label: string }[] = [
   { option: 'climbs', label: 'Speed climbs' },
+  { option: 'straightOn', label: 'Loop without count-in' },
   { option: 'earlyLate', label: '◂ Early, late ▸' },
   { option: 'stallWaits', label: 'Wait when I stall' },
 ]
@@ -115,7 +116,9 @@ export function PieceChoices({
       )}
       {playable && pace === 'time' && (
         <Group label="In time">
-          {OPTIONS.map(({ option, label }) => (
+          {OPTIONS.filter(
+            ({ option }) => option !== 'straightOn' || loop !== null,
+          ).map(({ option, label }) => (
             <Choice
               key={option}
               picked={open.choices[option]}

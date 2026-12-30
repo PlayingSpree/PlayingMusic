@@ -6,10 +6,12 @@ import {
   sanitizeStateV1,
   sanitizeStateV2,
   sanitizeStateV3,
+  sanitizeStateV4,
   SCHEMA_VERSION,
   type PersistedState,
   type PersistedStateV1,
   type PersistedStateV2,
+  type PersistedStateV3,
 } from './schema'
 import { emptySongsByEar } from '../practice'
 import { emptyCourse } from './course'
@@ -39,8 +41,13 @@ export function migrateV1ToV2(state: PersistedStateV1): PersistedStateV2 {
 // v2 → v3: everything carries over as it is. Only the number moved, so that a
 // window still on a build from before it stops saving rather than dropping the
 // fields it doesn't know (schema.ts, at SCHEMA_VERSION).
-export function migrateV2ToV3(state: PersistedStateV2): PersistedState {
-  return { ...state, version: SCHEMA_VERSION }
+export function migrateV2ToV3(state: PersistedStateV2): PersistedStateV3 {
+  return { ...state, version: 3 }
+}
+
+// v3 → v4: Theory (§6.12) starts with nothing practiced.
+export function migrateV3ToV4(state: PersistedStateV3): PersistedState {
+  return { ...state, version: SCHEMA_VERSION, theory: {} }
 }
 
 // `raw` is the parsed value at STATE_STORAGE_KEY. Version upgrades chain
@@ -51,10 +58,13 @@ export function migrateV2ToV3(state: PersistedStateV2): PersistedState {
 export function migrateState(raw: unknown): PersistedState {
   if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
     const state = raw as Record<string, unknown>
-    if (state.version === SCHEMA_VERSION) return sanitizeStateV3(state)
-    if (state.version === 2) return migrateV2ToV3(sanitizeStateV2(state))
+    if (state.version === SCHEMA_VERSION) return sanitizeStateV4(state)
+    if (state.version === 3) return migrateV3ToV4(sanitizeStateV3(state))
+    if (state.version === 2) {
+      return migrateV3ToV4(migrateV2ToV3(sanitizeStateV2(state)))
+    }
     if (state.version === 1) {
-      return migrateV2ToV3(migrateV1ToV2(sanitizeStateV1(state)))
+      return migrateV3ToV4(migrateV2ToV3(migrateV1ToV2(sanitizeStateV1(state))))
     }
   }
   return defaultState()

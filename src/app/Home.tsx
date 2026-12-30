@@ -1,6 +1,6 @@
 // Home (DESIGN.md §2): what belongs to the whole app on top — the build, a
 // waiting update, the goal and streak — then the Chords | Scales | Reading |
-// Course | Pieces | Melodies switch, and under it that one's own Home.
+// Course | Pieces | Melodies | Theory switch, and under it that one's own Home.
 
 import { useState, type CSSProperties } from 'react'
 import { CourseHome } from '../piano/components/CourseHome'
@@ -8,8 +8,10 @@ import { DevicePicker } from '../piano/components/DevicePicker'
 import { PianoHome } from '../piano/components/PianoHome'
 import { PiecesHome } from '../piano/components/PiecesHome'
 import { ReadingHome } from '../piano/components/ReadingHome'
+import { TheoryHome } from '../piano/components/TheoryHome'
 import { usePractice as usePiano } from '../piano/store/practiceStore'
 import type { Side } from '../piano/practice'
+import type { TopicId } from '../piano/practice/quiz'
 import { MelodiesHome } from '../melodies/components/MelodiesHome'
 import type { PresetId } from '../melodies/theory'
 import type { Part } from '../shared/appState'
@@ -26,6 +28,7 @@ import { reloadToUpdate, useReloadWhenDue, useUpdateReady } from '../shared/pwa'
 import { useToday } from '../shared/today'
 import { cx } from '../shared/ui/cx'
 import { Card, RaisedButton } from '../shared/ui/ui'
+import { usesMidi } from './part'
 
 export function Home({
   part,
@@ -39,6 +42,7 @@ export function Home({
   onFindLevel,
   onCourse,
   onPiece,
+  onTopic,
   onMelodiesPreset,
 }: {
   part: Part
@@ -52,6 +56,7 @@ export function Home({
   onFindLevel: () => void
   onCourse: () => void
   onPiece: (id: string) => void
+  onTopic: (id: TopicId) => void
   onMelodiesPreset: (id: PresetId) => void
 }) {
   const updateReady = useUpdateReady()
@@ -69,7 +74,7 @@ export function Home({
           <BuildTag />
         </div>
         <span className="flex-1" />
-        {part !== 'melodies' && <DevicePicker />}
+        {usesMidi(part) && <DevicePicker />}
         <RaisedButton size="sm" aria-label="Settings" onClick={onSettings}>
           ⚙
         </RaisedButton>
@@ -106,6 +111,7 @@ export function Home({
       {part === 'course' && <CourseHome onOpen={onCourse} />}
       {part === 'pieces' && <PiecesHome onOpen={onPiece} />}
       {part === 'melodies' && <MelodiesHome onOpen={onMelodiesPreset} />}
+      {part === 'theory' && <TheoryHome onStart={onTopic} />}
     </div>
   )
 }
@@ -216,11 +222,11 @@ const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'course', label: 'Course' },
   { id: 'pieces', label: 'Pieces' },
   { id: 'melodies', label: 'Melodies' },
+  { id: 'theory', label: 'Theory' },
 ]
 
-// More tabs than this don't fit a phone's width, and stand in rows of three.
-const PHONE_ROW = 5
-const phoneColumns = TABS.length > PHONE_ROW ? 3 : TABS.length
+// All of them don't fit a phone's width, so they stand in two rows there.
+const phoneColumns = Math.ceil(TABS.length / 2)
 
 // One switch for all of them (DESIGN.md §2). Chords and Scales are the piano
 // store's own two sides, each with its own preset, so picking one sets both.

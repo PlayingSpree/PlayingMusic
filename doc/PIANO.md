@@ -3,8 +3,8 @@
 The piano side of PlayingMusic, formerly the app PlayingChord: practicing piano chords
 and scales with a MIDI keyboard. The app shows a random chord or scale from a chosen
 preset, the user plays it on their connected MIDI keyboard, and the app validates the
-input and moves on to the next one. **Reading** (§6.8), **Pieces** (§6.9) and **Course**
-(§6.11) stand beside the two, each with a tab and rules of its own.
+input and moves on to the next one. **Reading** (§6.8), **Pieces** (§6.9), **Course**
+(§6.11) and **Theory** (§6.12) stand beside the two, each with a tab and rules of its own.
 
 [DESIGN.md](DESIGN.md) covers what the whole app shares — Home's frame, the daily goal
 and streak, saved data, platform — and carries the spec version. "The app" below means
@@ -54,7 +54,8 @@ this side. Version numbers below are PlayingChord's own, in
 - Extended chords (9th/11th/13th) stay in the library and are matched **literally**
   (every chord tone present, two hands allowed); omission/shell/rootless voicings are
   explicitly out of scope.
-- A MIDI keyboard is **required** — no fallback input mode when none is connected.
+- A MIDI keyboard is **required** — no fallback input mode when none is connected. Theory
+  (§6.12) alone is answered by tapping.
 - **Scales** are the app's second kind of drill (§3.6): a scale named, recalled and
   played as a **run** (1–3 octaves, up or up-and-down) or a **block** (every note at
   once). They reuse the whole chord machinery — presets, unlocking, grades,
@@ -94,6 +95,8 @@ this side. Version numbers below are PlayingChord's own, in
   are recalled, and recall is graded on accuracy and time (§3.6, §6.6) — with the
   standard fingering shown alongside as a reference, and each hand's runs tracked
   on their own so a lagging hand is dealt, graded and seen as such.
+- Be of use away from the piano too: name what is written on a staff, by tapping on a phone
+  (Theory, §6.12).
 - Be the practice companion to a piano course the player watches elsewhere: its rhythms
   and chords in its own order, learned hand by hand in time and then played over whole
   progressions (Course, §6.11).
@@ -118,7 +121,7 @@ this side. Version numbers below are PlayingChord's own, in
   which one plays.
 - No omitted-tone voicings (shell voicings, rootless voicings) — extended chords are
   drilled with all chord tones present (resolved, §9).
-- No non-MIDI input fallback — with no MIDI device connected the app shows a blocking
+- No non-MIDI input fallback, for anything that is played (Theory, §6.12, is not) — with no MIDI device connected the app shows a blocking
   "connect a keyboard" screen (§6.1); unsupported browsers get a blocking message (§2).
 
 ---
@@ -192,6 +195,12 @@ And Course (§6.11) has four:
   with a meter of its own.
 - **Moment** — a count on which something is to be played, by one hand or both. What a spot
   is to a page.
+
+Theory (§6.12) has three:
+
+- **Topic** — one kind of thing to name, with a card on Home. Key signatures is the first.
+- **Answer** — one thing a topic can ask for, such as E♭ major. It opens, passes and has a grade.
+- **Run** — 20 questions of one topic.
 
 Where a rule is about chords alone — voicings, inversions, Song mode — the spec says
 *chord*; where it holds for both kinds it says *item*.
@@ -1623,7 +1632,7 @@ the beat instead of following the player.
 - The score **stands still until a key is pressed**, as in Reading, and that key is no note.
   Then **one bar is counted in**, with its numbers on the screen for who has the sound off. In
   a loop the count-in takes the place of the pause and stays on the beat, so the loop never
-  loses its pulse. Picking hands, pace or speed stands still again, in the same bar.
+  loses its pulse; an option (below) leaves it out. Picking hands, pace or speed stands still again, in the same bar.
 - **Clicks follow the meter.** A click to each quarter, or to each group of eighths: two in
   6/8, four in 12/8, three in 3+3+2/8 as the score divides it (5/8 is 3+2 and 7/8 is 2+2+3
   where it doesn't say). Uneven groups can only be counted by what is between them, so there
@@ -1651,7 +1660,7 @@ the beat instead of following the player.
 
 How long notes are held isn't judged here either.
 
-**Three options in time**, off at first and remembered per piece. They take effect at once,
+**Four options in time**, off at first and remembered per piece. They take effect at once,
 without stopping the music.
 
 - **Speed climbs.** In a loop, three clean passes in a row make it 5% faster, up to 100%. The
@@ -1663,6 +1672,14 @@ without stopping the music.
   count-in says how far along it is (*65% · 2 of 3 clean*), and **End** leaves with the marks
   that are gone already gone. The faster count-in is on
   the beat too, without its first click: the next speed isn't known before the last note.
+- **Loop without count-in.** The first bar follows the last one on the beat, for who wants to
+  play the loop as music and not wait a bar each time round. It is offered only in a loop.
+  - It is still counted in when it **starts**, when it **counts back in** after a stall, and when
+    **Speed climbs** has made it faster: a new tempo has to be heard before it can be played.
+  - The loop's last note and its first are neighbors like any two: the time between them is
+    shared, and a first note a little early is the new pass's, not a wrong key in the last bar.
+  - What the count-in gave time for goes with it: the ◂ ▸ of the last notes are soon gone, and
+    how far along a climbing loop is isn't said until it is faster.
 - **Early and late.** A ◂ or a ▸ under a note says that it was rushed or dragged, from 0.06 s
   off; closer says nothing. A chord goes by its worst note and a rolled one by its first. It
   **never marks a bar**. In a loop the signs stay while the next pass is counted in, which is
@@ -1690,7 +1707,8 @@ D.S. *Listen* does the same.
   the jump, in the room above or below the line being played and never over it, and stays for
   the first bar after, while the page moves and the eye goes back to it. The page itself isn't
   scrolled early, since that would move the notes being played. A loop that waits has it at its
-  end too, for who goes straight on; in time the count-in is there to look at the first line.
+  end too, for who goes straight on, and so has one in time without a count-in; with one, that is
+  there to look at the first line.
 - Back in a bar, the tempo is what it was there. After an ending it goes on as it was, whatever
   the ending passed over did, unless it has a tempo mark of its own, though it be the same as the
   bar's above it. A repeated pickup is the end of its bar each time.
@@ -1985,6 +2003,45 @@ different days**, since one good day can be luck. It counts for the lesson and f
 was played in. Another version of a rhythm has a tempo of its own and says nothing about the
 lesson.
 
+### 6.12 Theory
+
+Short quizzes for a few spare minutes with only a phone: something is shown on a staff, and the
+player taps its name. It is the one part of this side that isn't played, so it needs no MIDI,
+never asks for it, and works on an iPhone. Like Reading it stands beside Chords and Scales: a tab
+of its own, no preset, combo or Daily leg, and no effect on any chord or scale record. What it
+asks is data (`practice/quiz`), a list per topic, and everything below is the same for each.
+
+**Key signatures** is the first topic: the 15 that are written, each asked for its major and
+its minor key. A signature has two names, so the question says which.
+
+**A tap on the topic starts 20 questions.** No sheet, as there is nothing to pick. Nothing counts
+down: this is about knowing, and a clock would have people guess.
+
+- **The pad never changes.** Seven letters across, sharps above and flats below, so the thumb
+  learns the places. Answers not open yet are dimmed. Every open letter is lit whether the major or the
+  minor key is asked, since with one minor key open, lighting only that one would answer.
+- **Right** goes on by itself. **Wrong** waits, with the right answer and the rule that finds it
+  (*Flats: the one before the last names the key*). The rule is the point: a miss that only said
+  no would teach nothing.
+- After either the key's home chord sounds, at the Note volume (DESIGN.md §2).
+
+**Answers open as others pass**, like chords (§5.1), but faster. Three not yet passed are open at
+a time. **Three right in a row** passes one, and the next opens at once, in the middle of the run.
+Much of a topic may be known already, and that has to go by quickly: someone who knows every key
+has them all open in about eight runs. A pass is kept, and a slip later shows in the grade alone.
+The common keys come first, major and then minor up to four sharps or flats, then the rest.
+
+**A new answer is shown once before it is asked**, with its name and rule, so no first question is a
+guess. Answers still being learned come up most, then passed ones that went wrong lately, and
+never the same one twice running.
+
+**The Report** has the score, what opened, the two answers taken for each other most, and the
+grade of every open answer. Quitting early keeps what was answered. An answer's **grade** is how many of its
+last ten were right, from five on: S for all, A from 90%, B from 80%, C from 70%, D from 60%. Speed
+has no part in it. The topic's own, on its card, is the average over its open answers.
+
+**Minutes** count toward the goal (§7.6), from tap to tap.
+
 ---
 
 ## 7. UI / Screens
@@ -2014,7 +2071,8 @@ change (§6.10), which the attempt machine judges like any chord.
 
 **Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
 no sheet, mode or preset. **Pieces** has a Stage, and the bar map for a Report (§6.9);
-**Course** has a Stage alone (§6.11). The rest of this section is about Chords and Scales.
+**Course** has a Stage alone (§6.11), and **Theory** a Stage and a Report in a phone's width
+(§6.12). The rest of this section is about Chords and Scales.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
 on Home (§7.1). Every screen below that shows a pool, a preset, a mode or a record
@@ -2039,8 +2097,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
 (§6.1) doesn't block Home/Progress/Settings; it appears when a session starts.
 
 - **The frame is the app's** (DESIGN.md §2): the top bar, the goal card with the streak
-  and the last 14 days, and the **Chords | Scales | Reading | Course | Pieces | Melodies** switch,
-  in two rows of three on a phone. The switch's
+  and the last 14 days, and the **Chords | Scales | Reading | Course | Pieces | Melodies |
+  Theory** switch, in two rows on a phone. The switch's
   Chords and Scales are this side's: persisted, so Home reopens on the one last used,
   and each remembers **its own active preset**, so switching is never a preset change
   in disguise. It lives on Home only: a session runs on one side, the sheet stays on
@@ -2096,6 +2154,8 @@ The entry screen — the app boots here, not into practice. The no-device gate
   played, each shows its bar map in small and how many bars are clean. **Add a
   piece** picks a file, as does dropping one anywhere on the page, and its score opens
   straight away. No sheet and no length: a piece is as long as it is.
+- **Theory** has a card per topic (§6.12): how many of its answers are open, and its grade. A tap
+  starts a run. It asks for no keyboard, and the top bar shows no device.
 - **Daily card**: a slim full-width card at the top, the same on Chords and on
   Scales, since Daily spans both (§5.3). It shows the cap and both legs as they stand today —
   `Chords 5 min · 12 passed`, `2 of 5 min left`, `✓ 5 min done`, or why a leg
@@ -2398,7 +2458,7 @@ counts a new progression in).
 
 - **Pieces' Stage** (§6.9) is the score, the bar it has got to, *Start over*, *Listen* and
   **End**, one line with the hands, the bars and the pace to practice, in time with the speed
-  and three options beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
+  and its options beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
   folded. The score scrolls itself, a line at a time, since a page that moves with every note
   can't be read. In a loop the bars outside it are faded; with one hand the band is on its
   staff alone. In time a card low on the score says that any key starts, then counts in.
@@ -2609,9 +2669,9 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
 ### 7.6 Goals, streaks & settings
 
 - **Goals & streaks** are the whole app's (DESIGN.md §3): chords, scales, reading, Course,
-  pieces and melodies meet one goal and keep one streak. What this side counts as **active minutes** is any
+  pieces, theory and melodies meet one goal and keep one streak. What this side counts as **active minutes** is any
   playing: the gaps between held-note changes, up to 30 seconds each, in a session or
-  not. Shown on Home, in the Report's goal line, and detailed in Progress.
+  not. In Theory (§6.12) it is the gaps between taps. Shown on Home, in the Report's goal line, and detailed in Progress.
 - **Settings** (a tab of the app's Settings, grouped into cards: Sound / Notation /
   Matching & timing / Daily practice & unlocks; the daily goal and the backup sit above the
   tabs, DESIGN.md §2): doubling toggle, strict-extra-notes
@@ -2633,6 +2693,8 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   §6.2 machine, and without the stall a full block over the wrong bass would never
   miss — while runs have no stall at all (§6.6). Circle-of-fifths order is a chord
   setting (§5.1).
+- **Theory** has a tab of its own there, with one thing on it: starting a topic over, which asks
+  first. Its minutes stay.
 
 ### 7.7 Presets
 
@@ -2801,14 +2863,18 @@ unknown one is dropped on load, and the rest is kept. Absent reads as never open
 
 All of these came within schema v2, so a window still on an older build saved the state back
 without them. **Schema v3** (app version 1.26.0) is that v2 under a new number, and any field
-added since moves the version (DESIGN.md §4).
+added since moves the version (DESIGN.md §4). **Schema v4** (app version 1.28.0) adds Theory's
+(§6.12): per topic and answer, the last ten results and whether it has passed. An answer without a
+record was never shown. What is open and every grade follow from these. **Answers are saved by id, so an
+id is never renamed**, and an unknown one is dropped on load. A v3 state has none practiced.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands,
 bars, pace, speed and options picked, its marks, and the keyboard's size. Choices and marks
 came after the first pieces, then pace and speed, then the options, all within version 1: absent
 reads as a new piece's. Version 2 is that version 1 under a new number, for the same reason as
-schema v3. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+schema v3, and version 3 (app version 1.29.0) adds *Loop without count-in*, off in an older
+save. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this
@@ -2892,3 +2958,8 @@ specified in this document — track it separately (e.g. an issue tracker).
     what is played. Hands are learned one at a time here, where chords elsewhere are played
     with either: these rhythms are about how the hands share a bar. The player says what they
     have watched, since the app can't know, and the app decides what to practice from it.
+11. **Practice away from the piano** — *resolved: a tab of quizzes answered by tapping (§6.12).*
+    The player wanted something to do with only a phone, as musictheory.net has. Nothing played
+    gets a tapped stand-in by it: Chords by tapping would train another skill under the same
+    grades. Intervals, scales and single notes were left out by choice, and so were a mixed run,
+    asking misses again and a timer.

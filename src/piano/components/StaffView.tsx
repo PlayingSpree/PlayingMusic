@@ -10,6 +10,8 @@ import {
 } from 'vexflow/bravura'
 import {
   grandStaffLayout,
+  spellSignatureTonic,
+  vexflowKeySpec,
   type Chord,
   type Clef,
   type NoteSpelling,
@@ -207,6 +209,56 @@ export function ScaleStaffView({ line }: { line: ScaleStaffLine }) {
       role="img"
       aria-label="The scale's ascending octave on a treble staff"
       className="h-[130px] w-[360px] rounded-lg bg-slate-100 shadow-inner"
+    />
+  )
+}
+
+// A key signature alone on a treble stave, for Theory to ask about (§6.12). In
+// plain ink: nothing in it is there to be played.
+const SIGNATURE_WIDTH = 280
+const SIGNATURE_HEIGHT = 130
+
+function drawSignature(host: HTMLDivElement, fifths: number) {
+  host.replaceChildren()
+  const renderer = new Renderer(host, Renderer.Backends.SVG)
+  renderer.resize(SIGNATURE_WIDTH, SIGNATURE_HEIGHT)
+  new Stave(STAVE_X, 10, SIGNATURE_WIDTH - 2 * STAVE_X)
+    .addClef('treble')
+    .addKeySignature(vexflowKeySpec(spellSignatureTonic(fifths)))
+    .setContext(renderer.getContext())
+    .draw()
+}
+
+// What it shows, in words.
+function signatureLabel(fifths: number): string {
+  if (fifths === 0) return 'A key signature with no sharps or flats'
+  const count = Math.abs(fifths)
+  const mark = fifths > 0 ? 'sharp' : 'flat'
+  return `A key signature with ${count} ${mark}${count === 1 ? '' : 's'}`
+}
+
+export function SignatureStaffView({ fifths }: { fifths: number }) {
+  const host = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = host.current
+    if (!element) return
+    let stale = false
+    void musicFontsReady().then(() => {
+      if (!stale) drawSignature(element, fifths)
+    })
+    return () => {
+      stale = true
+      element.replaceChildren()
+    }
+  }, [fifths])
+
+  return (
+    <div
+      ref={host}
+      role="img"
+      aria-label={signatureLabel(fifths)}
+      className="flex h-[130px] w-full justify-center overflow-hidden rounded-lg bg-slate-100 shadow-inner"
     />
   )
 }

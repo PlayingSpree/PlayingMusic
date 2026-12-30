@@ -9,6 +9,25 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.29.0 — 2026-12-29 — Loop without count-in
+
+- Pieces, in time: **Loop without count-in** has a loop's first bar follow its last one on the
+  beat (PIANO.md §6.9). It is off at first, remembered per piece, and there only in a loop.
+- The loop is still counted in when it starts, after a stall, and when Speed climbs has made it
+  faster.
+- Where a loop goes back to a line out of sight, the card with the next bars shows it early.
+- The saved pieces are version 3 (PIANO.md §8).
+
+## 1.28.0 — 2026-12-25 — Theory, away from the piano
+
+- A seventh tab, **Theory**: quizzes answered by tapping, with no MIDI keyboard and none asked
+  for (PIANO.md §6.12, DESIGN.md §2).
+- Its first topic is **Key signatures**, major and minor. A miss says how to work the key out, three
+  right in a row opens the next, and 20 questions end in a Report.
+- On a phone Home's switch is a row of four over a row of three.
+- Settings has a Theory tab, to start a topic over.
+- The piano side's saved state is schema v4, with Theory's answers in it (PIANO.md §8).
+
 ## 1.27.0 — 2026-12-24 — Nine smaller fixes
 
 - **Course**: a slash chord played with both hands close together counts, where its bass was

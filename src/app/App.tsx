@@ -14,6 +14,8 @@ import { PieceStage } from '../piano/components/PieceStage'
 import { ReadingProgress } from '../piano/components/ReadingProgress'
 import { ReadingReport } from '../piano/components/ReadingReport'
 import { ReadingStage } from '../piano/components/ReadingStage'
+import { QuizReport } from '../piano/components/QuizReport'
+import { QuizStage } from '../piano/components/QuizStage'
 import { PresetsView } from '../piano/components/PresetsView'
 import { ProgressView } from '../piano/components/ProgressView'
 import { ChordStatsView } from '../piano/components/ChordStatsView'
@@ -24,8 +26,10 @@ import { courseStore } from '../piano/store/courseStore'
 import { knownStore } from '../piano/store/knownStore'
 import { piecesStore } from '../piano/store/piecesStore'
 import { practiceStore as pianoStore } from '../piano/store/practiceStore'
+import { quizStore } from '../piano/store/quizStore'
 import { readingStore } from '../piano/store/readingStore'
 import { appStorage as pianoStorage } from '../piano/storage'
+import type { TopicId } from '../piano/practice/quiz'
 import { Report as MelodiesReport } from '../melodies/components/Report'
 import { SessionSheet as MelodiesSheet } from '../melodies/components/SessionSheet'
 import { Stage as MelodiesStage } from '../melodies/components/Stage'
@@ -38,7 +42,7 @@ import type { PresetId } from '../melodies/theory'
 import { useApp } from '../shared/appStore'
 import { windowInUse } from '../shared/windowInUse'
 import { Home } from './Home'
-import { defaultPart } from './part'
+import { defaultPart, usesMidi } from './part'
 import { Screen } from './Screen'
 import { Settings } from './Settings'
 
@@ -55,6 +59,8 @@ type View =
   | 'readingReport'
   | 'course'
   | 'piece'
+  | 'quiz'
+  | 'quizReport'
 
 function melodiesRunning(): boolean {
   const kind = melodiesStore.getState().session?.phase.kind
@@ -84,7 +90,7 @@ export default function App() {
 
   useEffect(() => connectPiano(() => melodiesRunning() || !windowInUse()), [])
   useEffect(() => {
-    if (part !== 'melodies') startMidi()
+    if (usesMidi(part)) startMidi()
   }, [part])
 
   // A piano session that reaches its length ends itself (PIANO.md §7.2) —
@@ -114,6 +120,16 @@ export default function App() {
     })
   }, [])
 
+  // So does a run in Theory.
+  useEffect(() => {
+    return quizStore.subscribe((state, prev) => {
+      if (state.report !== null && prev.report === null) {
+        pianoStore.getState().refreshGoal()
+        setView('quizReport')
+      }
+    })
+  }, [])
+
   // Course shows today's minutes when a progression is over.
   useEffect(() => {
     return courseStore.subscribe(({ session }, prev) => {
@@ -136,6 +152,19 @@ export default function App() {
   const endReading = () => {
     readingStore.getState().end()
     if (readingStore.getState().report === null) {
+      pianoStore.getState().refreshGoal()
+      setView('home')
+    }
+  }
+
+  const startQuiz = (topic: TopicId) => {
+    quizStore.getState().start(topic)
+    setView('quiz')
+  }
+
+  const endQuiz = () => {
+    quizStore.getState().end()
+    if (quizStore.getState().report === null) {
       pianoStore.getState().refreshGoal()
       setView('home')
     }
@@ -317,11 +346,32 @@ export default function App() {
       case 'piece':
         // No MIDI gate: a score can be read, and listened to, without one.
         return <PieceStage onEnd={closePiece} />
+      case 'quiz':
+        return (
+          <Screen narrow>
+            <QuizStage onEnd={endQuiz} />
+          </Screen>
+        )
+      case 'quizReport':
+        return (
+          <Screen narrow>
+            <QuizReport
+              onGoAgain={() => {
+                const { report } = quizStore.getState()
+                if (report !== null) startQuiz(report.topic.id)
+              }}
+              onHome={() => {
+                quizStore.getState().dismissReport()
+                setView('home')
+              }}
+            />
+          </Screen>
+        )
       case 'settings':
         return (
           <Screen>
             <Settings
-              tab={part === 'melodies' ? 'melodies' : 'piano'}
+              tab={part === 'melodies' || part === 'theory' ? part : 'piano'}
               onBack={() => setView('home')}
             />
           </Screen>
@@ -341,6 +391,7 @@ export default function App() {
               onFindLevel={findLevel}
               onCourse={() => setView('course')}
               onPiece={openPiece}
+              onTopic={startQuiz}
               onMelodiesPreset={setMelodiesSheet}
             />
           </Screen>

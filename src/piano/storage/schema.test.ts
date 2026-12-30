@@ -14,7 +14,7 @@ import {
   sanitizePresetSelection,
   sanitizeStateV1,
   sanitizeStateV2,
-  sanitizeStateV3,
+  sanitizeStateV4,
   dailyCounts,
   recordsForSide,
 } from './schema'
@@ -80,7 +80,7 @@ describe('sanitizeCustomProgressions', () => {
 
   it('is none in a save from before them', () => {
     const { customProgressions: _, ...before } = defaultState()
-    expect(sanitizeStateV3({ ...before })).toEqual(defaultState())
+    expect(sanitizeStateV4({ ...before })).toEqual(defaultState())
   })
 })
 
@@ -467,11 +467,11 @@ describe('sanitizeCustomPresets (Phase 9, §4)', () => {
   })
 })
 
-describe('sanitizeStateV2 and V3', () => {
+describe('sanitizeStateV2 to V4', () => {
   it('coerces a fully junk payload to defaults', () => {
     expect(
-      sanitizeStateV3({
-        version: 3,
+      sanitizeStateV4({
+        version: 4,
         settings: 'junk',
         lastMidiDevice: 42,
         presetSelection: [],
@@ -479,6 +479,7 @@ describe('sanitizeStateV2 and V3', () => {
         dailyRecords: 7,
         presetProgress: 'junk',
         bestComboStreak: 'not a number',
+        theory: ['junk'],
       }),
     ).toEqual(defaultState())
   })

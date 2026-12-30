@@ -1,10 +1,13 @@
 # Piano learning roadmap: what the evidence and other apps say PlayingMusic should build next
 
-Research for the piano side, December 2026, at spec 1.25.0. It covers the learning science of
-practising an instrument, a teardown of the leading piano apps, and how playing can be
-judged over MIDI. It ends in a ranked list of features. Nothing here is a decision: the specs
-(`doc/PIANO.md`, `doc/DESIGN.md`) still decide, and each feature that goes ahead needs its own
-design.
+Research for the piano side, December 2026, at spec 1.25.0; what it says about the app was
+checked again at 1.27.0. It covers the learning science of practising an instrument, a teardown
+of the leading piano apps, and how playing can be judged over MIDI. It ends in a ranked list of
+features. Nothing here is a decision: the specs (`doc/PIANO.md`, `doc/DESIGN.md`) still decide,
+and each feature that goes ahead needs its own design.
+
+Several claims on spacing, mixing, sleep, habits, streaks and quitting were corrected after the
+research for [piano-practice-routine.md](piano-practice-routine.md), whose section 6 lists them. The ranking wasn't redone.
 
 ## Summary
 
@@ -13,17 +16,19 @@ design.
   bars and loops them. It schedules spaced review for Course. Reviews say most leading apps
   get several of these wrong.
 - **The open ground is what MIDI already sends and the app throws away**: the sustain pedal
-  (CC64), velocity and note-offs. No mainstream app grades the pedal or dynamics. Piano Marvel
-  says outright that it doesn't read the pedal over MIDI. Pedalling is also the clearest gap
-  in what the app teaches.
-- **The best-supported learning findings** are spacing across days (meta-analysis), the app
-  doing the mixing because learners misjudge it (several studies), and how errors are fixed
-  mattering more than hours (one strong observational study of pianists). Next best: feedback
-  after a pass is safer than busy live displays, and sight-reading grows mainly with how much
-  is read.
-- **What backfires**: a broken streak makes people drop off, and points or leaderboards
-  undermine motivation. Making feedback scarcer, or letting players choose when to get it, has
-  no reliable benefit once publication bias is corrected for.
+  (CC64), velocity and note-offs. No mainstream app was found that grades the pedal or
+  dynamics; a small one, Preludia, says it scores touch strength. Piano Marvel says
+  outright that it doesn't read the pedal over MIDI. Pedalling is also the clearest gap in what
+  the app teaches.
+- **The best-supported learning findings** are spacing (meta-analysis, but weak for complex
+  skills, and no test was found of replaying pieces already learnt), learners misjudging which
+  practice works (several studies), and how errors are fixed mattering more than hours (one small
+  observational study, 17 pianists). Whether mixing items beats repeating one is disputed in
+  music. Next best: feedback after a pass is safer than busy live displays, and sight-reading
+  grows mainly with how much is read.
+- **What backfires**: people keep going less after a broken streak than with one intact, and
+  points or leaderboards can undermine motivation. Making feedback scarcer, or letting players
+  choose when to get it, has no reliable benefit once publication bias is corrected for.
 - **Top five, in order:**
   1. Spaced review of the player's own pieces.
   2. Pedalling, read and judged.
@@ -62,8 +67,8 @@ The full working notes, with every source, are outside the repo in the session's
   time, Reading's *Keep the beat* and Course. All tolerances sit in `practice/tolerances.ts` and
   `practice/course/timing.ts`.
 - **Not judged:** note length, the pedal, dynamics and evenness. `midi/parseMessage.ts` drops
-  every control change, CC64 included. Velocity reaches the store but is only used to sound the
-  note.
+  every control change, CC64 included. Velocity gets as far as `midiInput.ts`, which
+  only sounds the note with it; the stores see held keys alone.
 - **Feedback:** a ✕ where the wrong key would be written, the right notes only after the 3rd
   slip (§6.4, §6.8), and a graded page or bar map afterwards.
 - **Scheduling:**
@@ -95,10 +100,13 @@ The full working notes, with every source, are outside the repo in the session's
     ([Sigrist et al. 2013](https://www.doi.org/10.3758/S13423-012-0333-8), MA).
   - In their rowing-type task, feedback given *after* the trial beat real-time visual, audio and
     haptic feedback ([Sigrist et al. 2013, JMB](https://typeset.io/pdf/terminal-feedback-outperforms-concurrent-visual-auditory-and-2azidldbq5.pdf), PR).
-  - A skill learned with a visual display collapsed when the display was removed; one learned
-    with rhythmic sound held up ([van Vugt & Tillmann 2015](https://pubmed.ncbi.nlm.nih.gov/25721795/), PR, lab tapping).
-  - Percussionists given detailed visual feedback improved their dynamics but got worse at
-    timing ([Brandmeyer et al.](https://link.springer.com/article/10.1007/s00426-010-0291-6), PR).
+  - A two-hand skill learned with a visual display came to depend on it; one learned with
+    rhythmic sound held up without it ([Ronsse et al. 2011](https://doi.org/10.1093/cercor/bhq209), PR, lab task).
+    Tapping learned with a tone on each key also stayed even once the sound was gone
+    ([van Vugt & Tillmann 2015](https://pubmed.ncbi.nlm.nih.gov/25721795/), PR, n = 36).
+  - Percussion students given real-time visual feedback made no fewer timing or dynamics
+    errors. Feedback on overall style helped them copy the style, at a possible cost to timing
+    ([Brandmeyer et al.](https://link.springer.com/article/10.1007/s00426-010-0291-6), PR).
 - **A display only helps if it says right or wrong.** A real-time pitch display without
   right/wrong information did not help children's pitch matching, and with it, it did. Beginners
   did better with detailed displays, advanced players with simple ones
@@ -120,48 +128,74 @@ The full working notes, with every source, are outside the repo in the session's
 
 ### 1.2 Spacing and interleaving
 
-- **Spacing is one of the most robust findings in learning**: spaced practice beat massed
-  practice with d ≈ .46 ([Donovan & Radosevich 1999](https://www.gwern.net/docs/spaced-repetition/1999-donovan.pdf), MA).
+- **Spacing is one of the most robust findings in learning, mostly for simple tasks and facts**:
+  spaced practice beat massed practice with d ≈ .46 overall, but only .07–.11 for complex tasks,
+  and .16 where the gap was over a day ([Donovan & Radosevich 1999](https://www.gwern.net/docs/spaced-repetition/1999-donovan.pdf), MA).
+- **For music the evidence is thin and mixed.**
+  - A piano study found no spacing effect, though its gaps were 15 minutes at most and its test
+    came 5 minutes later ([Wiseheart et al. 2017](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0182986), PR, n = 100, mostly non-pianists).
+  - 87 students learned a song until they knew 95% of the words, then reviewed it once. Three weeks
+    later the *words* were remembered better when that review had been spaced. For the *melody*
+    only one of four comparisons favoured spacing. Gaps of two days and of a week did equally well
+    ([Katz et al. 2021](https://doi.org/10.1186/s41235-021-00345-7), PR).
+  - No study was found of reviewing instrumental pieces already learnt.
 - **The best gap grows with how long something must be remembered**: about 20–40% of the
   retention interval for a one-week test, 5–10% for a year ([Cepeda et al. 2008](https://pubmed.ncbi.nlm.nih.gov/19076480/), PR, n > 1,350, verbal).
-- **On keyboard, sleep matters.** Gains in accuracy depended on sleep between sessions
-  ([Simmons 2011](https://www.bohrium.com/paper-details/distributed-practice-and-procedural-memory-consolidation-in-musicians-skill-learning/813362932149649409-5172), PR, n = 29).
-  The UT Austin lab has a series of such studies on overnight gains with keyboard melodies
-  ([CML](https://cml.music.utexas.edu/research/skill-learning-and-procedural-memory), PR).
-- **Interleaving helps modestly.**
-  - Motor learning: random practice beat blocked practice on transfer, SMD ≈ .55
-    ([Czyż et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11349744), MA). In applied
-    settings the effect is much smaller (d ≈ .19, Brady 2004, MA).
-  - Pianists who practised melodies in random order did better two days later, yet predicted
-    the opposite ([Abushanab & Bishara 2013](https://pubmed.ncbi.nlm.nih.gov/23508339/), PR).
-  - In 10 advanced clarinettists the result leaned the same way but was mostly not significant
+- **Whether sleep helps on keyboard is disputed.**
+  - While learning a 9-note sequence, only the group with 24 hours between sessions gained
+    accuracy by the second one, but speed rose with every gap, and a day's gap mixes sleep with time
+    ([Simmons 2011](https://www.bohrium.com/paper-details/distributed-practice-and-procedural-memory-consolidation-in-musicians-skill-learning/813362932149649409-5172), PR, n = 29, musicians but not pianists).
+  - In a version with the tempo fixed, from the same author's thesis, gaps of 5 minutes and 6 hours
+    helped accuracy and a day's gap didn't ([Simmons 2007](http://hdl.handle.net/2152/3497), EX, abstract only).
+  - Pooled lab studies give no convincing evidence that sleep adds to a new movement skill
+    ([Rickard & Pan 2017](https://sc-pan.github.io/pdf/RP_PB_2017.pdf), PR, a reply to critics of their 2015 analysis).
+  - The UT Austin lab has a series of such studies on overnight gains with keyboard melodies
+    ([CML](https://cml.music.utexas.edu/research/skill-learning-and-procedural-memory), PR).
+- **Interleaving helps in the lab; in music the studies conflict.**
+  - Motor learning: random practice beat blocked practice on transfer, SMD ≈ .55, mostly from the
+    lab. In real-world tasks it was .37 and not significant, or .11 without two outlying studies
+    ([Czyż et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11349744), MA). For keeping a skill, the real-world gain was almost nil
+    ([their companion paper](https://doi.org/10.1038/s41598-024-65753-3), MA, abstract only). An older analysis found d ≈ .19 in applied
+    settings (Brady 2004, MA).
+  - 25 trained pianists who practised melodies in random order were *faster* two days later, yet
+    predicted the opposite ([Abushanab & Bishara 2013](https://pubmed.ncbi.nlm.nih.gov/23508339/), PR, abstract only).
+  - **20 advanced violinists did best after 24 hours when they had repeated one thing**
+    ([Mathias & Goldman 2024](https://doi.org/10.1177/00224294231222801), PR, abstract only).
+  - 19 school wind players showed no main difference
+    ([Stambaugh & Demorest 2010](https://doi.org/10.1177/8755123310361768), PR, abstract only).
+  - In 10 advanced clarinettists the result leaned toward random order but was mostly not
+    significant
     ([Carter & Grahn 2016](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2016.01251/full), PR).
-  - Beginner clarinettists played faster 24 hours after random-order practice
-    ([Stambaugh](https://digitalcommons.georgiasouthern.edu/music-facpubs/13), PR, n ≈ 40), so
-    beginners benefit too.
+  - 41 beginner clarinet pupils played 7-note exercises faster 24 hours after random-order
+    practice. No difference was reported in accuracy or evenness
+    ([Stambaugh 2011](https://digitalcommons.georgiasouthern.edu/music-facpubs/13), PR, abstract only).
 - **Mixing works for the ear as well**: interleaved training improved interval identification and
   composer-style recognition in novices, who still rated blocked training as better
   ([intervals](https://ink.library.smu.edu.sg/soss_research/4316); [styles, JRME 2020](https://journals.sagepub.com/doi/abs/10.1177/0022429420908312), PR).
-- **A missed day doesn't derail a habit**, which took a median of about 66 days to form
-  ([Lally et al. 2010](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit), PR, n = 82).
+- **One missed day doesn't derail a habit.** The habits were simple ones, such as a drink or a
+  walk, and took a median of about 66 days to form, with a range of 18 to 254. The curve fitted
+  well for only 39 of the 82 people, and longer gaps weren't tested
+  ([Lally et al. 2010](https://doi.org/10.1002/ejsp.674), PR, abstract only).
 
 **What this means for the app**
-- The app should do the mixing; players won't choose it, because it feels worse.
-- A new item gets a few blocked repetitions, then joins mixed review.
-- Review gaps should keep growing past 8 days (16, 32…).
+- The app may offer mixing once an item goes right, but shouldn't insist on it (INF). How practice
+  feels is a poor guide to what works.
+- A new item gets a few blocked repetitions, then may join mixed review.
+- Review gaps should keep growing past 8 days, as Course's already do (16, 32… up to 128).
 - Pieces is the one place with no spacing at all.
 
 ### 1.3 Deliberate practice: how beats how much
 
 - **Practice explains less than the "10,000 hours" story says.** Deliberate practice explained
   about 21% of the variance in music ([Macnamara et al. 2014](https://pubmed.ncbi.nlm.nih.gov/24986855/), MA).
-  A music-only meta-analysis found larger correlations, r ≈ .61 ([Platz et al. 2014](https://dx.doi.org/10.3389/fpsyg.2014.00751), MA).
+  A music-only meta-analysis found larger correlations, r ≈ .61 ([Platz et al. 2014](https://dx.doi.org/10.3389/fpsyg.2014.00646), MA).
 - **Duke, Simmons & Cash 2009** studied 17 advanced piano students
-  ([briefing](https://www.structural-learning.com/research-briefings/practise-the-hard-bit), PR, correlational).
+  ([paper](https://doi.org/10.1177/0022429408328851), PR, correlational, abstract only; what the best players did is from a
+  [briefing](https://www.structural-learning.com/research-briefings/practise-the-hard-bit)).
   - Total practice time, repetitions and run-throughs did not predict next-day performance; the
     share of *correct* trials did.
-  - The best players made as many early errors as the rest. The difference was in how they
-    handled them. They:
+  - The best players made errors early on too, but more wrong tries overall went with a worse
+    result (r = .48). The difference was in how they handled them. They:
     - found exactly where each error was;
     - isolated it;
     - slowed down just before the trouble spot;
@@ -208,7 +242,7 @@ The full working notes, with every source, are outside the repo in the session's
   ([Mishra 2014](https://profiles.umsl.edu/en/publications/improving-sightreading-accuracy-a-meta-analysis/), MA).
 - **The programme that worked for pianists combined rhythm, accompanying and style** and did
   better than any one of them alone ([Zhukov et al. 2016](https://figshare.utas.edu.au/articles/journal_contribution/Improving_sight-reading_skills_in_advanced_pianists_a_hybrid_approach/22913330), PR, abstract only; the earlier
-  [2014 study](https://journals.sagepub.com/doi/10.1177/0305735614550229) of the single programmes had 100 advanced pianists).
+  [2013 study](https://doi.org/10.1080/14613808.2013.819845) of the single programmes had 100 advanced pianists).
 - **Read-ahead is a strategy, not a trainable trait.** How far the eyes run ahead grows with
   skill but shrinks on hard music ([Perra et al. 2021](https://bop.unibe.ch/JEMR/article/view/7845), MA;
   [Lim et al. 2019](https://www.nature.com/articles/s41598-019-54364-y), PR, 30 pianists).
@@ -246,16 +280,25 @@ The full working notes, with every source, are outside the repo in the session's
 - **Gamification gives small, fragile gains.** Average effects are g ≈ .25–.49, and only the
   learning effect held up in rigorous studies ([Sailer & Homner 2020](https://link.springer.com/article/10.1007/s10648-019-09498-w), MA).
   Badges and a leaderboard lowered motivation and exam scores in one class
-  ([Hanus & Fox 2015](https://pmc.ncbi.nlm.nih.gov/articles/PMC8916940), PR).
+  ([Hanus & Fox 2015](https://doi.org/10.1016/j.compedu.2014.08.019), PR, 71 students).
+  In two online courses they changed scores neither way ([Balci et al. 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC8916940), PR).
 - **Streaks cut both ways.**
-  - They raise use while intact. After a break, people disengage, often for good. Knowing a
-    streak could be repaired *lowered* motivation to keep it
-    ([Silverman & Barasch 2023](https://www.colorado.edu/business/faculty-research/2023/04/19/or-track-how-broken-streaks-affect-consumer-decisions), PR).
-  - Highlighting streaks raised platform use and maths scores by about 0.13–0.17 SD
+  - People went on more often with an intact streak than with a broken one, and being able to
+    *repair* a broken one made that difference smaller. Against showing no streak at all, a broken
+    one came out lower in two studies (48% against 55%, 68% against 78%), but not significantly
+    ([Silverman & Barasch 2023](https://doi.org/10.1093/jcr/ucac029), PR; [author copy](https://udspace.udel.edu/bitstreams/7e3e3b64-8bf2-4527-ac93-94a160358165/download)).
+  - **A daily goal with a few skips built in beat a strict one.** Over four weeks, 273 people met
+    a step target on 4.0 days a week with "seven days, two skips allowed", 2.8 with a strict seven
+    and 3.1 with five ([Sharif & Shu 2019](https://anderson-review.ucla.edu/wp-content/uploads/2021/03/Sharif-Shu_EmergencyReserveFailure_OBHDP2019.pdf), PR, step counts, not music).
+  - Highlighting streaks raised platform use, and maths scores by about 0.13–0.17 SD among the
+    2.3% who took the final test, which the authors say to read with caution
     ([Aulagnon et al.](https://publications.iadb.org/en/streaking-success-effects-highlighting-streaks-student-effort-and-achievement), PR, randomised, ~60,000 pupils).
   - Duolingo's streak figures are V.
-- **Adults mainly quit because life crowds practice out**, not because the material bores them
-  ([survey of 747](https://shareok.org/handle/11244/5440), PR).
+- **Why adults quit isn't well known.** In a survey of one university's alumni, 564 people
+  answered, but 58% had had lessons only as children and 3% only as adults ([Cooper 2001](https://doi.org/10.2307/3345867),
+  PR, abstract only). Other activities came first among the reasons for stopping, though boring
+  lessons, dislike of practising and lack of skill were often named too. These reasons were seen only
+  in a search extract ([dissertation record](https://www.proquest.com/docview/304275764/abstract/C0ADB5D630894C75PQ/1)), so treat them as uncertain.
 
 **What this means for the app**
 - Forgive a missed day.
@@ -318,10 +361,13 @@ The full working notes, with every source, are outside the repo in the session's
 - **What nobody does well**:
   - **Timing graded honestly but with forgiveness.** Simply and Flowkey barely grade it;
     Playground is too strict.
-  - **Note release.** Only Piano Marvel and Synthesia grade it.
-  - **Dynamics.**
+  - **Note release.** Of the apps above, only Piano Marvel and Synthesia grade it.
+  - **Dynamics.** None of the big apps. [Preludia](https://apps.apple.com/app/id6747937187), a small MIDI app, says it scores attack
+    and release timing, touch strength and the balance of the sound (V).
   - **The pedal.** Not one mainstream app grades it.
-  - **Spaced review of past pieces.** None was found.
+  - **Spaced review of past pieces.** None of the apps above. Small practice trackers do it:
+    [Arietta](https://apps.apple.com/app/id6760299792) and [iRepertoire](https://apps.apple.com/us/app/irepertoire/id6593709480) (V). Their listings mention no listening to the
+    playing: Arietta goes by the player's own rating, iRepertoire by logged practice.
   - **Fading visual aids.** Only three apps do it.
   - **A useful breakdown after a run**, which reviewers ask for repeatedly (IR).
 - **Plateau after beginner** is a common complaint: about 17% of 1–3★ reviews across five apps,
@@ -465,16 +511,20 @@ saved data changes, a migration (CLAUDE.md).
   - Due pieces show on Home, and possibly as a leg of Daily.
   - A review opens on its marked bars first, then the whole.
 - **Evidence:**
-  - Spacing (Donovan & Radosevich, MA; Cepeda, PR) and sleep consolidation on keyboard
-    (Simmons, PR).
-  - The app picking what comes back, since players misjudge it (Abushanab & Bishara, PR).
-  - No competitor schedules review of pieces (track 2).
+  - Spacing (Donovan & Radosevich, MA; Cepeda, PR). It doesn't test pieces already learnt: Cepeda
+    is about facts, and the effect is small for complex tasks. The nearest test is of a song, where
+    the clear gain was in the words, not the melody (Katz, PR). That it holds for replaying pieces,
+    and these gaps in days, are INF. The two keyboard tests of gaps are mixed (Wiseheart, PR;
+    Simmons, PR).
+  - The app picking what comes back, since players misjudge what works (Abushanab & Bishara, PR).
+  - No app was found that schedules review of pieces from how they were *played*; small
+    trackers schedule it from ratings or logged practice (track 2).
 - **Where:**
   - The scheduling rules exist in `practice/course/reviews.ts`. Reuse their shape, not their
     file: piano code shares by meaning, not look.
   - Bar marks already persist (`practice/pieces/marks.ts`).
-  - New state lives in Pieces' storage (`storage/migrate.ts`), and Home shows what is due
-    (`components/PiecesHome.tsx`).
+  - New state lives in Pieces' own storage (`storage/pieces.ts`), whose version moves with any
+    added field (DESIGN.md §4), and Home shows what is due (`components/PiecesHome.tsx`).
   - The spec is PIANO.md §6.9, which says today that a piece keeps only which bars go wrong.
 
 ### 2. Pedalling, read and judged — M/L
@@ -493,7 +543,8 @@ saved data changes, a migration (CLAUDE.md).
   - No research or app grades it (track 3; Piano Marvel, V). That makes it new ground, so the
     rules are INF and must be tuned by playing.
 - **Where:**
-  - `midi/parseMessage.ts` and `midi/types.ts` gain a pedal event; it is dropped today.
+  - `midi/parseMessage.ts` and `midi/types.ts` gain a pedal event; it is dropped today. It also
+    has to get through `midiInput.ts`, which passes the stores only the held keys.
   - `midi/simulatedMidiSource.ts` and `e2e/fakeMidi.ts` need a way to press the pedal.
   - `<pedal>` marks are read off the score into `practice/pieces/written.ts`, where
     `components/engrave.ts` fills it in.
@@ -522,13 +573,17 @@ saved data changes, a migration (CLAUDE.md).
 ### 4. A streak that survives a missed day, and progress that means something — S
 
 - **What:**
-  - The streak forgives one missed day in seven, with no paid repair and no freeze to buy.
-  - Home shows days played in the last 30 and the longest streak beside the current one.
+  - The streak forgives missed days, with no paid repair and no freeze to buy. How many is a
+    design call: the amount tested was two in seven, with step counts.
+  - Home shows days played in the last 30 (14 today) and the longest streak beside the current
+    one (on Progress today).
   - The goal line names one musical gain from the sitting: "bars 9–12 clean", "Reading level 5,
     4 pages B or better", "C maj7 now solid".
 - **Evidence:**
-  - Broken streaks cause drop-off, and repair lowers motivation (Silverman & Barasch, PR).
-  - One missed day doesn't hurt a habit (Lally, PR).
+  - A daily goal with skips built in beat a strict one (Sharif & Shu, PR, step counts).
+  - People go on less with a broken streak than an intact one, and being able to repair it softens
+    that (Silverman & Barasch, PR). That a broken one is worse than none isn't shown.
+  - One missed day doesn't hurt a simple habit (Lally, PR).
   - Competence information supports motivation where rewards undermine it (Deci et al., MA;
     Evans, PR).
   - Count quality, not just minutes (Duke, PR).
@@ -546,14 +601,15 @@ saved data changes, a migration (CLAUDE.md).
   already plays the piece as written.
 - **Evidence:**
   - Feedback after the pass is safer than live displays, and sound-based feedback holds up when
-    it is removed (Sigrist, MA; van Vugt & Tillmann, PR).
+    it is removed (Sigrist, MA; Ronsse, PR; van Vugt & Tillmann, PR).
   - Teachers recommend recording yourself (EX).
   - Melodics' *Review & Repeat* (V) and reviewers' requests for breakdowns after a run (IR).
   - It also makes items 2, 7 and 8 audible.
 - **Where:**
   - Record held-key events in the stores (`store/readingStore.ts`, `piecesStore.ts`,
     `courseStore.ts`), with a time limit on what is kept.
-  - Play them through `audio/piano.ts` on `audio/playClock.ts`.
+  - Play them through `shared/audio/playNotes.ts`, as *Listen* does. Its notes have no velocity
+    yet, and `audio/piano.ts` sounds only live keys.
   - Nothing is saved between sittings.
 
 ### 6. Reading: a play-along that won't wait, and time to look the page over — M
@@ -561,7 +617,8 @@ saved data changes, a migration (CLAUDE.md).
 - **What:**
   - A *Play along* switch beside *Keep the beat*: the app plays a simple part (the bass of the
     page's progression) in time and never waits, as an accompanist would.
-  - Optionally, a few seconds to look the page over before the count-in, as SASR does.
+  - Optionally, a set few seconds to look the page over, as SASR does. *Keep the beat* already
+    stands still until a key is pressed, so there is time to look (§6.8).
   - Pages that lean on rhythm, from the existing *Hard to read* skills.
 - **Evidence:**
   - Reading volume is the main lever (Meinz & Hambrick, PR; Mishra, MA).
@@ -582,8 +639,8 @@ saved data changes, a migration (CLAUDE.md).
   played through. It is an option like *Early and late*, off whenever the pedal is down.
 - **Evidence:**
   - Bresin & Battel (PR) give the articulation norms.
-  - Only Piano Marvel grades release (V). Skoove's "perfect" for a note let go early is a
-    documented complaint (IR).
+  - Few apps grade release: Piano Marvel, Synthesia and Preludia (V/IR). Skoove's "perfect" for
+    a note let go early is a documented complaint (IR).
 - **Where:**
   - `practice/follow.ts` notes that "only a key going down counts" today.
   - Releases would come from the held-key stream in `midiInput.ts`.
@@ -604,7 +661,7 @@ saved data changes, a migration (CLAUDE.md).
   - No mainstream app grades dynamics; MusicRadar called the gap real (IR).
   - The thresholds are INF.
 - **Where:**
-  - Velocity is already in `midi/types.ts`.
+  - Velocity is already in `midi/types.ts`, but stops at `midiInput.ts`.
   - Dynamics marks are read into `written.ts` through `engrave.ts`.
   - A pure `practice/dynamics.ts`; calibration in `PianoSettings.tsx`, saved per device.
   - Spec: a new part of §6.9.
@@ -620,7 +677,8 @@ saved data changes, a migration (CLAUDE.md).
     landmark.
 - **Evidence:**
   - Performance cues (Chaffin & Imreh, PR case studies).
-  - Random order (Abushanab & Bishara, PR).
+  - Random order: pianists were faster after it, but violinists did better without
+    (Abushanab & Bishara; Mathias & Goldman, PR).
   - The testing effect (MA, verbal; unproven for playing).
   - Melodics' *Memory Mode* and PianoVision's *Memory Engine* (V).
 - **Where:**
@@ -630,19 +688,20 @@ saved data changes, a migration (CLAUDE.md).
 
 ### 10. Fade the on-screen help as a lesson gets solid — S
 
-- **What:** Course's keyboard shows every key of the bar with its hand. Once a lesson is solid,
+- **What:** Course's keyboard shows every key of the bar with its hand, in New and in the loop of
+  a change that held you back. Review and Play already go without it. Once a lesson is solid,
   it starts with the keyboard hidden or dimmed, back on two slipped bars, just as the beat grid
   comes back in Review today.
 - **Evidence:**
-  - Visual dependence (Sigrist, MA; van Vugt & Tillmann, PR).
+  - Visual dependence (Sigrist, MA; Ronsse, PR).
   - Fading aids is rare and praised: ROLI's fading lights, Melodics, PianoVision (V/IR).
 - **Where:** `components/CourseStage.tsx`, keyed off `practice/course/progress.ts`; spec §6.11.
 
 ### 11. Follower refinements — M
 
 - **What:**
-  - *Pairing*: a missing note plus the same pitch played as an extra within ~300 ms is one
-    timing slip.
+  - *Pairing*: a missing note plus the same pitch played as an extra is one timing slip. Pieces
+    in time already does this, up to a second off (`practice/beat.ts`, `OUT_OF_TIME_MS`).
   - *Restart detection* in Pieces in time: several notes that match nothing nearby are read as
     the player going back. Re-find the place, and count one restart, not a burst of wrong notes.
   - *Hands from the staff*: give matched notes their hand, so the bar map can say which hand
@@ -687,7 +746,7 @@ saved data changes, a migration (CLAUDE.md).
 - No study tests real-time vs after-the-pass feedback for piano notes and rhythm, or a fading
   answer reveal.
 - No research gives beginner timing windows. No vendor publishes theirs.
-- Nothing grades pedalling against a score anywhere, so every pedal threshold above is a
+- Nothing was found that grades pedalling against a score, so every pedal threshold above is a
   starting guess.
 - There is no public dataset of beginner MIDI aligned to scores with labelled mistakes.
 - There are no randomised trials of any consumer piano app, and no study of streaks in music

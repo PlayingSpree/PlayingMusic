@@ -18,7 +18,7 @@ export function MidiGate({
 }) {
   const missing = useMissingMidi({
     title: 'Chords, scales, reading and Course need MIDI',
-    here: 'Melodies works right here.',
+    here: 'Melodies and Theory work right here.',
   })
   if (missing !== null) return <BlockingScreen {...missing} onBack={onBack} />
   return <>{children}</>

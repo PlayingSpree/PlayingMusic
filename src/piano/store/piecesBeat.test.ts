@@ -758,6 +758,189 @@ describe('Speed climbs', () => {
   })
 })
 
+describe('Loop without count-in', () => {
+  const straight = async (...bars: [from: number, to?: number]) => {
+    const run = await right(...bars)
+    run.state().pickOption('straightOn', true)
+    return run
+  }
+  const phase = (run: Awaited<ReturnType<typeof straight>>) =>
+    run.clock()?.phase
+
+  it('counts in once, and goes around on the beat with all its sound', async () => {
+    const run = await straight(1)
+    const zero = run.start(4000)
+    run.clicks.length = 0
+    for (let i = 0; i < 4; i++) {
+      run.play(zero + i * 4000)
+      run.until(zero + (i + 1) * 4000 - 20)
+      expect(phase(run)).toBe('playing')
+    }
+    run.until(zero + 16_500)
+    expect(run.slips()).toEqual({ 1: 0 })
+    const { clicks, notes } = run
+    const beats = clicks.filter(({ at }) => at >= zero && at < zero + 16_000)
+    expect(beats.map(({ at }) => at - zero)).toEqual(
+      Array.from({ length: 16 }, (_, i) => i * 1000),
+    )
+    expect(beats.map(({ kind }) => kind === 'bar')).toEqual(
+      Array.from({ length: 16 }, (_, i) => i % 4 === 0),
+    )
+    // And the hand left out, on its first beat too.
+    expect(
+      notes.map(({ at }) => at - zero).filter((at) => at < 16_000),
+    ).toEqual([0, 1, 2, 3].flatMap((i) => [i * 4000, i * 4000 + 3500]))
+    for (const { at, setAt } of [...beats, ...notes]) {
+      expect(at).toBeGreaterThanOrEqual(setAt + LAG_MS)
+    }
+  })
+
+  it('takes a first note a little early, and a last one a little late', async () => {
+    const run = await straight(1)
+    const zero = run.start(4000)
+    run.play(zero)
+    for (let i = 1; i < 4; i++) {
+      const from = zero + i * 4000
+      run.press(from - ON_BEAT_MS + 5, KEYS[4]!)
+      run.press(from + 1000, KEYS[5]!)
+      run.press(from + 2000, KEYS[6]!)
+      run.press(from + 3000 + ON_BEAT_MS - 5, KEYS[7]!)
+    }
+    run.until(zero + 16_100)
+    expect(run.slips()).toEqual({ 1: 0 })
+    // Which is not out of the loop's beat.
+    expect(phase(run)).toBe('playing')
+  })
+
+  it('takes a key that comes before the frame that would begin its pass', async () => {
+    const run = await straight(1)
+    const zero = run.start(4000)
+    run.play(zero)
+    // No frame for a while, over the end of the bar.
+    run.until(zero + 3600)
+    run.sleep(zero + 4050 - run.time())
+    run.hold(KEYS[4]!)
+    run.hold()
+    expect(run.slips()).toEqual({ 1: 0 })
+    const { follow } = run.open().session!
+    expect(isBeat(follow) && [...follow.hit]).toEqual([0])
+  })
+
+  it('marks what goes wrong, and goes on', async () => {
+    const run = await straight(1, 2)
+    const zero = run.start(4000)
+    run.play(zero, 2, [7])
+    run.play(zero + 8000, 2, [0])
+    run.until(zero + 16_100)
+    expect(run.slips()).toEqual({ 1: 1, 2: 1 })
+    expect(phase(run)).toBe('playing')
+  })
+
+  it('stops when nobody plays', async () => {
+    const run = await straight(1)
+    const zero = run.start(4000)
+    run.play(zero)
+    run.until(zero + 8100)
+    expect(run.clock()).toEqual({ phase: 'ready', count: 0 })
+    const { length } = run.clicks
+    run.until(zero + 20_000)
+    expect(run.clicks).toHaveLength(length)
+    expect(run.slips()).toEqual({ 1: 0 })
+  })
+
+  it('takes effect at once, on and off', async () => {
+    const run = await right(1)
+    const zero = run.start(4000)
+    run.play(zero, 1, [3])
+    run.state().pickOption('straightOn', true)
+    expect(phase(run)).toBe('playing')
+    run.press(zero + 3000, KEYS[7]!)
+    // Early, in what was the bar before when that one began.
+    run.press(zero + 3900, KEYS[4]!)
+    run.press(zero + 5000, KEYS[5]!)
+    run.press(zero + 6000, KEYS[6]!)
+    run.press(zero + 7000, KEYS[7]!)
+    expect(run.slips()).toEqual({ 1: 0 })
+    run.state().pickOption('straightOn', false)
+    run.until(zero + 8100)
+    expect(run.clock()).toEqual({ phase: 'counting', count: 1 })
+    expect(run.slips()).toEqual({ 1: 0 })
+  })
+
+  it('still counts in a loop that gets faster, at its new speed', async () => {
+    const run = await straight(1)
+    run.state().pickSpeed(95)
+    run.state().pickOption('climbs', true)
+    const quarter = 1000 / 0.95
+    const zero = run.start(4 * quarter)
+    const pass = (from: number, beat: number) => {
+      for (let i = 0; i < 4; i++) run.press(from + i * beat, KEYS[4 + i]!)
+    }
+    for (let i = 0; i < 3; i++) {
+      expect(phase(run)).toBe(i === 0 ? 'counting' : 'playing')
+      pass(zero + i * 4 * quarter, quarter)
+    }
+    const end = zero + 12 * quarter
+    run.until(end + 50)
+    expect(phase(run)).toBe('counting')
+    expect(run.open().session?.because).toBe('climbed')
+    expect(speedOf(run.open())).toBe(100)
+    pass(end + 4000, 1000)
+    // The whole count is heard: the last note was judged in time for it.
+    const count = run.clicks.filter(({ at }) => at > end - 1 && at < end + 3999)
+    expect(count.map(({ at }) => Math.round(at - end))).toEqual([
+      0, 1000, 2000, 3000,
+    ])
+    run.until(end + 8100)
+    expect(phase(run)).toBe('playing')
+    expect(run.slips()).toEqual({ 1: 0 })
+  })
+
+  it('counts back in for who stalls right after going around', async () => {
+    const run = await straight(1, 2)
+    run.state().pickOption('stallWaits', true)
+    const zero = run.start(4000)
+    run.play(zero, 2)
+    run.until(zero + 12_050)
+    expect(run.clock()).toEqual({ phase: 'counting', count: 1 })
+    expect(run.open().session?.because).toBe('stalled')
+    expect(run.open().session?.spots[0]?.bar).toBe(1)
+    // Once: then it stands still.
+    run.until(zero + 20_600)
+    expect(run.clock()).toEqual({ phase: 'ready', count: 0 })
+    expect(run.slips()).toEqual({ 1: 0, 2: 0 })
+  })
+
+  it('goes back to the map when a suggested loop is clean', async () => {
+    const run = await right()
+    run.state().pickOption('straightOn', true)
+    run.play(run.start(4000), 4, [6])
+    run.until(run.time() + 1300)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(run.open().map).toEqual({ next: { from: 1, to: 1 } })
+    run.clicks.length = 0
+    const zero = run.start(4000)
+    const bar = (from: number) =>
+      KEYS.slice(4, 8).forEach((key, i) => run.press(from + i * 1000, key))
+    for (let i = 0; i < 3; i++) bar(zero + i * 4000)
+    run.until(zero + 12_100)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(run.open().map).toEqual({ next: null })
+    // With nothing begun after it.
+    expect(run.clicks.at(-1)?.at).toBe(zero + 11_000)
+  })
+
+  it('does nothing in the whole piece', async () => {
+    const run = await right()
+    run.state().pickOption('straightOn', true)
+    const zero = run.start(4000)
+    run.play(zero, 4)
+    run.until(zero + 16_100)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS)
+    expect(run.open().map).toEqual({ next: null })
+  })
+})
+
 describe('Early and late', () => {
   it('says how far off each note was, and marks nothing for it', async () => {
     const { start, press, until, open, slips } = await right(1)

@@ -1,7 +1,8 @@
 # PlayingMusic
 
 A web app for learning music: practice chords, scales, sight-reading, a piano
-course's rhythms and your own scores on a MIDI keyboard, and train your ear for melodies on any phone. One daily goal and streak counts all of it.
+course's rhythms and your own scores on a MIDI keyboard, and train your ear for
+melodies and learn to read key signatures on any phone. One daily goal and streak counts all of it.
 
 **Live at https://playingspree.github.io/PlayingMusic/**
 
@@ -12,7 +13,7 @@ See **[DESIGN.md](doc/DESIGN.md)** for the design, with
 
 ## Requirements
 
-- **Melodies:** any current browser, iPhone Safari included. Installable to the home
+- **Melodies and Theory:** any current browser, iPhone Safari included. Installable to the home
   screen and works offline.
 - **Chords, Scales, Reading, Course and Pieces:** a **MIDI keyboard** and a browser with **Web MIDI** — Chrome,
   Edge, or Opera (Firefox 108+ with permission; not Safari).

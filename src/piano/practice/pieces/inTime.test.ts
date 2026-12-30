@@ -95,6 +95,41 @@ describe('a note in time', () => {
   })
 })
 
+describe('a loop without a count-in', () => {
+  const loop = (notes: Notes, from = 0) => {
+    const spots = pieceSpots(notes.map(written), RANGE)
+    return timePiece({
+      spots: spots.filter(({ bar }) => bar >= from),
+      app: [],
+      bars: BARS,
+      range: { from, to: 1 },
+      speed: 1,
+      around: { from: 0, spots },
+    })
+  }
+
+  it('is over when its first note may come again', () => {
+    expect(loop(QUARTERS)).toMatchObject({ endMs: 8000, overMs: 7800 })
+    // Not before the end where that note is later in its bar.
+    expect(loop(QUARTERS.slice(1)).overMs).toBe(8000)
+  })
+
+  it('shares the time between its last note and its first', () => {
+    const timed = loop([...QUARTERS, { at: 2 - 1 / 16, midi: 74 }])
+    expect(timed.spots[0]?.reachMs).toBe(125)
+    expect(timed.spots.at(-1)?.reachMs).toBe(125)
+    expect(timed.overMs).toBe(7875)
+  })
+
+  it('goes back to its first bar from a pass that began later', () => {
+    const timed = loop([...QUARTERS, { at: 2 - 1 / 16, midi: 74 }], 1)
+    expect(timed.endMs).toBe(4000)
+    expect(timed.overMs).toBe(3875)
+    // Nothing comes before that pass.
+    expect(timed.spots[0]?.reachMs).toBe(ON_BEAT_MS)
+  })
+})
+
 describe('a mistake at a bar line', () => {
   // The fourth note ends the first bar, and the next bar begins with `next`.
   const across = (next: number) => {

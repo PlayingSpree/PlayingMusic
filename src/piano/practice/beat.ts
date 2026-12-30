@@ -62,7 +62,7 @@ interface Played {
 }
 
 export class BeatFollower {
-  private readonly spots: readonly TimedNotes[]
+  private spots: readonly TimedNotes[]
   private readonly reach: number
   private readonly played: Played[]
   private held: ReadonlySet<number>
@@ -92,6 +92,11 @@ export class BeatFollower {
     this.now = Math.max(this.now, at)
     for (const note of pressed) this.press(note, at)
     return this.state
+  }
+
+  // The same spots, with other room around them.
+  retime(spots: readonly TimedNotes[]): void {
+    this.spots = spots
   }
 
   onTime(at: number): BeatState {

@@ -56,6 +56,15 @@ describe('migrateState', () => {
     expect(state.bestScaleComboStreak).toBe(0)
   })
 
+  it('keeps a v3 state whole, with nothing practiced in Theory', () => {
+    const v3 = { ...defaultState(), version: 3, bestComboStreak: 7 } as Record<
+      string,
+      unknown
+    >
+    delete v3.theory
+    expect(migrateState(v3)).toEqual({ ...defaultState(), bestComboStreak: 7 })
+  })
+
   it('resets on an unrecognized (newer) version instead of guessing', () => {
     const newer = {
       version: SCHEMA_VERSION + 1,

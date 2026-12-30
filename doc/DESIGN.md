@@ -1,15 +1,15 @@
 # PlayingMusic — Design Document
 
 One web app for learning music. **Chords**, **Scales**, **Reading**, **Course** and
-**Pieces** are practiced on a MIDI keyboard; **Melodies** trains the ear by tapping on any phone. One daily goal and
-one streak count all of it.
+**Pieces** are practiced on a MIDI keyboard; **Melodies** trains the ear and **Theory** quizzes,
+both by tapping on any phone. One daily goal and one streak count all of it.
 
-Spec version: **1.27.0** (2026-12-24). Revision history lives in
+Spec version: **1.29.0** (2026-12-29). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
 
-- **[PIANO.md](PIANO.md)** — Chords, Scales, Reading, Course and Pieces, formerly
+- **[PIANO.md](PIANO.md)** — Chords, Scales, Reading, Course, Pieces and Theory, formerly
   PlayingChord.
 - **[MELODIES.md](MELODIES.md)** — Melodies, formerly PlayingMelodies.
 
@@ -42,23 +42,24 @@ Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ 
       ├─ Course ──▶ new, review, play (PIANO.md §6.11) ──▶ Home
       ├─ Pieces ──▶ a piece (PIANO.md §6.9) ──▶ Bar map ──▶ Home
       ├─ Melodies ──▶ Melodies session (MELODIES.md §7) ──▶ Report ──▶ Home
+      ├─ Theory ──▶ a run of questions (PIANO.md §6.12) ──▶ Report ──▶ Home
       └─ Settings
 ```
 
 **Home** holds, top to bottom:
 
 - the name, the **build tag** (the spec version, plus the branch when it isn't
-  `master`, since previews deploy to the production URL), the MIDI device on the
-  piano side, and Settings;
+  `master`, since previews deploy to the production URL), the MIDI device where
+  one is played, and Settings;
 - **Update ready**, when a new version is waiting (§5). Only Home shows it, so it
   never interrupts a session;
 - the **goal card** (§3): streak, today against the goal, the last 14 days. Home left open
   over midnight opens on the new day, as a home-screen app is resumed rather than opened;
-- the **Chords | Scales | Reading | Course | Pieces | Melodies** switch, then that one's own
-  Home.
+- the **Chords | Scales | Reading | Course | Pieces | Melodies | Theory** switch, then that
+  one's own Home.
 
-**One switch for all, not a switch inside a switch.** A phone fits five in a row, so the six
-stand in two rows of three there. Piano | Ear with Chords | Scales under it
+**One switch for all, not a switch inside a switch.** A phone fits five in a row, so the seven
+stand in rows of four and three there. Piano | Ear with Chords | Scales under it
 stacks two switches to answer one question. "Ear" would also mean two things once
 chords are practiced by ear, which happens on the piano side.
 
@@ -67,19 +68,22 @@ without Web MIDI (every iPhone), or where only Melodies was ever practiced;
 otherwise Chords.
 
 **Reading, Course and Pieces belong to the piano side** (their code, their settings tab) but
-aren't Chords or Scales, so on Home each is a tab like them.
+aren't Chords or Scales, so on Home each is a tab like them. **Theory** is the piano side's code
+too, since it asks about the same chords and keys, but it is played without a keyboard, and so
+has a settings tab of its own: the piano side's asks for one.
 
-**MIDI is asked for when the piano side opens**, not at startup, so a Melodies-only
-player never sees the browser's permission prompt. Without MIDI the piano side can
+**MIDI is asked for when the piano side opens**, not at startup, so a player of
+Melodies and Theory alone never sees the browser's permission prompt. Without MIDI the piano side can
 still be looked at — progress, settings, a piece's score — and starting a session says what's
-missing and that Melodies works.
+missing and that Melodies and Theory work.
 
 **Settings** opens with what is the whole app's, the daily goal, the note volume and the
-backup (§4), then a tab for each side's own. It opens on the side Home was on.
+backup (§4), then a tab for each side's own and one for Theory. It opens on the one Home was on.
 
 **One note volume** covers the notes the app plays itself: Melodies' test notes, the
 chords and songs by ear (PIANO.md §6.7), Reading's *Listen* (PIANO.md §6.8), Pieces' with
-the hand left out (PIANO.md §6.9), and the hand or tune Course plays along with (PIANO.md §6.11).
+the hand left out (PIANO.md §6.9), the hand or tune Course plays along with (PIANO.md §6.11), and Theory's
+home chords (PIANO.md §6.12).
 They are one voice,
 and set differently on each side it would only have to be set twice. The player's own piano keys aren't part of it.
 
@@ -163,7 +167,7 @@ backup, and the app says what is missing from it.
 ## 5. Platform
 
 - **Chords, Scales, Reading, Course and playing a piece** need Web MIDI: Chrome, Edge, Opera,
-  or Firefox with permission; not Safari. **Melodies** needs only Web Audio, iPhone Safari
+  or Firefox with permission; not Safari. **Melodies** and **Theory** need only Web Audio, iPhone Safari
   first-class.
 - **Installable and offline.** A service worker precaches the whole build. The app
   asks for persistent storage, since the browser has the only copy of the stats and the

@@ -34,7 +34,6 @@ import {
   readScoreFile,
   spotKeys,
   stalledBar,
-  timeCountIn,
   timePiece,
   worstBars,
   writtenPasses,
@@ -50,6 +49,7 @@ import {
   type PieceSpot,
   type PlayedPiece,
   type ScoreContent,
+  type TimedPiece,
   type WrittenNote,
   type WrittenPiece,
 } from '../practice/pieces'
@@ -67,7 +67,8 @@ import { BeatPass, beatSound, type BeatSound } from './beatPass'
 import { midiStore } from './midiStore'
 
 // The breath before a loop starts over, and before the map comes up. A key of
-// the loop's first notes ends it early. In time a loop counts in instead.
+// the loop's first notes ends it early. In time a loop counts in
+// instead, or goes straight on.
 export const LOOP_PAUSE_MS = 1000
 
 // One pass through the bars being practiced.
@@ -256,6 +257,32 @@ export function createPiecesStore({
       resting = undefined
     }
 
+    // A pass from a bar on, in time.
+    const timePass = (
+      open: OpenPiece,
+      piece: PlayedPiece,
+      from: number,
+      countsIn = true,
+    ): TimedPiece => {
+      const range = keyRange(get().keyboard)
+      const hands = handsOf(open)
+      const bars = playedBars(open, piece)
+      const inPass = (first: number) =>
+        piece.notes.filter(({ bar }) => bar >= first && inBars(bar, bars))
+      const spots = (first: number) => pieceSpots(inPass(first), range, hands)
+      const timed = timePiece({
+        spots: spots(from),
+        app: appPart(inPass(from), range, hands),
+        bars: piece.bars,
+        range: { from, to: bars.to },
+        speed: speedOf(open) / 100,
+        around: goesStraightOn(open)
+          ? { from: bars.from, spots: spots(bars.from) }
+          : null,
+      })
+      return countsIn ? timed : { ...timed, countIn: [] }
+    }
+
     // The band to the first note of a pass, once everything it depends on is
     // known. `from` is a bar to start at other than the first, and `after` how
     // long until the app leads in; null when the player is already playing.
@@ -313,19 +340,14 @@ export function createPiecesStore({
       if (goesOnFrom === undefined) marksBefore = marks(open.id)
       carried = goesOnFrom ?? []
       const { pace } = open.choices
-      const percent = speedOf(open)
       let follow: FollowState | BeatState
       if (pace === 'time') {
-        const timed = timePiece({
-          spots,
-          app: appPart(part, range, hands),
-          bars: written,
-          range: { from: first, to: bars.to },
-          speed: percent / 100,
-        })
-        const loop = (open.suggested ?? open.choices).bars
-        const again = loop && timeCountIn(written, bars.from, percent / 100)
-        pass = new BeatPass(timed, again ?? [], beat, held)
+        // As the pass before has it, where that has begun to set its sound. A
+        // new speed has to be heard first.
+        const countsIn = before?.next
+          ? before.next.countIn.length > 0
+          : before === undefined || because !== null || !goesStraightOn(open)
+        pass = new BeatPass(timePass(open, piece, first, countsIn), beat, held)
         if (before !== undefined) pass.start(before)
         follow = pass.state
       } else {
@@ -343,7 +365,7 @@ export function createPiecesStore({
           bars: barsOf(open),
           keys: [...new Set(both.flatMap(spotKeys))],
           follow,
-          clock: pass === null ? null : pass.running ? counting(pass) : READY,
+          clock: pass === null ? null : pass.running ? begun(pass) : READY,
           because,
           runs: climbing(open, cleanRuns) ? cleanRuns : null,
           before:
@@ -379,7 +401,7 @@ export function createPiecesStore({
       const session = get().open?.session
       if (!session || pass === null || session.spots.length === 0) return
       pass.start()
-      patchOpen({ session: { ...session, clock: counting(pass) } })
+      patchOpen({ session: { ...session, clock: begun(pass) } })
     }
 
     const playing = () => ({
@@ -469,12 +491,12 @@ export function createPiecesStore({
     const isClean = ({ spots }: PieceSession, follow: BeatState) =>
       follow.missed.size === 0 && !spots.some((_, i) => playing().wrong(i))
 
-    // In time a loop's next count-in is on its way before the last note is
-    // judged. It isn't when that note could still make this the last pass, or the
-    // next one faster.
-    const goesOn = () => {
+    // In time a loop's next pass, whose first sounds are on their way before the
+    // last note is judged. They aren't when that note could still make this the last
+    // pass, or the next one faster.
+    const passAfter = (): TimedPiece | null => {
       const { open } = get()
-      if (!open?.session || pass?.touched !== true) return false
+      if (!open?.session || pass?.touched !== true) return null
       const atBest = marks(open.id).map((mark) => {
         const before = marksBefore.find(({ bar }) => bar === mark.bar)
         const nearly =
@@ -487,8 +509,9 @@ export function createPiecesStore({
         wholeLoop && isBeat(follow) && isClean(session, follow)
           ? cleanRuns + 1
           : 0
-      if (climbsAfter(open, runs)) return false
-      return !mapNext(open, atBest, runs)
+      if (climbsAfter(open, runs) || mapNext(open, atBest, runs)) return null
+      const { piece, bars } = session
+      return timePass(open, piece, bars.from, !goesStraightOn(open))
     }
 
     // The last bar is over, in time.
@@ -517,7 +540,8 @@ export function createPiecesStore({
     // The player has stopped in this bar, so the music does, and counts back in
     // from it. Once: who isn't there for that either has to press a key.
     const stall = (session: PieceSession, follow: BeatState, bar: number) => {
-      if (pass?.touched !== true) {
+      const countedIn = pass === null || pass.timed.countIn.length > 0
+      if (pass?.touched !== true && countedIn) {
         startOver(bar)
         return
       }
@@ -681,7 +705,13 @@ export function createPiecesStore({
         startOver(order ? order.indexOf(page) : page)
       },
 
-      pickOption: (option, on) => pick({ [option]: on }),
+      pickOption(option, on) {
+        pick({ [option]: on })
+        const { open } = get()
+        if (option !== 'straightOn' || pass === null || !open?.session) return
+        const countsIn = pass.timed.countIn.length > 0
+        pass.retime(timePass(open, open.session.piece, beganAt, countsIn))
+      },
 
       pickBars(bars) {
         patchOpen({ suggested: null, climbed: null })
@@ -760,8 +790,14 @@ export function createPiecesStore({
           return
         }
         if (pass !== null) {
-          const { session } = open
-          if (session === null || resting !== undefined) return
+          if (resting === undefined && pass.isOver) {
+            // It is the next pass's, which the next frame would have begun.
+            held = before
+            get().tick()
+            held = next
+          }
+          const session = get().open?.session
+          if (!session || resting !== undefined) return
           if (!pass.running) {
             // The key that starts the count is no note of the piece.
             pass.hold(next)
@@ -827,7 +863,7 @@ export function createPiecesStore({
       tick() {
         const session = get().open?.session
         if (!session || !pass?.running || resting !== undefined) return
-        const moment = hasKeyboard() ? pass.tick(goesOn) : null
+        const moment = hasKeyboard() ? pass.tick(passAfter) : null
         if (moment === null) {
           startOver(barPlaying())
           return
@@ -911,10 +947,16 @@ const climbing = (open: OpenPiece, runs: number): boolean =>
 const climbsAfter = (open: OpenPiece, runs: number): boolean =>
   climbs(open) && canClimb(speedOf(open)) && runs >= CLEAN_PASSES
 
-const counting = ({ timed }: BeatPass): BeatClock => ({
-  phase: 'counting',
-  count: timed.countIn[0]?.count ?? 1,
-})
+// Whether a loop goes around without a count-in.
+const goesStraightOn = ({ choices, suggested }: OpenPiece): boolean =>
+  choices.straightOn && (suggested ?? choices).bars !== null
+
+const begun = ({ timed }: BeatPass): BeatClock => {
+  const [first] = timed.countIn
+  return first
+    ? { phase: 'counting', count: first.count }
+    : { phase: 'playing', count: 0 }
+}
 
 // The bars being practiced.
 export function barsOf({ written, choices, suggested }: OpenPiece): BarRange {

@@ -174,6 +174,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
                     bars={bars}
                     marks={marks}
                     earlyLate={open.choices.earlyLate}
+                    straightOn={open.choices.straightOn}
                     picked={picking?.first ?? null}
                     onPickBar={picking === null ? null : pickBar}
                     playable={missing === null}

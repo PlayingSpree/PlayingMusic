@@ -156,6 +156,7 @@ const piano: PersistedState = {
     heard: { ii: ['missed', 'first-try'] },
   },
   wrongNotes: { '0:maj': { '4>3': { times: 3, since: 1 } } },
+  theory: { keys: { 'major:0': { recent: [false, true], passed: true } } },
 }
 
 const pieces: PiecesState = {
@@ -176,6 +177,7 @@ const pieces: PiecesState = {
         speed: 75,
         repeats: true,
         climbs: true,
+        straightOn: true,
         earlyLate: true,
         stallWaits: true,
       },
@@ -197,7 +199,7 @@ describe('the saved shapes', () => {
     expect(
       { version: SCHEMA_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 3, fields: PIANO_V3 })
+    ).toEqual({ version: 4, fields: PIANO_V4 })
   })
 
   it('pieces, at their version', () => {
@@ -206,17 +208,17 @@ describe('the saved shapes', () => {
     expect(
       { version: PIECES_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 2, fields: PIECES_V2 })
+    ).toEqual({ version: 3, fields: PIECES_V3 })
   })
 })
 
 describe('a save from 1.25.0, before the versions moved', () => {
-  it('loads with every field, as piano v3', () => {
+  it('loads with every field, and nothing of Theory, as piano v4', () => {
     const older = { ...(roundTrip(piano) as object), version: 2 }
-    expect(migrateState(older)).toEqual(piano)
+    expect(migrateState(older)).toEqual({ ...piano, theory: {} })
   })
 
-  it('loads with every field, as pieces v2', () => {
+  it('loads with every field, as pieces v3', () => {
     const older = { ...(roundTrip(pieces) as object), version: 1 }
     expect(sanitizePieces(older)).toEqual(pieces)
   })
@@ -258,7 +260,7 @@ describe('a window still on 1.25.0 beside this build', () => {
 })
 
 // The shapes at the versions above. A bump records the new one in its place.
-const PIANO_V3 = [
+const PIANO_V4 = [
   'bestComboStreak',
   'bestScaleComboStreak',
   'comboStats.0:maj:any.attempts',
@@ -380,11 +382,13 @@ const PIANO_V3 = [
   'songsByEar.key',
   'songsByEar.recent[]',
   'songsByEar.step',
+  'theory.keys.major:0.passed',
+  'theory.keys.major:0.recent[]',
   'version',
   'wrongNotes.0:maj.4>3.since',
   'wrongNotes.0:maj.4>3.times',
 ]
-const PIECES_V2 = [
+const PIECES_V3 = [
   'keyboard',
   'pieces[].bars',
   'pieces[].choices.bars.from',
@@ -396,6 +400,7 @@ const PIECES_V2 = [
   'pieces[].choices.repeats',
   'pieces[].choices.speed',
   'pieces[].choices.stallWaits',
+  'pieces[].choices.straightOn',
   'pieces[].id',
   'pieces[].marks[].bar',
   'pieces[].marks[].clean',

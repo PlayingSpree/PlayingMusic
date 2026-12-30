@@ -18,12 +18,13 @@ export interface Choices {
   repeats: boolean // played out, where the score has any; not in a loop
   // In time:
   climbs: boolean // a loop gets faster
+  straightOn: boolean // a loop goes around without a count-in
   earlyLate: boolean // each note says which it was
   stallWaits: boolean // the music stops for who has stopped
 }
 
 // Those that change nothing about what is being played.
-export type InTimeOption = 'climbs' | 'earlyLate' | 'stallWaits'
+export type InTimeOption = 'climbs' | 'straightOn' | 'earlyLate' | 'stallWaits'
 
 export const PACES = ['waits', 'time'] as const
 export type Pace = (typeof PACES)[number]
@@ -39,6 +40,7 @@ export const NEW_PIECE: Choices = {
   speed: 60,
   repeats: false,
   climbs: false,
+  straightOn: false,
   earlyLate: false,
   stallWaits: false,
 }

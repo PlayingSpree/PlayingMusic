@@ -26,6 +26,15 @@ export interface TimedPiece {
   sound: readonly PlayedNote[] // the app's part
   barEnds: ReadonlyMap<number, number>
   endMs: number
+  // From when on a key is one of the next pass, if that follows without a
+  // count-in: its first note may come a little early.
+  overMs: number
+}
+
+// What a loop without a count-in goes back to.
+export interface LoopStart {
+  from: number // its first bar, whichever this pass began in
+  spots: readonly PieceSpot[] // of the whole loop
 }
 
 // The first bar that has gone by, to its end, without a key since the last one:
@@ -69,12 +78,14 @@ export function timePiece({
   bars,
   range,
   speed,
+  around = null,
 }: {
   spots: readonly PieceSpot[]
   app: readonly WrittenNote[]
   bars: readonly WrittenBar[]
   range: BarRange
   speed: number // 1 is as written
+  around?: LoopStart | null
 }): TimedPiece {
   const clock = pieceClock(bars)
   const start = bars[range.from]?.at ?? 0
@@ -86,22 +97,40 @@ export function timePiece({
   )
   const moments = spots.map(({ at }) => ms(at))
   const endMs = ms(end)
+  // The last note of a loop and its first are neighbors, as any two are.
+  const [first, second] = around?.spots ?? []
+  const last = around?.spots.at(-1)
+  const again = (at: number) =>
+    endMs + (clock(at) - clock(bars[around?.from ?? 0]?.at ?? 0)) / speed
+  const nextMs = first && again(first.at)
+  const lastMs = last && ms(last.at)
+  const reach = (atMs: number, before = -Infinity, after = Infinity) => {
+    const gap = Math.min(atMs - before, after - atMs)
+    return Math.min(ON_BEAT_MS, Math.max(LEAST_REACH_MS, gap / 2))
+  }
+  const overMs =
+    nextMs === undefined
+      ? endMs
+      : Math.min(
+          endMs,
+          nextMs - reach(nextMs, lastMs, second && again(second.at)),
+        )
   return {
     spots: spots.map((spot, i): TimedNotes => {
       const atMs = moments[i] ?? 0
-      const [before, after] = [moments[i - 1], moments[i + 1]]
-      const gap = Math.min(
-        atMs - (before ?? -Infinity),
-        (after ?? Infinity) - atMs,
-      )
+      const after = moments[i + 1]
+      const before =
+        i === 0 && range.from === around?.from && lastMs !== undefined
+          ? lastMs - endMs
+          : moments[i - 1]
       return {
         atMs,
         notes: spotKeys(spot),
-        reachMs: Math.min(ON_BEAT_MS, Math.max(LEAST_REACH_MS, gap / 2)),
+        reachMs: reach(atMs, before, after ?? nextMs),
         free: spot.free,
         // Over by the next spot: by then the hand is somewhere else.
         ...(spot.rolled && {
-          rollEndsMs: Math.min(atMs + ROLL_MS, after ?? endMs),
+          rollEndsMs: Math.min(atMs + ROLL_MS, after ?? overMs),
         }),
       }
     }),
@@ -120,5 +149,6 @@ export function timePiece({
       durationMs: Math.min(note.durationMs, endMs - note.atMs),
     })),
     endMs,
+    overMs,
   }
 }
