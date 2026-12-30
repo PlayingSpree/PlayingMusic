@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures'
 
 test.beforeEach(async ({ page }) => plugInKeyboard(page))
 
-test('Reading draws a page and judges a note', async ({ page }) => {
+test('Reading draws a page and says when a note is wrong', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('radio', { name: 'Reading' }).click()
   await page.getByRole('button', { name: 'Read at level 1' }).click()
@@ -13,8 +13,9 @@ test('Reading draws a page and judges a note', async ({ page }) => {
   await expect(sheet.locator('svg path').first()).toBeAttached()
   await expect(page.getByText('0 / 5', { exact: true })).toBeVisible()
 
-  // Right or wrong, the page answers the note.
-  await play(page, [60])
+  // The page is random and only a wrong note is answered, so this one is below
+  // every page: they start at C2 (36).
+  await play(page, [34])
   await expect(page.getByRole('status')).toHaveText(/\S/)
 
   await page.getByRole('button', { name: 'End' }).click()
