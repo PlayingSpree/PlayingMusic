@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { knownOffer } from '../store/knownStore'
 import { resolveAppPool, usePractice } from '../store/practiceStore'
-import { useSettings } from '../store/settingsStore'
 import { useLibrary } from '../store/libraryStore'
 import {
   appStorage,
@@ -9,45 +8,26 @@ import {
   recordsForSide,
   weekFirstTryDelta,
 } from '../storage'
-import {
-  dailyLegMinutes,
-  dailyLegRemaining,
-  dueDailyLeg,
-  MODE_POLICY,
-  type DisplayGrade,
-  type Side,
-} from '../practice'
+import { MODE_POLICY, type DisplayGrade, type Side } from '../practice'
 import { EarLine } from './EarLine'
 import { HandNote, HandTags } from './HandControls'
 import { SmoothLine } from './SmoothLine'
 import { MODE_LABELS, START_LABEL } from './modes'
 import { SongLine } from './SongLine'
 import { SongsByEarLine } from './SongsByEarLine'
-import {
-  counted,
-  noun,
-  presetModeOf,
-  presetModes,
-  SIDE_LABELS,
-  SIDES,
-} from './sides'
+import { counted, noun, presetModeOf, presetModes } from './sides'
 import { Card, Chip, RaisedButton, SectionLabel } from '../../shared/ui/ui'
 import { cx } from '../../shared/ui/cx'
 import { gradeText } from './grades'
-import { formatMinutes } from './daily'
 
-// The piano side's Home (PIANO.md §7.1), under the app's switch: the Daily
-// card, the Continue card (preset, unlock progress, the "In play" grade row,
-// the mode selector and Start), and the Progress button with this week's
-// first-try delta. The goal, the streak and the switch itself are the app's
+// The piano side's Home (PIANO.md §7.1), under the app's switch: the Continue
+// card (preset, unlock progress, the "In play" grade row, the mode selector and
+// Start), and the Progress button with this week's first-try delta. The goal, the streak and the switch itself are the app's
 // (DESIGN.md §2). `onOpenSheet` opens the session sheet for full config
 // (preset / mode / length, §7.2), `onPresets` the Presets page (§7.7), on one
 // preset's own page when one is named.
 // The Continue card is about the *selected preset* — its unlock progress and
 // its in-play chords — which is what Learn, free practice and Song draw from.
-// Daily practice doesn't (§5.3: every preset's passed chords under a time
-// cap), so it is a card of its own above, one click to start, rather than a
-// mode chip beside a preset it ignores.
 // Everything on the card is the switched-to side's (§7.1): Chords or Scales
 // picks the preset, the pool, the modes and the records the Progress button
 // reads.
@@ -73,10 +53,6 @@ export function PianoHome({
   const progress = usePractice((s) => s.progress)
   const chordPassStatus = usePractice((s) => s.chordPassStatus)
   const sessionLength = usePractice((s) => s.sessionLength)
-  const dailyCapMinutes = useSettings((s) => s.settings.dailyCapMinutes)
-  const dailyChordShare = useSettings((s) => s.settings.dailyChordShare)
-  const dailyPlan = usePractice((s) => s.dailyPlan)
-  const prepareDaily = usePractice((s) => s.prepareDaily)
   const diatonicKey = usePractice((s) => s.diatonicKey)
   const learnSet = usePractice((s) => s.learnSelection)
   const customRules = useLibrary((s) => s.customRules)
@@ -138,18 +114,6 @@ export function PianoHome({
     [presetId, diatonicKey, progress, customRules],
   )
 
-  // What daily practice would deal (§5.3), across every preset of both
-  // sides, and how much of each leg today has already played — read from the
-  // persisted records on the same triggers as the row above, plus the cap
-  // and split. Home re-mounts after every session, so today's minutes are
-  // current.
-  const plan = useMemo(
-    () => dailyPlan(),
-    // dailyPlan is a stable store method; re-run on progress/library/settings.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [side, presetId, progress, customRules, dailyCapMinutes, dailyChordShare],
-  )
-
   // This week's first-try delta, read once per mount. The side's own: a
   // combined figure would move with the mix (§7.1).
   const week = useMemo(
@@ -161,33 +125,11 @@ export function PianoHome({
     [side],
   )
 
-  // The Continue card's mode — never daily, which has its own card.
   const presetMode = presetModeOf(mode)
   const startPresetMode = () => {
     setMode(presetMode)
     onStart()
   }
-  // Daily runs a chord leg then a scale leg (§5.3), each to its share of
-  // the cap less what today has already played, so a run cut short picks up
-  // where it stopped. With nothing passed on either side the card reads as
-  // locked; with both legs played out it reads as done for today and offers
-  // Keep going — the same passed pool, uncapped, until End. Starting
-  // switches Home to the leg's side, since a session runs on the store's
-  // side — the way back Home switches it back (§7.1).
-  const dailyLegs = SIDES.map((legSide) => ({
-    side: legSide,
-    share: dailyLegMinutes(legSide, plan),
-    remaining: dailyLegRemaining(legSide, plan),
-    passed: plan.passed[legSide],
-  }))
-  const dueLeg = dueDailyLeg(plan)
-  const nothingPassed = SIDES.every((s) => plan.passed[s] === 0)
-  const startedToday = SIDES.some((s) => plan.playedToday[s] > 0)
-  const doneToday = !nothingPassed && dueLeg === null
-  const startDaily = () => {
-    if (prepareDaily()) onStart()
-  }
-
   // Each pass opens the next item (§5.1), so this is usually one — more only
   // while items opened by hand crowd the learning window.
   const toNextUnlock = progress.toNextUnlock
@@ -198,51 +140,6 @@ export function PianoHome({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* One Daily spans both piano sides (§5.3), so it shows on either. */}
-      <Card
-        className={cx(
-          'flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4',
-          nothingPassed && 'border-dashed',
-        )}
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-xl font-extrabold">
-            {MODE_LABELS.daily}{' '}
-            <span className="text-[15px] font-semibold text-ink-muted">
-              · {dailyCapMinutes} min{doneToday && ' · ✓ done today'}
-            </span>
-          </span>
-          {nothingPassed ? (
-            <span className="text-[15px] text-ink-muted">
-              Pass a chord or a scale first — daily practice drills what you
-              have passed, from every preset
-            </span>
-          ) : (
-            <span className="flex flex-wrap gap-x-5 text-[15px] text-ink-muted">
-              {dailyLegs.map((leg) => (
-                <span key={leg.side}>
-                  <b className="font-semibold text-ink-soft">
-                    {SIDE_LABELS[leg.side]}
-                  </b>{' '}
-                  {legLine(leg)}
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
-        <RaisedButton
-          variant={doneToday ? 'outline' : 'primary'}
-          disabled={nothingPassed}
-          onClick={startDaily}
-        >
-          {doneToday
-            ? 'Keep going ▶'
-            : startedToday
-              ? 'Continue daily ▶'
-              : 'Start daily ▶'}
-        </RaisedButton>
-      </Card>
-
       <Card className="flex flex-col gap-3.5 p-6">
         <SectionLabel>Continue</SectionLabel>
         <div className="flex flex-wrap items-center gap-3.5">
@@ -363,7 +260,7 @@ export function PianoHome({
 
         {/* Learn deals a chosen set plus enough passed chords to make
                 three (§5.4), and runs until the set is rehearsed rather than to
-                a length — so, like daily, it says what it will deal. The set
+                a length — so it says what it will deal. The set
                 itself is picked in the sheet. */}
         {presetMode === 'learn' && (
           <p className="text-[15px] text-ink-muted">
@@ -444,22 +341,6 @@ function KnownOffer({ side, onShow }: { side: Side; onShow: () => void }) {
       </RaisedButton>
     </div>
   )
-}
-
-// One Daily leg on the card (§5.3): why it won't run, that it's done
-// today, how much of it is left, or — untouched today — its share.
-function legLine(leg: {
-  share: number
-  remaining: number
-  passed: number
-}): string {
-  if (leg.passed === 0) return '· nothing passed yet'
-  if (leg.share === 0) return '· off'
-  if (leg.remaining === 0) return `✓ ${formatMinutes(leg.share)} min done`
-  if (leg.remaining < leg.share) {
-    return `${formatMinutes(leg.remaining)} of ${formatMinutes(leg.share)} min left · ${leg.passed} passed`
-  }
-  return `${formatMinutes(leg.share)} min · ${leg.passed} passed`
 }
 
 function InPlayChip({

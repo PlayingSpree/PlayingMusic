@@ -69,7 +69,19 @@ export async function restoreBackup(
   })
   const writes: { land: () => boolean; undo: () => boolean }[] = []
   if (backup.piano !== null) {
-    const restored = restoredState(backup.piano, pianoBefore)
+    const { routine, ...rest } = restoredState(backup.piano, pianoBefore)
+    const { goal } = routine
+    // The routine's piece by the id it now has.
+    const restored =
+      goal?.kind === 'piece' && incoming !== null
+        ? {
+            ...rest,
+            routine: {
+              ...routine,
+              goal: { ...goal, id: incoming.renamed(goal.id) },
+            },
+          }
+        : { ...rest, routine }
     writes.push({
       land: () => piano.replace(restored),
       undo: () => piano.replace(pianoBefore),

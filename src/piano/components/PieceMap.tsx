@@ -35,7 +35,7 @@ export function PieceMap({
   const more = barsToCome(map)
   const own = open.choices.bars
   return (
-    <main className="fixed inset-0 z-10 overflow-y-auto bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-ink">
+    <main className="fixed inset-0 z-10 overflow-y-auto bg-surface pt-(--inset-top) pb-[env(safe-area-inset-bottom)] text-ink">
       <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-5 p-4 sm:p-8">
         <header className="flex flex-col gap-1">
           <span className="font-semibold break-words text-ink-soft">

@@ -1,5 +1,5 @@
 // Home (DESIGN.md §2): what belongs to the whole app on top — the build, a
-// waiting update, the goal and streak — then the Chords | Scales | Reading |
+// waiting update, the goal and streak, today's practice — then the Chords | Scales | Reading |
 // Course | Pieces | Melodies | Theory switch, and under it that one's own Home.
 
 import { useState, type CSSProperties } from 'react'
@@ -8,10 +8,13 @@ import { DevicePicker } from '../piano/components/DevicePicker'
 import { PianoHome } from '../piano/components/PianoHome'
 import { PiecesHome } from '../piano/components/PiecesHome'
 import { ReadingHome } from '../piano/components/ReadingHome'
+import { RoutineCard } from '../piano/components/RoutineCard'
 import { TheoryHome } from '../piano/components/TheoryHome'
+import { midiAvailable } from '../piano/midiInput'
 import { usePractice as usePiano } from '../piano/store/practiceStore'
 import type { Side } from '../piano/practice'
 import type { TopicId } from '../piano/practice/quiz'
+import type { SessionSize } from '../piano/practice/routine'
 import { MelodiesHome } from '../melodies/components/MelodiesHome'
 import type { PresetId } from '../melodies/theory'
 import type { Part } from '../shared/appState'
@@ -33,6 +36,7 @@ import { usesMidi } from './part'
 export function Home({
   part,
   onSettings,
+  onRoutine,
   onStartPiano,
   onPianoSheet,
   onPresets,
@@ -47,6 +51,7 @@ export function Home({
 }: {
   part: Part
   onSettings: () => void
+  onRoutine: (size: SessionSize) => void
   onStartPiano: () => void
   onPianoSheet: () => void
   onPresets: (open: string | null) => void
@@ -90,6 +95,7 @@ export function Home({
       )}
 
       <GoalCard />
+      {midiAvailable() && <RoutineCard onStart={onRoutine} />}
       <HomeSwitch part={part} />
 
       {part === 'piano' && (

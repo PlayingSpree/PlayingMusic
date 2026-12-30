@@ -9,6 +9,19 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.30.0 — 2026-12-30 — The practice routine
+
+- **Today**, a card on Home, asks what you are working on, the course or a piece, and puts a session
+  together around it (PIANO.md §6.13, DESIGN.md §2). **Short** is 10 minutes of that. **Normal** is 20,
+  with an easy start before it and 5 minutes of your own pick after.
+- The easy starts take turns: known chords, Reading, known scales, songs by ear.
+- A bar on top of every mode shows the minutes played and has **Next**. Nothing ends by itself.
+- A piece opened this way begins with its marked bars as a loop, the worst first. Course is planned for
+  the minutes it has there, and goes on until Next.
+- **Daily is gone**: its card, its length and split in Settings, and *Continue daily* on the Report
+  (PIANO.md §5.3). What you passed comes back as an easy start. Melodies' own Daily length stays.
+- The piano side's saved state is schema v5, with the goal in it (PIANO.md §8).
+
 ## 1.29.0 — 2026-12-29 — Loop without count-in
 
 - Pieces, in time: **Loop without count-in** has a loop's first bar follow its last one on the

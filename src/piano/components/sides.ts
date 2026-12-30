@@ -40,8 +40,8 @@ export function presetModes(side: Side): readonly SessionMode[] {
 }
 
 // The mode the preset controls show. The store's mode is the last session's,
-// and after a daily one that names no preset mode — the controls fall back to
-// free practice rather than showing nothing selected.
+// which after an easy start names no preset mode — the controls fall back to free
+// practice rather than showing nothing selected.
 export function presetModeOf(mode: SessionMode): SessionMode {
   return mode === 'daily' ? 'free' : mode
 }

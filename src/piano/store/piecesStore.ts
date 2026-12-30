@@ -130,7 +130,9 @@ export interface PiecesStoreState {
     written: WrittenPiece,
   ): Promise<string | null>
   remove(id: string): Promise<void>
-  openPiece(id: string): Promise<void>
+  // `worstFirst`, for the routine (§6.13), begins with what the map would
+  // suggest: its worst bars, or the whole piece with none marked.
+  openPiece(id: string, options?: { worstFirst?: boolean }): Promise<void>
   close(): void
   // The open piece's score is on the page, or can't be.
   drawn(written: WrittenPiece): void
@@ -213,6 +215,7 @@ export function createPiecesStore({
   let played = false // anything since the piece was opened, or the last map
   let handsUp = false // since the map came up
   let deafUntil = -Infinity
+  let worstFirst = false // until the score is there to tell which those are
 
   return createStore<PiecesStoreState>()((set, get) => {
     const list = () => ({
@@ -440,6 +443,15 @@ export function createPiecesStore({
       }
     }
 
+    // The bars to go on with, of those the hands in play have notes in.
+    const toGoOnWith = (open: OpenPiece): BarRange | null => {
+      const range = keyRange(get().keyboard)
+      const bars = new Set(
+        pieceSpots(partNotes(open), range, handsOf(open)).map(({ bar }) => bar),
+      )
+      return worstBars(marks(open.id), (bar) => bars.has(bar))
+    }
+
     const showMap = () => {
       quiet()
       stopResting()
@@ -449,13 +461,7 @@ export function createPiecesStore({
       handsUp = held.size === 0
       const { open } = get()
       if (open === null || open.session === null) return
-      const { range, hands } = open.session
-      const bars = new Set(
-        pieceSpots(partNotes(open), range, hands).map(({ bar }) => bar),
-      )
-      patchOpen({
-        map: { next: worstBars(marks(open.id), (bar) => bars.has(bar)) },
-      })
+      patchOpen({ map: { next: toGoOnWith(open) } })
     }
 
     // Whether the map follows this pass, not another one. A loop the player
@@ -609,7 +615,7 @@ export function createPiecesStore({
         }
       },
 
-      async openPiece(id) {
+      async openPiece(id, options) {
         const piece = saved.state.pieces.find((p) => p.id === id)
         if (piece === undefined) return
         const open: OpenPiece = {
@@ -629,6 +635,7 @@ export function createPiecesStore({
         speed = 1
         played = false
         deafUntil = -Infinity
+        worstFirst = options?.worstFirst === true
         set({ open })
         change(id, { openedAt: today() })
         const bytes = await files.get(id).catch(() => null)
@@ -652,6 +659,11 @@ export function createPiecesStore({
 
       drawn(written) {
         patchOpen({ written })
+        const { open } = get()
+        if (worstFirst && open !== null) {
+          patchOpen({ suggested: { bars: toGoOnWith(open) } })
+        }
+        worstFirst = false
         startOver()
       },
 

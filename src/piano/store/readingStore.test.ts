@@ -194,6 +194,21 @@ describe('a reading session', () => {
     expect(state().report?.tally).toMatchObject({ pages: 1 })
   })
 
+  it('sets its own length aside in the routine, and keeps it (§6.13)', () => {
+    const { state, playPage, goOn, saved } = setup(5, 3)
+    state().start({ inRoutine: true })
+    for (let page = 0; page < 5; page++) {
+      playPage()
+      goOn()
+    }
+    expect(state().report).toBeNull()
+    state().end()
+    expect(state().report?.tally).toMatchObject({ pages: 5 })
+    expect(saved.record.length).toBe(3)
+    state().start()
+    expect(state().inRoutine).toBe(false)
+  })
+
   it('goes on without end when no length is set', () => {
     const { state, session, playPage } = setup(1, null)
     state().start()

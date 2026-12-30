@@ -372,7 +372,7 @@ function rhythmsForChords(record: CourseRecord, own: Lesson): RhythmId[] {
 export interface SittingOptions {
   random: Rng
   today: string
-  minutes: number // the daily goal
+  minutes: number // the daily goal, or the routine's for it
   // Progressions the player wrote.
   own?: readonly OwnProgression[]
 }

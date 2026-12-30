@@ -135,19 +135,20 @@ describe('effectiveLength (§7.2)', () => {
   const drafted = { unit: 'prompts', value: 40 } as const
 
   it('gives free practice the length it drafted', () => {
-    expect(effectiveLength('free', drafted, 15)).toEqual(drafted)
+    expect(effectiveLength('free', drafted)).toEqual(drafted)
   })
 
-  it('gives daily practice its persisted cap in minutes (§5.3)', () => {
-    expect(effectiveLength('daily', drafted, 15)).toEqual({
-      unit: 'minutes',
-      value: 15,
-    })
+  it('gives an easy start none, whatever is drafted (§5.3, §6.13)', () => {
+    expect(effectiveLength('daily', drafted)).toEqual(UNLIMITED_LENGTH)
+    expect(effectiveLength('songsByEar', drafted)).toEqual(drafted)
+    expect(effectiveLength('songsByEar', drafted, true)).toEqual(
+      UNLIMITED_LENGTH,
+    )
   })
 
   it('gives Learn and Song no length to run out (§5.4/§6.5)', () => {
-    expect(effectiveLength('learn', drafted, 15)).toEqual(UNLIMITED_LENGTH)
-    expect(effectiveLength('song', drafted, 15)).toEqual(UNLIMITED_LENGTH)
+    expect(effectiveLength('learn', drafted)).toEqual(UNLIMITED_LENGTH)
+    expect(effectiveLength('song', drafted)).toEqual(UNLIMITED_LENGTH)
   })
 })
 

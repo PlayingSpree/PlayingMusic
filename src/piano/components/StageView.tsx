@@ -19,7 +19,6 @@ import {
 } from '../store/practiceStore'
 import { useLibrary } from '../store/libraryStore'
 import { useSettings } from '../store/settingsStore'
-import { formatMinutes } from './daily'
 import { FindCard } from './FindCard'
 import { KeyboardView } from './KeyboardView'
 import { MODE_LABELS } from './modes'
@@ -35,7 +34,7 @@ export function StageView({
   onOpenSheet,
 }: {
   onEnd: () => void
-  onOpenSheet: () => void
+  onOpenSheet: (() => void) | null // none in the routine (§6.13)
 }) {
   useEffect(() => {
     practiceStore.getState().start()
@@ -86,15 +85,15 @@ export function StageView({
   const inKey =
     song === null ? songInKey(settings, customProgressions) : song.inKey
   const goalMinutes = useApp((s) => s.goalMinutes)
-  const dailyLegLimit = usePractice((s) => s.dailyLegLimitMinutes)
+  const inRoutine = usePractice((s) => s.inRoutine)
 
-  // Daily practice has no preset behind it — it draws the chords already
-  // passed, in whichever preset (§5.3) — so the label names the pool
-  // rather than a preset that isn't governing anything.
+  // The routine's easy start has no preset behind it — it draws what is already
+  // passed, in whichever preset (§5.3) — so the label names the pool rather than
+  // a preset that isn't governing anything.
   // Nor do a real progression (§6.5) and songs by ear (§6.7).
   const presetName =
     mode === 'daily'
-      ? `Passed ${noun(side)}`
+      ? `Known ${noun(side)}`
       : mode === 'songsByEar'
         ? `With ${SONG_STEPS[songStep]?.adds}`
         : ((mode === 'song' ? inKey?.progression.name : undefined) ??
@@ -102,14 +101,14 @@ export function StageView({
           'Practice')
   const modeLabel = MODE_LABELS[mode]
   // The length applies to the practice modes (§7.2): prompts count reps,
-  // minutes count active time (a daily leg is always minutes, §5.3). ∞ has no
+  // minutes count active time. ∞ has no
   // length to fill, so the bar tracks today's goal minutes instead — the one
   // thing still on a clock in an endless session (§7.3). Learn has no length at
   // all: its bar fills with the chords of its set that are rehearsed (§5.4),
   // which is the thing that actually ends it. Which length is in force is the
   // store's rule too, so both read the one function rather than each deciding.
   const learning = MODE_POLICY[mode].hasLearnLoop
-  const length = effectiveLength(mode, sessionLength, dailyLegLimit)
+  const length = effectiveLength(mode, sessionLength, inRoutine)
   const limit = learning
     ? (learnProgress.total ?? 0) || null
     : length.value !== null && length.value > 0
@@ -146,9 +145,15 @@ export function StageView({
           (mode === 'song' || learning) && 'flex-wrap',
         )}
       >
-        <RaisedButton variant="raised" size="sm" onClick={onOpenSheet}>
-          {presetName} · {modeLabel} ▾
-        </RaisedButton>
+        {onOpenSheet === null ? (
+          <span className="font-semibold text-ink-soft">
+            {mode === 'daily' ? presetName : `${modeLabel} · ${presetName}`}
+          </span>
+        ) : (
+          <RaisedButton variant="raised" size="sm" onClick={onOpenSheet}>
+            {presetName} · {modeLabel} ▾
+          </RaisedButton>
+        )}
 
         {counted && (
           <div className="h-3 flex-1 overflow-hidden rounded-full bg-track">
@@ -167,7 +172,7 @@ export function StageView({
               ? `✓ ${elapsed} / ${limit ?? 0} rehearsed`
               : bounded
                 ? timed
-                  ? `⏱ ${elapsed} / ${formatMinutes(limit)} min`
+                  ? `⏱ ${elapsed} / ${limit} min`
                   : `${elapsed} / ${limit}`
                 : done}
           </span>

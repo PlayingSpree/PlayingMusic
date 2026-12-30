@@ -173,7 +173,7 @@ describe('Show what I know (§5.5)', () => {
       passed: 6,
     })
     // Daily has them, and practice deals them with the new ones.
-    expect(t.practice.getState().passedChordCount()).toBe(6)
+    expect(t.practice.getState().passedCounts().chords).toBe(6)
     expect(t.practice.getState().activePool().inPlay).toHaveLength(9)
   })
 

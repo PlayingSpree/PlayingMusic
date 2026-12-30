@@ -32,9 +32,11 @@ const HEADLINE: Record<ComboGrade, string> = {
 export function ReadingReport({
   onGoAgain,
   onHome,
+  inRoutine = false,
 }: {
   onGoAgain: () => void
   onHome: () => void
+  inRoutine?: boolean // as on ReportView
 }) {
   const report = useReading((s) => s.report)
   const found = useReading((s) => s.found)
@@ -128,8 +130,8 @@ export function ReadingReport({
 
         <div className="flex gap-3">
           <RaisedButton
-            autoFocus
-            variant="primary"
+            autoFocus={!inRoutine}
+            variant={inRoutine ? 'outline' : 'primary'}
             size="lg"
             className="flex-1"
             onClick={onGoAgain}

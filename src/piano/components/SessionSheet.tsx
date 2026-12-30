@@ -53,9 +53,7 @@ import { cx } from '../../shared/ui/cx'
 // persisted preferences that apply from the next beat or progression (§7.3),
 // not session config, so they keep writing straight through to settings.
 // The sheet stays on the side Home is switched to (§7.1): its presets and
-// modes are that side's, and changing side means going back Home. Daily
-// practice isn't drafted here — it has no preset and one persisted setting,
-// so Home starts it from its own card and Settings holds its cap (§7.1).
+// modes are that side's, and changing side means going back Home.
 // Length values per unit (§7.2), ∞ last in both. A unit switch rather than
 // one long row: prompts and minutes answer different questions ("give me 20
 // reps" vs "give me 10 minutes") and mixing them in a single row of chips
@@ -98,7 +96,6 @@ export function SessionSheet({
     return {
       presetId: state.presetId,
       diatonicKey: state.diatonicKey,
-      // Opened over a daily session, the draft starts on free practice.
       mode: presetModeOf(state.mode),
       sessionLength: state.sessionLength,
       worstOnly: state.worstOnly,

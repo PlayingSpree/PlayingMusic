@@ -108,9 +108,11 @@ export interface ReadingStoreState extends ReadingChoices {
   report: ReadingReport | null
   // The level Find my level came to, until its screen is left.
   found: number | null
+  // Opened by the routine (PIANO.md §6.13), so the length picked is set aside.
+  inRoutine: boolean
   choose(patch: Partial<ReadingChoices>): void
   // A fresh session at the picked level; nothing without one.
-  start(): void
+  start(options?: { inRoutine?: boolean }): void
   findLevel(): void
   // Gives up on a page while finding a level, which says as much as playing it.
   tooHard(): void
@@ -178,6 +180,13 @@ const choicesOf = ({
   beat,
   tempo,
 })
+
+// After how many pages the session is over; null is no limit.
+export const pagesToRead = ({
+  length,
+  inRoutine,
+}: Pick<ReadingStoreState, 'length' | 'inRoutine'>): number | null =>
+  inRoutine ? null : length
 
 // How many of the page's bars have been entered, and so vanish.
 export function barsEntered({ follow, spots }: ReadingSession): number {
@@ -335,7 +344,7 @@ export function createReadingStore({
     }
 
     const goOn = ({ page, done, tally }: ReadingSession) => {
-      const { length } = get()
+      const length = pagesToRead(get())
       if (length !== null && done >= length) conclude()
       else deal(page.level, done, tally)
     }
@@ -381,20 +390,21 @@ export function createReadingStore({
       session: null,
       report: null,
       found: null,
+      inRoutine: false,
 
       choose(patch) {
         saved.choose(patch)
         set(choicesOf(saved.record))
       },
 
-      start() {
+      start({ inRoutine = false } = {}) {
         const { level } = get()
-        set({ report: null, found: null })
+        set({ report: null, found: null, inRoutine })
         if (level !== null) deal(level, 0, EMPTY_TALLY)
       },
 
       findLevel() {
-        set({ report: null, found: null })
+        set({ report: null, found: null, inRoutine: false })
         dealFinding(PLACEMENT_START, 0)
       },
 

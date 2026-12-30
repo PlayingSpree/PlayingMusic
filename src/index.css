@@ -59,6 +59,9 @@
    (select dropdowns, number spinners, scrollbars) dark too. */
 :root {
   color-scheme: dark;
+  /* What a full screen keeps clear at its top. None of it under the routine's bar
+     (PIANO.md §6.13), which keeps clear of the notch itself. */
+  --inset-top: env(safe-area-inset-top);
 }
 
 /* Bricolage Grotesque everywhere — the display face doubles as the UI face

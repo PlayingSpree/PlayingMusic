@@ -65,6 +65,15 @@ describe('migrateState', () => {
     expect(migrateState(v3)).toEqual({ ...defaultState(), bestComboStreak: 7 })
   })
 
+  it('keeps a v4 state whole, with no goal in the routine yet', () => {
+    const v4 = { ...defaultState(), version: 4, bestComboStreak: 7 } as Record<
+      string,
+      unknown
+    >
+    delete v4.routine
+    expect(migrateState(v4)).toEqual({ ...defaultState(), bestComboStreak: 7 })
+  })
+
   it('resets on an unrecognized (newer) version instead of guessing', () => {
     const newer = {
       version: SCHEMA_VERSION + 1,

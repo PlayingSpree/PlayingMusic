@@ -17,6 +17,7 @@ import { midiStore } from './store/midiStore'
 import { piecesStore } from './store/piecesStore'
 import { practiceStore } from './store/practiceStore'
 import { readingStore } from './store/readingStore'
+import { routineStore } from './store/routineStore'
 import { settingsStore } from './store/settingsStore'
 
 const simulated =
@@ -92,6 +93,7 @@ export function connectPiano(elsewhere: () => boolean): () => void {
         courseStore.getState().onHeldChange(still, state.heldAt)
         piecesStore.getState().onHeldChange(still)
         knownStore.getState().onHeldChange(still)
+        routineStore.getState().onHeldChange(still)
       }
       heard = state.heldNotes
       practiceStore.getState().onHeldChange(state.heldNotes)
@@ -99,6 +101,8 @@ export function connectPiano(elsewhere: () => boolean): () => void {
       courseStore.getState().onHeldChange(state.heldNotes, state.heldAt)
       piecesStore.getState().onHeldChange(state.heldNotes)
       knownStore.getState().onHeldChange(state.heldNotes)
+      // Last, so the key that begins a thing isn't also its first note.
+      routineStore.getState().onHeldChange(state.heldNotes)
     }
     // A device switch (or unplug) means the old device's noteOffs will
     // never arrive — silence anything still ringing from it.

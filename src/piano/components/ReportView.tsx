@@ -3,7 +3,6 @@ import { usePractice } from '../store/practiceStore'
 import { useApp } from '../../shared/appStore'
 import {
   MODE_POLICY,
-  dueDailyLeg,
   soundLabel,
   type ComboGrade,
   type ReportEar,
@@ -31,9 +30,12 @@ import { WrongNotes } from './WrongNotes'
 export function ReportView({
   onGoAgain,
   onHome,
+  inRoutine = false,
 }: {
   onGoAgain: () => void
   onHome: () => void
+  // The routine's bar has what comes next (§6.13), so nothing here stands out.
+  inRoutine?: boolean
 }) {
   const report = usePractice((s) => s.report)
   // A session runs on one side and the Report shows before Home can switch
@@ -41,8 +43,6 @@ export function ReportView({
   const side = usePractice((s) => s.side)
   const goalMinutes = useApp((s) => s.goalMinutes)
   const setMode = usePractice((s) => s.setMode)
-  const dailyPlan = usePractice((s) => s.dailyPlan)
-  const prepareDaily = usePractice((s) => s.prepareDaily)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -54,13 +54,6 @@ export function ReportView({
 
   if (report === null) return null
   const learn = MODE_POLICY[report.mode].hasLearnLoop
-  // A Daily leg (§5.3) hands on to whatever of today's Daily is still due:
-  // the rest of this leg when it was ended early, else the next leg. Read
-  // after the session's minutes landed, so a finished leg is never offered
-  // again; when nothing is due, today's Daily is done and the offer is Keep
-  // going — the same pool, uncapped, until End.
-  const daily = report.mode === 'daily'
-  const dueLeg = daily ? dueDailyLeg(dailyPlan()) : null
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface p-8 text-ink">
@@ -146,7 +139,7 @@ export function ReportView({
 
         {/* The learn loop's own outcome (§5.4). Deliberately *not* the "Chords
             passed" column: these chords reached D on this session's reps
-            alone, which unlocks nothing and adds nothing to daily practice —
+            alone, which unlocks nothing and adds nothing to what is known —
             proving them for real is what free practice is for, and the line
             below says so rather than leaving the difference to be inferred. */}
         {learn && report.learn !== null && (
@@ -218,29 +211,19 @@ export function ReportView({
 
         {/* A finished loop has nothing left to repeat — the set is rehearsed,
             and passing it happens in free practice (§5.4) — so Learn's next
-            step is that session, on the same preset, not another loop. A
-            daily leg's next step is whatever of today's Daily is still due. */}
+            step is that session, on the same preset, not another loop. */}
         <div className="flex gap-3">
           <RaisedButton
-            autoFocus
-            variant="primary"
+            autoFocus={!inRoutine}
+            variant={inRoutine ? 'outline' : 'primary'}
             size="lg"
             className="flex-1"
             onClick={() => {
               if (learn) setMode('free')
-              if (daily && !prepareDaily()) return
               onGoAgain()
             }}
           >
-            {learn
-              ? 'Free practice ▶'
-              : !daily
-                ? 'Go again ▶'
-                : dueLeg === null
-                  ? 'Keep going ▶'
-                  : dueLeg === side
-                    ? 'Continue daily ▶'
-                    : `Next: Daily ${noun(dueLeg)} ▶`}
+            {learn ? 'Free practice ▶' : 'Go again ▶'}
           </RaisedButton>
           <RaisedButton variant="outline" size="lg" onClick={onHome}>
             Home

@@ -482,3 +482,40 @@ describe('the bar map', () => {
     expect(open().map).toEqual({ next: null })
   })
 })
+
+describe('opened by the routine (§6.13)', () => {
+  const reopened = async (...keys: (number | number[])[]) => {
+    const piece = await setup()
+    const { state, id, tap, rest, open } = piece
+    tap(...keys)
+    rest()
+    state().close()
+    await state().openPiece(id, { worstFirst: true })
+    state().drawn(PIECE)
+    return { ...piece, session: () => open().session }
+  }
+
+  it('loops the marked bars, and waits at the first', async () => {
+    const [a, b, c, d] = BAR
+    const { session, open, saved } = await reopened(
+      ...a!,
+      ...b!,
+      WRONG,
+      ...c!,
+      ...d!,
+    )
+    const slipped = saved.state.pieces[0]?.marks?.filter((m) => m.slips > 0)
+    expect(slipped).toHaveLength(1)
+    const bar = slipped![0]!.bar
+    expect(session()?.bars).toMatchObject({ from: bar })
+    expect(session()?.follow.done).toBe(false)
+    expect(open().map).toBeNull()
+    // It is no pick of the player's.
+    expect(open().choices.bars).toBeNull()
+  })
+
+  it('is the whole piece with none marked', async () => {
+    const { session } = await reopened(...WHOLE)
+    expect(session()?.bars).toEqual({ from: 0, to: 3 })
+  })
+})

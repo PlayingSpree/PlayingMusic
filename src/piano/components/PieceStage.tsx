@@ -101,7 +101,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
     <>
       <main
         inert={map !== null}
-        className="fixed inset-0 flex flex-col bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-ink"
+        className="fixed inset-0 flex flex-col bg-surface pt-(--inset-top) pb-[env(safe-area-inset-bottom)] text-ink"
       >
         <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
           <span className="max-w-full truncate font-semibold text-ink-soft sm:max-w-[40%]">

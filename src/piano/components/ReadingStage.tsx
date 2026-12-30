@@ -10,6 +10,7 @@ import {
 import type { BeatClock } from '../practice/beat'
 import {
   barsEntered,
+  pagesToRead,
   readingStore,
   useReading,
   type GradedPage,
@@ -25,7 +26,7 @@ const ScorePage = lazy(loadScore)
 // on-screen keyboard, on purpose. Once played, its grade and what went wrong.
 export function ReadingStage({ onEnd }: { onEnd: () => void }) {
   const session = useReading((s) => s.session)
-  const length = useReading((s) => s.length)
+  const length = useReading(pagesToRead)
   const vanish = useReading((s) => s.vanish)
   // A beat to keep, or a graded page to see the hands come off.
   const ticking =
@@ -183,7 +184,8 @@ function Grade({
   const skipGo = useReading((s) => s.skipGo)
   const listen = useReading((s) => s.listen)
   const again = useReading((s) => s.again)
-  const last = useReading((s) => s.length !== null && session.done >= s.length)
+  const length = useReading(pagesToRead)
+  const last = length !== null && session.done >= length
   const { page, clock, go, first } = session
   const { tally } = graded.result
   const pace = paceOf(tally)

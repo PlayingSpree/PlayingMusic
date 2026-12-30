@@ -191,7 +191,7 @@ function Result({
         {known.length > 0 && (
           <div className="flex flex-col gap-2.5">
             <p className="text-[15px] text-ink-muted">
-              Passed, so in play here and in Daily. Tap one to leave it out.
+              Passed, so in play from now on. Tap one to leave it out.
               {known.length > 1 && (
                 <>
                   {' '}

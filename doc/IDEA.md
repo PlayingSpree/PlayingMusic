@@ -9,7 +9,7 @@ Nothing is waiting in line: what was here is built.
 - **Course**, sections 6 to 8 — ballad improvising, jazz and more blues. They need a design of
   their own, and the pentatonic and blues scales first. Sections 1 to 5 are in (PIANO.md §6.11).
 - Sync between devices, so the streak adds up across phone and computer
-- Melodies as part of Daily
+- Melodies as part of the practice routine
 
 ## Decided against
 

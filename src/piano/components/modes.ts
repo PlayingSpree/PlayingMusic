@@ -5,7 +5,7 @@ import type { SessionMode } from '../practice'
 // all read from here, so a mode is called the same thing wherever it appears.
 export const MODE_LABELS: Record<SessionMode, string> = {
   learn: '🎓 Learn',
-  daily: '☀ Daily',
+  daily: '☀ Easy start',
   free: '▶ Free',
   song: '♪ Song',
   ear: '👂 Ear',
@@ -15,8 +15,7 @@ export const MODE_LABELS: Record<SessionMode, string> = {
 
 // The modes beside the selected preset, in selector order — Home's
 // Continue card and the session sheet. Daily isn't one: it draws on every
-// preset (§5.3), so it has its own card on Home (§7.1) rather than a slot
-// beside the preset it ignores.
+// preset (§5.3), and only the routine opens it (§6.13).
 export const PRESET_MODE_ORDER: readonly SessionMode[] = [
   'learn',
   'free',
@@ -28,7 +27,7 @@ export const PRESET_MODE_ORDER: readonly SessionMode[] = [
 
 export const START_LABEL: Record<SessionMode, string> = {
   learn: 'Start learning ▶',
-  daily: 'Start daily practice ▶',
+  daily: 'Start practicing ▶',
   free: 'Start practicing ▶',
   song: 'Start song ▶',
   ear: 'Start listening ▶',

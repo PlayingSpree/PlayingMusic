@@ -286,6 +286,47 @@ describe('restoreBackup', () => {
     expect(files.data).toEqual(new Map([[id, SCORE]]))
   })
 
+  it('keeps the routine on its piece, which has a new id here', async () => {
+    const goal = { kind: 'piece', id: 'a' } as const
+    const { json } = await exportAppBackup(
+      APP,
+      { ...piano, routine: { goal, lastEasy: 'chords', folded: false } },
+      melodies,
+      pieces,
+      fakeFiles(),
+      NOW,
+    )
+    const p = new PianoStorage(memoryKV())
+    const s = new PiecesStorage(memoryKV())
+    const restored = await restoreBackup(
+      parsed(json),
+      p,
+      new MelodiesStorage(memoryKV()),
+      () => {},
+      10,
+      () => {},
+      s,
+      fakeFiles(),
+    )
+    expect(restored).toBe(true)
+    const [piece] = s.state.pieces
+    expect(piece?.id).not.toBe('a')
+    expect(p.state.routine).toEqual({
+      goal: { kind: 'piece', id: piece?.id },
+      lastEasy: 'chords',
+      folded: false,
+    })
+  })
+
+  it('reads a backup from before the routine, with no goal in it', async () => {
+    const file = JSON.parse(await everything()) as {
+      piano: { state: Record<string, unknown> }
+    }
+    file.piano.state.version = 4
+    delete file.piano.state.routine
+    expect(parsed(JSON.stringify(file)).piano).toEqual(piano)
+  })
+
   it('leaves the pieces here alone for a version 1 backup', async () => {
     const files = fakeFiles()
     files.data.set('a', SCORE)

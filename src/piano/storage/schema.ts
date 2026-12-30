@@ -1,4 +1,4 @@
-// The versioned localStorage schema (PIANO.md §8), currently v4. Pure TS: types,
+// The versioned localStorage schema (PIANO.md §8), currently v5. Pure TS: types,
 // defaults, and sanitizers that coerce unknown persisted data (hand-edited,
 // stale, corrupted) into a valid state. Reading/writing localStorage happens
 // only in localStorageAdapter.ts.
@@ -48,8 +48,10 @@ import {
 } from '../theory'
 import { DATE_KEY_PATTERN } from '../../shared/days'
 import type { CourseRecord } from '../practice/course'
+import type { RoutineRecord } from '../practice/routine'
 import { emptyCourse, sanitizeCourse } from './course'
 import { emptyReading, sanitizeReading, type ReadingRecord } from './reading'
+import { emptyRoutine, sanitizeRoutine } from './routine'
 import { sanitizeSongsByEar } from './songsByEar'
 import { sanitizeTheory, type TheoryRecord } from './theory'
 import { sanitizeWrongNotes } from './wrongNotes'
@@ -59,7 +61,7 @@ import { sanitizeWrongNotes } from './wrongNotes'
 // the older build, or an older build restoring a backup, can tell a newer
 // state by (DESIGN.md §4), and without the bump it would save or restore the
 // state without the field. savedShape.test.ts fails when one is added alone.
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 // The single versioned key. The version lives *inside* the payload so
 // migrations read one blob, check `version`, and upgrade in a chain.
@@ -108,19 +110,9 @@ export interface DailyRecord {
   songsByEar?: DailyCounts
   // Smooth changes (§6.10), likewise.
   smooth?: DailyCounts
-  // Daily practice's active minutes per side (§5.3) — what a Daily leg has
-  // already played today, so one ended early resumes with its remainder and a
-  // finished one doesn't run again. Also counted in `activeMinutes`. Added
-  // within v2; absent (or a garbled side) reads as none played.
+  // Written until 1.30.0, when Daily was a drill of its own: its minutes per
+  // side, also counted in `activeMinutes`. Kept as saved, and read by nothing.
   dailyMinutes?: Partial<Record<Side, number>>
-}
-
-// The Daily minutes a side has played on a day (§5.3).
-export function dailyLegPlayed(
-  record: DailyRecord | undefined,
-  side: Side,
-): number {
-  return record?.dailyMinutes?.[side] ?? 0
 }
 
 // The counters a day keeps per side.
@@ -217,12 +209,18 @@ export interface PersistedStateV3 extends Omit<PersistedStateV2, 'version'> {
 
 // v4 adds Theory (§6.12).
 export interface PersistedStateV4 extends Omit<PersistedStateV3, 'version'> {
-  version: typeof SCHEMA_VERSION
+  version: 4
   theory: TheoryRecord
 }
 
+// v5 adds the routine (§6.13).
+export interface PersistedStateV5 extends Omit<PersistedStateV4, 'version'> {
+  version: typeof SCHEMA_VERSION
+  routine: RoutineRecord
+}
+
 // The current schema — what AppStorage holds and every consumer reads.
-export type PersistedState = PersistedStateV4
+export type PersistedState = PersistedStateV5
 
 export function defaultState(): PersistedState {
   return {
@@ -245,6 +243,7 @@ export function defaultState(): PersistedState {
     songsByEar: emptySongsByEar(),
     wrongNotes: {},
     theory: {},
+    routine: emptyRoutine(),
   }
 }
 
@@ -362,8 +361,7 @@ export function sanitizeDailyRecords(
   return records
 }
 
-// The per-side Daily minutes, keeping each side only when it is a sane
-// figure — a bad one costs that side's resume point, not the day.
+// The per-side Daily minutes, keeping each side only when it is a sane figure.
 function sanitizeDailyMinutes(
   record: Record<string, unknown> | null,
 ): Partial<Record<Side, number>> | null {
@@ -896,10 +894,20 @@ export function sanitizeStateV3(
   return { ...sanitizeStateV2(raw), version: 3 }
 }
 
-export function sanitizeStateV4(raw: Record<string, unknown>): PersistedState {
+export function sanitizeStateV4(
+  raw: Record<string, unknown>,
+): PersistedStateV4 {
   return {
     ...sanitizeStateV3(raw),
-    version: SCHEMA_VERSION,
+    version: 4,
     theory: sanitizeTheory(raw.theory),
+  }
+}
+
+export function sanitizeStateV5(raw: Record<string, unknown>): PersistedState {
+  return {
+    ...sanitizeStateV4(raw),
+    version: SCHEMA_VERSION,
+    routine: sanitizeRoutine(raw.routine),
   }
 }

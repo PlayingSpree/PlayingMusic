@@ -21,9 +21,7 @@ import {
   songChordLabel,
   comboKey,
   dailyChordCount,
-  dailyLegRemaining,
   dailyPool,
-  dueDailyLeg,
   DEFAULT_DIATONIC_KEY,
   effectiveLength,
   InMemoryComboStats,
@@ -52,7 +50,6 @@ import {
   type PoolPassEntry,
   type GradeUpFlash,
   type Combo,
-  type DailyPlan,
   EAR_PREVIEW_LEAD_MS,
   EAR_PREVIEW_STEP_MS,
   heardInSession,
@@ -130,6 +127,7 @@ import {
   minutesOn,
   type PracticeDays,
 } from '../../shared/days'
+import type { EasyStart } from '../practice/routine'
 import { settingsStore } from './settingsStore'
 import { libraryStore, type LibraryStoreState } from './libraryStore'
 
@@ -354,7 +352,7 @@ export interface PracticeStoreState {
   justRehearsed: boolean
   // Session length (§7.2): prompts or active minutes, ∞ for unlimited.
   // Session-only (not persisted). Applies to free practice, Ear and Smooth; Song
-  // ignores it and daily practice runs to its persisted cap instead (§5.3).
+  // ignores it, and so does anything the routine opened (§6.13).
   sessionLength: SessionLength
   // Reps this session has completed — counted on the ✔, Learn's included — the
   // Stage's done/length readout and the report's zero-prompt guard.
@@ -363,11 +361,12 @@ export interface PracticeStoreState {
   // (§7.2) and the Stage's ⏱ readout. Mirrored out as the buffered active
   // time moves, so it advances only while actually playing.
   sessionActiveMs: number
-  // A Daily leg's length (§5.3): what was left of it today when the session
-  // started, fixed there — the leg's own minutes then count against it, so
-  // re-reading today's total mid-session would count them twice. null for
-  // the uncapped Keep-going run once today's legs are done; 0 outside Daily.
-  dailyLegLimitMinutes: number | null
+  // Opened by the routine as its easy start (§6.13), so it goes on until that
+  // says otherwise, whatever length is set.
+  inRoutine: boolean
+  // Every active ms since the app opened, in a session or not (§7.6): what the
+  // routine measures its things by.
+  activeMs: number
   // The end-of-session Report (§7.4); null while a session is live or after
   // it's dismissed. Zero-prompt sessions end with no report (§7.2).
   report: SessionReport | null
@@ -457,27 +456,18 @@ export interface PracticeStoreState {
   // so the caller can offer them without re-deriving the rules.
   setChordAside(chordKey: string): void
   openChordForPlay(chordKey: string): void
-  // How many chords daily practice (§5.3) would draw from right now — the
-  // passed chords of every preset, deduplicated. Zero means the mode has
-  // nothing to drill and Home / the sheet offer it disabled. Computed on
-  // demand from the persisted records, so it never goes stale between
-  // sessions. Unlike the pool questions, this one spans every preset, so it
-  // stays here rather than on any single Pool.
-  passedChordCount(): number
-  // The same count for both sides at once — what sizes the two Daily legs
-  // (§5.3), which Home shows together whichever side is switched to.
+  // How many chords and scales are passed, over every preset and deduplicated:
+  // what an easy start would draw from right now (§5.3). Zero means it has
+  // nothing to drill. Computed on demand from the persisted records, so it never
+  // goes stale between sessions. Unlike the pool questions, this one spans every
+  // preset, so it stays here rather than on any single Pool.
   passedCounts(): Record<Side, number>
-  // Everything the two Daily legs are sized from right now (§5.3): the cap
-  // and split, both sides' passed counts and today's Daily minutes.
-  dailyPlan(): DailyPlan
-  // Ready the next Daily session (§5.3) — switch to its side and to Daily —
-  // for the caller to start: the due leg, capped at what is left of it, or
-  // once both legs are done today the uncapped Keep-going run, on the current
-  // side (the other when this one has nothing passed). Remembers the side
-  // Home was on, for returnFromDaily. false with nothing passed anywhere.
-  prepareDaily(): boolean
-  // Put Home back on the side it was on before Daily switched it (§7.1).
-  returnFromDaily(): void
+  // Ready one of the routine's easy starts (§6.13) for the Stage to start, in
+  // place of any session still there. The side and mode Home was on are
+  // remembered, and stay the saved ones.
+  prepareEasyStart(easy: Exclude<EasyStart, 'reading'>): void
+  // Put them back.
+  returnFromEasyStart(): void
 }
 
 export interface PracticeStoreDeps {
@@ -628,9 +618,13 @@ export function createPracticeStore({
     const resolvePool = (presetId: string, key: PitchClass) =>
       resolvers[side](presetId, key)
 
+    // Where Home was before the routine opened an easy start (§6.13); null
+    // outside one.
+    let homeWas: { side: Side; mode: SessionMode } | null = null
+
     const saveSelection = (diatonicKey: PitchClass) =>
       memory.save({
-        side,
+        side: homeWas?.side ?? side,
         presetId: chosen.chords ?? '',
         diatonicKey,
         scalePresetId: chosen.scales,
@@ -655,19 +649,11 @@ export function createPracticeStore({
     persistReconciliation()
 
     // The §5.3 daily pool: every preset's passed chords, folded together —
-    // per side, since the scale leg drills scale presets and the chord leg
-    // chord presets.
+    // per side, since known scales drill scale presets and known chords chord
+    // presets.
     // Cached because it resolves *every* preset (built-ins plus custom) and is
-    // asked for on each prompt — both sides, since the leg's length depends on
-    // what the other side has passed; `invalidateDaily` marks them stale,
-    // which every path that can change a preset's pool or its progress does.
-    // The side Home was on before a Daily run switched it (§7.1), restored on
-    // the way back Home; null outside a run.
-    let dailyReturnSide: Side | null = null
-    // Whether the Daily session being readied is the uncapped Keep-going run
-    // (§5.3) rather than a leg — decided by prepareDaily, read at the start.
-    let dailyKeepGoing = false
-
+    // asked for on each prompt; `invalidateDaily` marks them stale, which every
+    // path that can change a preset's pool or its progress does.
     let dailyCombos: Record<Side, Combo[] | null> = {
       chords: null,
       scales: null,
@@ -680,8 +666,8 @@ export function createPracticeStore({
       const key = get().diatonicKey
       return dailyPool(
         sidePresets(forSide, key).map((preset) => {
-          // That side's resolver, not resolvePool's current-side one: Home
-          // sizes both legs whichever side is switched to.
+          // That side's resolver, not resolvePool's current-side one: the
+          // routine asks about both whichever side is switched to.
           const p = resolvers[forSide](preset.id, key)
           return {
             combos: p.combos,
@@ -832,8 +818,8 @@ export function createPracticeStore({
     const candidates = (): (readonly Combo[])[] => {
       const state = get()
       if (state.mode === 'daily') {
-        // The mode is offered only when something is passed
-        // (passedChordCount); the in-play pool behind it is defensive.
+        // The mode is opened only when something is passed (passedCounts);
+        // the in-play pool behind it is defensive.
         return [currentDailyPool(), pool.inPlay]
       }
       // Offered only when they have something to deal; what is in play stands
@@ -970,11 +956,7 @@ export function createPracticeStore({
     // What actually ends this session (§7.2), resolved per mode by the policy
     // — the same rule the Stage's progress readout reads.
     const currentLength = (): SessionLength =>
-      effectiveLength(
-        get().mode,
-        get().sessionLength,
-        get().dailyLegLimitMinutes,
-      )
+      effectiveLength(get().mode, get().sessionLength, get().inRoutine)
 
     // The rep on screen reached its ✔ (§6.2): record it now, while the flash
     // is up, so everything the pill says is read back from what was written.
@@ -1311,12 +1293,7 @@ export function createPracticeStore({
 
     const flushActivity = () => {
       if (pendingActiveMs > 0) {
-        // A Daily leg's minutes are its side's resume point too (§5.3) — the
-        // session's only: the mode stays Daily after it, on the Report and Home.
-        activity.addMinutes(
-          pendingActiveMs / 60_000,
-          sessionLive && !paused && get().mode === 'daily' ? side : undefined,
-        )
+        activity.addMinutes(pendingActiveMs / 60_000)
         pendingActiveMs = 0
       }
       publishGoal()
@@ -1326,9 +1303,10 @@ export function createPracticeStore({
       const delta = activeTime.touch(now())
       if (delta === 0) return
       pendingActiveMs += delta
+      set((state) => ({ activeMs: state.activeMs + delta }))
       // This session's share: the report's time increment, and the clock a
-      // timed session (§7.2) and daily practice's cap (§5.3) run against. Not
-      // chords played into the sheet over it (§6.5): those are only the day's.
+      // timed session (§7.2) runs against. Not chords played into the sheet over
+      // it (§6.5): those are only the day's.
       if (!paused) {
         run.addActiveMs(delta)
         set({ sessionActiveMs: run.activeMs })
@@ -1352,12 +1330,6 @@ export function createPracticeStore({
         firstTryStreak: 0,
         done: 0,
         sessionActiveMs: 0,
-        dailyLegLimitMinutes:
-          get().mode !== 'daily'
-            ? 0
-            : dailyKeepGoing
-              ? null
-              : dailyLegRemaining(side, get().dailyPlan()),
         awaitingReady: false,
         justRehearsed: false,
       })
@@ -1504,7 +1476,8 @@ export function createPracticeStore({
       sessionLength: DEFAULT_SESSION_LENGTH,
       done: 0,
       sessionActiveMs: 0,
-      dailyLegLimitMinutes: 0,
+      inRoutine: false,
+      activeMs: 0,
       report: null,
       session: run.stats(),
       firstTryStreak: 0,
@@ -1524,9 +1497,6 @@ export function createPracticeStore({
         // Idempotent under StrictMode's double-mount and never runs over an
         // open Report.
         if (get().report !== null) return
-        // Played before the session, or while it was paused, so not a leg's
-        // (§5.3).
-        if (paused || !sessionLive) flushActivity()
         paused = false
         if (sessionLive) {
           if (get().prompt !== null || get().find !== null) return
@@ -1703,7 +1673,7 @@ export function createPracticeStore({
       },
 
       pause() {
-        flushActivity() // the session's own minutes, while it still is
+        flushActivity()
         paused = sessionLive
         chain = null
         stopPreview()
@@ -1871,7 +1841,7 @@ export function createPracticeStore({
       },
 
       refreshHand(of: Side) {
-        invalidateDaily() // that side's leg deals the chosen hands too
+        invalidateDaily() // an easy start deals the chosen hands too
         if (side !== of) return
         // The items and their order don't move — a hand is a combo, not an
         // item — so the record stands; the combos under it re-expand.
@@ -1920,10 +1890,6 @@ export function createPracticeStore({
         applyManualProgress(pool.open(chordKey))
       },
 
-      passedChordCount() {
-        return dailyChordCount(currentDailyPool())
-      },
-
       passedCounts() {
         return {
           chords: dailyChordCount(dailyPoolOf('chords')),
@@ -1931,38 +1897,24 @@ export function createPracticeStore({
         }
       },
 
-      dailyPlan() {
-        return {
-          capMinutes: settings().dailyCapMinutes,
-          chordShare: settings().dailyChordShare,
-          passed: get().passedCounts(),
-          playedToday: activity.todayDailyMinutes(),
-        }
+      prepareEasyStart(easy) {
+        get().dismissReport()
+        get().discardSession()
+        // Going again, Home is still where it was before the first time.
+        homeWas ??= { side, mode: get().mode }
+        get().setSide(easy === 'scales' ? 'scales' : 'chords')
+        get().setMode(easy === 'songsByEar' ? easy : 'daily')
+        set({ inRoutine: true })
       },
 
-      prepareDaily() {
-        if (sessionLive) return false
-        const plan = get().dailyPlan()
-        const leg = dueDailyLeg(plan)
-        const other: Side = side === 'chords' ? 'scales' : 'chords'
-        const target =
-          leg ??
-          (plan.passed[side] > 0 ? side : plan.passed[other] > 0 ? other : null)
-        if (target === null) return false
-        dailyKeepGoing = leg === null
-        // Only the first session of a run records it: the Report's hand-on to
-        // the next leg must not overwrite where Home was.
-        dailyReturnSide ??= side
-        get().setSide(target)
-        get().setMode('daily')
-        return true
-      },
-
-      returnFromDaily() {
-        if (dailyReturnSide === null || sessionLive) return
-        const back = dailyReturnSide
-        dailyReturnSide = null
-        get().setSide(back)
+      returnFromEasyStart() {
+        if (homeWas === null) return
+        get().dismissReport()
+        get().discardSession()
+        get().setSide(homeWas.side)
+        get().setMode(homeWas.mode)
+        homeWas = null
+        set({ inRoutine: false })
       },
     }
   })

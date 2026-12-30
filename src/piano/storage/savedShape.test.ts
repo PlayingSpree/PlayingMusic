@@ -38,6 +38,11 @@ const piano: PersistedState = {
   ...defaultState(),
   lastMidiDevice: { id: 'there', name: 'Studio piano' },
   presetSelection: { presetId: 'diatonic', diatonicKey: 7 },
+  routine: {
+    goal: { kind: 'piece', id: 'a' },
+    lastEasy: 'reading',
+    folded: true,
+  },
   comboStats: {
     '0:maj:any': {
       attempts: 2,
@@ -199,7 +204,7 @@ describe('the saved shapes', () => {
     expect(
       { version: SCHEMA_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 4, fields: PIANO_V4 })
+    ).toEqual({ version: 5, fields: PIANO_V5 })
   })
 
   it('pieces, at their version', () => {
@@ -213,9 +218,16 @@ describe('the saved shapes', () => {
 })
 
 describe('a save from 1.25.0, before the versions moved', () => {
-  it('loads with every field, and nothing of Theory, as piano v4', () => {
+  it('loads with every field, and nothing of what came later, as piano v5', () => {
     const older = { ...(roundTrip(piano) as object), version: 2 }
-    expect(migrateState(older)).toEqual({ ...piano, theory: {} })
+    const { routine } = defaultState()
+    expect(migrateState(older)).toEqual({ ...piano, theory: {}, routine })
+  })
+
+  it('loads whole from 1.29.0, with no goal in the routine', () => {
+    const older = { ...(roundTrip(piano) as object), version: 4 }
+    const { routine } = defaultState()
+    expect(migrateState(older)).toEqual({ ...piano, routine })
   })
 
   it('loads with every field, as pieces v3', () => {
@@ -260,7 +272,7 @@ describe('a window still on 1.25.0 beside this build', () => {
 })
 
 // The shapes at the versions above. A bump records the new one in its place.
-const PIANO_V4 = [
+const PIANO_V5 = [
   'bestComboStreak',
   'bestScaleComboStreak',
   'comboStats.0:maj:any.attempts',
@@ -352,6 +364,10 @@ const PIANO_V4 = [
   'reading.recent[]',
   'reading.tempo',
   'reading.vanish',
+  'routine.folded',
+  'routine.goal.id',
+  'routine.goal.kind',
+  'routine.lastEasy',
   'scalePresetId',
   'settings.allowOctaveDoubling',
   'settings.autoAdvanceMs',

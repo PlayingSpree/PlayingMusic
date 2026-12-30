@@ -68,10 +68,11 @@ export function parsePieces(
 export function withNewIds(
   { state, files }: PiecesBackup,
   newId: () => string = newPieceId,
-): PiecesBackup {
+): PiecesBackup & { renamed: (id: string) => string } {
   const ids = new Map(state.pieces.map(({ id }) => [id, newId()]))
   const renamed = (id: string) => ids.get(id) ?? id
   return {
+    renamed,
     state: {
       ...state,
       pieces: state.pieces.map((piece) => ({

@@ -24,3 +24,13 @@ test('Settings keeps a changed goal over a reload', async ({ page }) => {
     page.getByRole('heading', { name: 'PlayingMusic', level: 1 }),
   ).toBeVisible()
 })
+
+test('Settings has nothing of the drill the routine replaced', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('radio', { name: 'Chords' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText('Unlocks', { exact: true })).toBeVisible()
+  await expect(page.getByText(/daily (practice|split)/i)).toHaveCount(0)
+})

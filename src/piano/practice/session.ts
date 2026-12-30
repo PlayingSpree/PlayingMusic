@@ -4,9 +4,9 @@ import { gradeScaleOf, type PromptOutcome } from './stats'
 // start and is stats-neutral — completed prompts feed neither the per-combo
 // records nor the session tallies (§5), though active minutes still count.
 // The two practice modes hide the voicing and record everything: **daily**
-// drills every chord already passed, across every preset, under a time cap
-// (§5.3), and **free** is the configured drill — a preset, its unlock gate and
-// its narrows, at whatever length was picked (§7.2). Song (§6.5) is
+// drills every chord already passed, across every preset, and is only ever the
+// routine's easy start (§5.3, §6.13), and **free** is the configured drill — a
+// preset, its unlock gate and its narrows, at whatever length was picked (§7.2). Song (§6.5) is
 // clock-paced: a looped diatonic progression judged per bar.
 // **Ear** (§6.7) plays a chord instead of naming it, over the preset's passed
 // chords, and keeps its results apart. **songsByEar** (§6.7) plays a whole
@@ -29,9 +29,9 @@ export type SessionMode =
 // nothing — they still name Song and daily and Learn outright.
 export interface ModePolicy {
   // Which length ends the session (§7.2), resolved by effectiveLength below:
-  // the length drafted in the session sheet, the persisted daily cap (§5.3),
-  // or none at all — Learn ends on its set (§5.4) and Song on the End button.
-  length: 'drafted' | 'dailyCap' | 'none'
+  // the length drafted in the session sheet, or none at all — Learn ends on
+  // its set (§5.4), Song on the End button and an easy start on Next (§6.13).
+  length: 'drafted' | 'none'
   // Where a completed self-paced rep lands: the persisted per-combo records,
   // or the learn loop's session-local ones (§5.4). `null` is Song and songs by
   // ear, whose bars and chords are recorded through paths of their own (§6.5,
@@ -102,7 +102,7 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
     chordsOnly: false,
   },
   daily: {
-    length: 'dailyCap',
+    length: 'none',
     statsSource: 'persisted',
     gatesOnReady: true,
     streaks: true,
@@ -226,8 +226,8 @@ export const MODE_POLICY: Record<SessionMode, ModePolicy> = {
 // the same minutes the daily goal measures (§7.6), so a session that is only
 // half played out doesn't run out while nobody is at the keyboard. `null` is
 // unlimited (∞) either way. Session-only (resets on reload), applies to free
-// practice, Ear and Smooth; Song ignores it (it runs until ended) and daily practice
-// takes its cap from the persisted setting instead (§5.3).
+// practice, Ear and Smooth; Song and an easy start ignore it (they run until
+// ended).
 export type SessionLengthUnit = 'prompts' | 'minutes'
 
 export interface SessionLength {
@@ -278,25 +278,18 @@ export function sessionLengthReached(
 export const UNLIMITED_LENGTH: SessionLength = { unit: 'prompts', value: null }
 
 // What actually ends a session (§7.2), for a mode and the length drafted for
-// it: daily practice runs to what is left of its leg, in active minutes, or
-// without a length once today's legs are done (§5.3 — passed in, null for
-// the latter), Learn
-// to its chord set (§5.4) and Song to the End button, so only free practice,
-// Ear and Smooth take the drafted length. Shared by the store's between-prompts check and the
-// Stage's progress readout, which would otherwise each carry the rule.
+// it: Learn runs to its chord set (§5.4), Song to the End button, and whatever
+// the routine opened to Next (§6.13), so only free practice, Ear and Smooth take
+// the drafted length. Shared by the store's between-prompts check and the Stage's
+// progress readout, which would otherwise each carry the rule.
 export function effectiveLength(
   mode: SessionMode,
   drafted: SessionLength,
-  dailyMinutes: number | null,
+  inRoutine = false,
 ): SessionLength {
-  switch (MODE_POLICY[mode].length) {
-    case 'dailyCap':
-      return { unit: 'minutes', value: dailyMinutes }
-    case 'none':
-      return UNLIMITED_LENGTH
-    case 'drafted':
-      return drafted
-  }
+  return inRoutine || MODE_POLICY[mode].length === 'none'
+    ? UNLIMITED_LENGTH
+    : drafted
 }
 
 // How long a first-try streak must run before the ✔ flash mentions it (§7.3)

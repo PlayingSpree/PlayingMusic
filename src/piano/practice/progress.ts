@@ -262,10 +262,10 @@ export function remapProgress(
 }
 
 // Carries a record onto another unlock order of the same chords, the
-// circle-of-fifths setting flipped (§5.1). The passes follow their chords, or
-// Daily would deal ones the player never played; the first chords not passed
-// open in the new order, as many as were waiting. One set aside before it was
-// passed goes back among the locked ones if its new place isn't reached.
+// circle-of-fifths setting flipped (§5.1). The passes follow their chords, or an
+// easy start would deal ones the player never played; the first chords not
+// passed open in the new order, as many as were waiting. One set aside before it
+// was passed goes back among the locked ones if its new place isn't reached.
 export function reorderProgress(
   oldOrder: readonly string[],
   newOrder: readonly string[],

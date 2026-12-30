@@ -173,7 +173,12 @@ export interface CourseStoreState {
   session: CourseSession | null
   watch(id: string): void
   unwatch(id: string): void
-  start(): void
+  // For the routine (PIANO.md §6.13), planned for its minutes instead of the
+  // goal's, and one more Play follows until finish().
+  start(routineMinutes?: number): void
+  // Stops on the chart played last, with nothing to follow by itself. False when
+  // no Play has been played through, so there is none to show.
+  finish(): boolean
   // One lesson, and which version of its rhythm.
   practice(id: string, rhythm?: RhythmId): void
   // On to what a key would lead to, or out of the new lesson.
@@ -259,6 +264,8 @@ export function createCourseStore({
   let startedAt = 0
   let plays: SittingPart[] = []
   let songTempo = 0 // of the last one
+  let lastDone: Extract<CourseSession, { phase: 'done' }> | null = null
+  let goesOn = false // whatever the time
 
   const stop = () => {
     if (lesson || play || loop) deafUntil = clock.now() + SETTLE_MS
@@ -274,12 +281,12 @@ export function createCourseStore({
     saved.record.tempos[rhythm] ?? startTempo(rhythm)
 
   return createStore<CourseStoreState>()((set, get) => {
-    const plan = () =>
+    const plan = (length = minutes()) =>
       planSitting(saved.record, {
         random,
         own: own(),
         today: saved.today(),
-        minutes: minutes(),
+        minutes: length,
       })
 
     const adopt = () =>
@@ -310,6 +317,8 @@ export function createCourseStore({
       sitting = planned
       index = 0
       plays = []
+      lastDone = null
+      goesOn = false
       deafUntil = 0
       clock.sync()
       startedAt = clock.now()
@@ -511,9 +520,13 @@ export function createCourseStore({
       return { upToSpeed, nextTempo: next }
     }
 
-    // One more song while the daily goal has room for it.
+    // One more song while the sitting has room for it, or until the routine's Next.
     const upNext = (): SittingPart | null => {
       if (sitting === null) return null
+      if (goesOn) {
+        const part = anotherPlay(saved.record, plays, { random, own: own() })
+        return part ?? plays.at(-1) ?? null
+      }
       const left = sitting.minutes - (clock.now() - startedAt) / 60_000
       if (left <= 0) return null
       const part = anotherPlay(saved.record, plays, { random, own: own() })
@@ -541,20 +554,19 @@ export function createCourseStore({
       const next = upNext()
       stop()
       armed = held.size === 0
-      set({
-        session: {
-          part,
-          review,
-          beatsPerMinute,
-          phase: 'done',
-          results: [...results],
-          score,
-          ...came,
-          heldBack: through.heldBack,
-          upNext: next,
-          goesOnIn: next && waitFor(DONE_MS),
-        },
-      })
+      lastDone = {
+        part,
+        review,
+        beatsPerMinute,
+        phase: 'done',
+        results: [...results],
+        score,
+        ...came,
+        heldBack: through.heldBack,
+        upNext: next,
+        goesOnIn: next && waitFor(DONE_MS),
+      }
+      set({ session: lastDone })
       adopt()
     }
 
@@ -741,9 +753,21 @@ export function createCourseStore({
       unwatch: (id) => change(() => saved.unwatch(id)),
       refresh: adopt,
 
-      start() {
+      start(routineMinutes) {
         if (get().today !== saved.today()) adopt()
-        begin(get().plan)
+        const inRoutine = routineMinutes !== undefined
+        begin(inRoutine ? plan(routineMinutes) : get().plan)
+        goesOn = inRoutine
+      },
+
+      finish() {
+        keepTempo()
+        stop()
+        if (lastDone === null) return false
+        armed = held.size === 0
+        set({ session: { ...lastDone, upNext: null, goesOnIn: null } })
+        adopt()
+        return true
       },
 
       practice(id, rhythm) {

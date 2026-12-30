@@ -19,7 +19,6 @@ import {
 import { localDateKey } from '../../shared/days'
 import type { AppStorage } from './appStorage'
 import {
-  dailyLegPlayed,
   EMPTY_DAILY_COUNTS,
   type DailyCounts,
   type DailyRecord,
@@ -138,39 +137,15 @@ export class PersistedComboStats implements ComboStatsSource {
 // what the goal chip / History read. Kept separate from ComboStatsSource:
 // activity accrues in Learn mode too, where combo stats never do (§5).
 export interface DailyActivitySource {
-  // `dailySide`, when the minutes were played in a Daily leg (§5.3), also
-  // credits them to that side's Daily minutes — the leg's resume point.
-  addMinutes(minutes: number, dailySide?: Side): void
+  addMinutes(minutes: number): void
   todayMinutes(): number
-  // Today's Daily minutes per side (§5.3).
-  todayDailyMinutes(): Record<Side, number>
   records(): Readonly<Record<string, DailyRecord>>
 }
 
-// A day's record with `minutes` more active time, credited to a Daily leg's
-// side as well when it was played in one.
-function withMinutes(
-  base: DailyRecord,
-  minutes: number,
-  dailySide: Side | undefined,
-): DailyRecord {
-  const next = { ...base, activeMinutes: base.activeMinutes + minutes }
-  if (dailySide === undefined) return next
-  return {
-    ...next,
-    dailyMinutes: {
-      ...base.dailyMinutes,
-      [dailySide]: dailyLegPlayed(base, dailySide) + minutes,
-    },
-  }
-}
-
-function dailyMinutesOf(record: DailyRecord | undefined): Record<Side, number> {
-  return {
-    chords: dailyLegPlayed(record, 'chords'),
-    scales: dailyLegPlayed(record, 'scales'),
-  }
-}
+const withMinutes = (base: DailyRecord, minutes: number): DailyRecord => ({
+  ...base,
+  activeMinutes: base.activeMinutes + minutes,
+})
 
 export class PersistedDailyActivity implements DailyActivitySource {
   private readonly storage: AppStorage
@@ -184,7 +159,7 @@ export class PersistedDailyActivity implements DailyActivitySource {
     this.today = today
   }
 
-  addMinutes(minutes: number, dailySide?: Side): void {
+  addMinutes(minutes: number): void {
     if (!(minutes > 0)) return
     const date = this.today()
     this.storage.update((state) => {
@@ -193,7 +168,7 @@ export class PersistedDailyActivity implements DailyActivitySource {
         ...state,
         dailyRecords: {
           ...state.dailyRecords,
-          [date]: withMinutes(base, minutes, dailySide),
+          [date]: withMinutes(base, minutes),
         },
       }
     })
@@ -201,10 +176,6 @@ export class PersistedDailyActivity implements DailyActivitySource {
 
   todayMinutes(): number {
     return this.storage.state.dailyRecords[this.today()]?.activeMinutes ?? 0
-  }
-
-  todayDailyMinutes(): Record<Side, number> {
-    return dailyMinutesOf(this.storage.state.dailyRecords[this.today()])
   }
 
   records(): Readonly<Record<string, DailyRecord>> {
@@ -221,19 +192,15 @@ export class InMemoryDailyActivity implements DailyActivitySource {
     this.today = today
   }
 
-  addMinutes(minutes: number, dailySide?: Side): void {
+  addMinutes(minutes: number): void {
     if (!(minutes > 0)) return
     const date = this.today()
     const base = this.byDate[date] ?? emptyDailyRecord(date)
-    this.byDate[date] = withMinutes(base, minutes, dailySide)
+    this.byDate[date] = withMinutes(base, minutes)
   }
 
   todayMinutes(): number {
     return this.byDate[this.today()]?.activeMinutes ?? 0
-  }
-
-  todayDailyMinutes(): Record<Side, number> {
-    return dailyMinutesOf(this.byDate[this.today()])
   }
 
   records(): Readonly<Record<string, DailyRecord>> {

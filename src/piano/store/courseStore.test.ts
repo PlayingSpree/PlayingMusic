@@ -704,6 +704,47 @@ describe('a whole sitting', () => {
     expect(songs.length).toBeLessThan(11)
   })
 
+  it('is planned for the minutes the routine gives it (§6.13)', () => {
+    // How long the new lesson may take, however badly it goes.
+    const bars = (goal: number, routineMinutes?: number) => {
+      const course = at('half-beat-bounce', { goal })
+      course.state().start(routineMinutes)
+      return course.playLesson(() => 'bad', 200).length
+    }
+    const ten = bars(10)
+    expect(bars(60, 10)).toBe(ten)
+    expect(bars(5, 10)).toBe(ten)
+    expect(bars(5)).toBeLessThan(ten)
+  })
+
+  it('goes on past those minutes, until it is finished (§6.13)', () => {
+    const course = at('left-note-right-chord', { goal: 60 })
+    const { state, session, phase, playChart, saved, wait, sounds } = course
+    saved.learned('left-note-right-chord')
+    state().start(1)
+    expect(state().finish()).toBe(false) // nothing played through yet
+
+    state().start(1)
+    for (let i = 0; i < 4; i++) {
+      playChart()
+      expect(session()).toMatchObject({ phase: 'done' })
+      expect(session()).not.toMatchObject({ upNext: null })
+      wait(9000)
+      expect(phase()).not.toBe('done')
+    }
+    // Stopped in the middle of the fifth: the fourth is shown, and stays.
+    expect(state().finish()).toBe(true)
+    const heard = sounds.length
+    expect(session()).toMatchObject({
+      phase: 'done',
+      upNext: null,
+      goesOnIn: null,
+    })
+    wait(20_000)
+    expect(phase()).toBe('done')
+    expect(sounds.length).toBe(heard)
+  })
+
   it('is not planned for a day gone by', () => {
     const { state, day, saved } = at('left-note-right-chord')
     state().watch('c-family')

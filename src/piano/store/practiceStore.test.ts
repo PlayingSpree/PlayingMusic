@@ -792,7 +792,7 @@ describe('practiceStore — unlock progress (§5)', () => {
       fifths = order
       s.store.getState().refreshUnlockOrder()
       expect(passed()).toEqual(['0:maj', '4:maj'])
-      expect(s.store.getState().passedChordCount()).toBe(2)
+      expect(s.store.getState().passedCounts().chords).toBe(2)
     }
     expect(progress.get(activePool().presetId)).toEqual(saved)
   })
@@ -1811,9 +1811,9 @@ describe('practiceStore — session length & report (§7.2/§7.4)', () => {
   })
 })
 
-// Daily practice (§5.3): the maintenance drill over every chord already
-// passed, in whichever preset, run to a persisted time cap.
-describe('practiceStore — daily practice (§5.3)', () => {
+// Known chords and known scales (§5.3): everything already passed, in whichever
+// preset, for as long as the routine leaves them on.
+describe('practiceStore — an easy start (§5.3)', () => {
   // Two presets: C/D major passed in the first, F minor in the second, and
   // E major reached but not passed anywhere.
   const twoPresets = (): readonly Preset[] => [
@@ -1869,7 +1869,7 @@ describe('practiceStore — daily practice (§5.3)', () => {
 
   it('counts the passed chords of every preset', () => {
     const s = setup({ presets: twoPresets, progress: passedProgress() }, false)
-    expect(s.store.getState().passedChordCount()).toBe(3)
+    expect(s.store.getState().passedCounts().chords).toBe(3)
   })
 
   it('deals passed chords from every preset and nothing else', () => {
@@ -1938,26 +1938,7 @@ describe('practiceStore — daily practice (§5.3)', () => {
     })
   })
 
-  it('runs to the persisted cap rather than the drafted length', () => {
-    const s = dailySetup({
-      settings: () => ({ ...DEFAULT_PRACTICE_SETTINGS, dailyCapMinutes: 5 }),
-    })
-    // A prompt length is set but must not apply — the cap is minutes (§5.3).
-    s.store.getState().setSessionLength({ unit: 'prompts', value: 2 })
-    for (let i = 0; i < 15; i++) {
-      vi.advanceTimersByTime(20_000)
-      playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
-    }
-    expect(s.store.getState().report).toBeNull()
-
-    vi.advanceTimersByTime(20_000)
-    playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
-    expect(s.store.getState().report).not.toBeNull()
-    expect(s.store.getState().report!.mode).toBe('daily')
-    expect(s.store.getState().report!.suggestion).toBeNull() // free only (§7.4)
-  })
-
-  // The chord presets plus one passed scale preset, so both Daily legs run.
+  // The chord presets plus one passed scale preset.
   const withScales = (): readonly Preset[] => [
     ...twoPresets(),
     {
@@ -1977,142 +1958,72 @@ describe('practiceStore — daily practice (§5.3)', () => {
     })
     return progress
   }
-  const splitSettings = (dailyChordShare: number) => () => ({
-    ...DEFAULT_PRACTICE_SETTINGS,
-    dailyChordShare,
-  })
 
-  it('runs the chord leg to its share when scales are passed too', () => {
-    // The 10-minute cap splits ¾ / ¼ (§5.3), so the chord leg ends at 7.5
-    // minutes, not 10.
-    const s = dailySetup({
-      presets: withScales,
-      progress: bothPassed(),
-      settings: splitSettings(0.75),
-    })
-    expect(s.store.getState().passedCounts()).toEqual({ chords: 3, scales: 1 })
-    for (let i = 0; i < 22; i++) {
-      vi.advanceTimersByTime(20_000)
-      playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
-    }
-    expect(s.store.getState().report).toBeNull()
-
-    vi.advanceTimersByTime(20_000)
-    playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
-    expect(s.store.getState().report?.mode).toBe('daily')
-  })
-
-  it('resumes a leg cut short with what is left of it today', () => {
-    const activity = new InMemoryDailyActivity()
-    activity.addMinutes(3, 'chords') // an earlier chord leg, ended early
-    const s = dailySetup({
-      presets: withScales,
-      progress: bothPassed(),
-      settings: splitSettings(0.5),
-      activity,
-    })
-    expect(s.store.getState().dailyLegLimitMinutes).toBe(2)
-
-    // This leg's own minutes land on the chord side's Daily minutes.
-    for (let i = 0; i < 3; i++) {
-      vi.advanceTimersByTime(20_000)
-      playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
-    }
-    s.store.getState().endSession()
-    expect(activity.todayDailyMinutes().chords).toBeGreaterThan(3)
-    expect(activity.todayDailyMinutes().scales).toBe(0)
-  })
-
-  it('credits a leg only with what is played in its session', () => {
-    const activity = new InMemoryDailyActivity()
-    const s = setup(
-      {
-        presets: withScales,
-        progress: bothPassed(),
-        settings: splitSettings(0.5),
-        activity,
-      },
-      false,
-    )
-    const noodle = () => {
-      for (let i = 0; i < 6; i++) {
-        vi.advanceTimersByTime(20_000)
-        s.press(60)
-        s.releaseAll()
-      }
-    }
-    s.store.getState().prepareDaily()
-    s.press(60)
-    s.releaseAll()
-    vi.advanceTimersByTime(4_000) // short of a flush, so still buffered
-    s.press(60)
-    s.releaseAll()
+  it('runs until it is ended, whatever length is drafted', () => {
+    const s = setup({ presets: twoPresets, progress: passedProgress() }, false)
+    s.store.getState().setSessionLength({ unit: 'prompts', value: 2 })
+    s.store.getState().prepareEasyStart('chords')
     enterStage(s)
-    s.store.getState().endSession()
-    expect(activity.todayDailyMinutes().chords).toBe(0)
-
-    s.store.getState().dismissReport()
-    noodle() // on the Report or Home, Daily still the mode
-    expect(activity.todayDailyMinutes()).toEqual({ chords: 0, scales: 0 })
-    expect(activity.todayMinutes()).toBeCloseTo(2, 0) // the goal still counts it
-
-    s.store.getState().prepareDaily()
-    enterStage(s)
-    s.store.getState().pause()
-    noodle() // into the sheet over it
-    s.store.getState().start()
-    s.store.getState().endSession()
-    expect(activity.todayDailyMinutes().chords).toBe(0)
-  })
-
-  it('switches to the due leg and back to the side Home was on (§7.1)', () => {
-    const activity = new InMemoryDailyActivity()
-    const s = setup(
-      {
-        presets: withScales,
-        progress: bothPassed(),
-        settings: splitSettings(0.5),
-        activity,
-      },
-      false,
-    )
-    s.store.getState().setSide('scales')
-    expect(s.store.getState().prepareDaily()).toBe(true)
-    expect(s.store.getState().side).toBe('chords')
-    expect(s.store.getState().mode).toBe('daily')
-
-    // The hand-on to the scale leg keeps the side the run started from.
-    activity.addMinutes(5, 'chords')
-    expect(s.store.getState().prepareDaily()).toBe(true)
-    expect(s.store.getState().side).toBe('scales')
-    s.store.getState().setSide('chords')
-    s.store.getState().returnFromDaily()
-    expect(s.store.getState().side).toBe('scales')
-
-    // Both legs played out: today's Daily is done, and what it readies is the
-    // uncapped Keep-going run on the side it is on.
-    activity.addMinutes(5, 'scales')
-    s.store.getState().setSide('chords')
-    expect(s.store.getState().prepareDaily()).toBe(true)
-    expect(s.store.getState().side).toBe('chords')
-    enterStage(s)
-    expect(s.store.getState().dailyLegLimitMinutes).toBeNull()
     for (let i = 0; i < 40; i++) {
       vi.advanceTimersByTime(20_000)
       playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
     }
-    expect(s.store.getState().report).toBeNull() // runs until End
+    expect(s.store.getState().report).toBeNull()
+    s.store.getState().endSession()
+    expect(s.store.getState().report?.mode).toBe('daily')
+    expect(s.store.getState().report?.suggestion).toBeNull() // free only (§7.4)
+    expect(s.store.getState().sessionLength).toEqual({
+      unit: 'prompts',
+      value: 2,
+    })
   })
 
-  it('has no Daily to ready with nothing passed anywhere', () => {
-    const s = setup({ presets: withScales }, false)
-    expect(s.store.getState().prepareDaily()).toBe(false)
-    expect(s.store.getState().mode).not.toBe('daily')
+  it('puts back the side and mode Home was on (§6.13)', () => {
+    const s = setup({ presets: withScales, progress: bothPassed() }, false)
+    const at = () => {
+      const { side, mode, inRoutine } = s.store.getState()
+      return { side, mode, inRoutine }
+    }
+    const { presetId } = s.store.getState()
+    s.store.getState().setMode('learn')
+    const home = { side: 'chords', mode: 'learn', inRoutine: false }
+    s.store.getState().prepareEasyStart('scales')
+    expect(at()).toEqual({ side: 'scales', mode: 'daily', inRoutine: true })
+    enterStage(s)
+    // Once more, and it still knows where Home was.
+    s.store.getState().prepareEasyStart('scales')
+    s.store.getState().returnFromEasyStart()
+    expect(at()).toEqual(home)
+    expect(s.store.getState().presetId).toBe(presetId)
+
+    s.store.getState().prepareEasyStart('songsByEar')
+    expect(at()).toEqual({
+      side: 'chords',
+      mode: 'songsByEar',
+      inRoutine: true,
+    })
+    s.store.getState().returnFromEasyStart()
+    expect(at()).toEqual(home)
+  })
+
+  it('counts active time in a session and out of one, and none away', () => {
+    const s = setup({ presets: twoPresets, progress: passedProgress() }, false)
+    const { store } = s
+    s.press(60)
+    s.releaseAll()
+    vi.advanceTimersByTime(3_000)
+    s.press(60)
+    s.releaseAll()
+    expect(store.getState().activeMs).toBe(3_000)
+    vi.advanceTimersByTime(60 * 60_000)
+    s.press(60)
+    s.releaseAll()
+    expect(store.getState().activeMs).toBeLessThan(3_000 + 60_000)
   })
 
   it('picks up chords passed in free practice without a reload', () => {
     const s = setup({ presets: twoPresets, progress: passedProgress() }, false)
-    expect(s.store.getState().passedChordCount()).toBe(3)
+    expect(s.store.getState().passedCounts().chords).toBe(3)
 
     // Pass the rest of the active preset in free practice — clean, fast reps
     // until each grades D or better (§5.1) — and the daily pool grows with it.
@@ -2122,14 +2033,14 @@ describe('practiceStore — daily practice (§5.3)', () => {
       playCorrectAndAdvance(s, chordOf(s.store.getState().prompt))
     }
     expect(s.store.getState().progress.passed).toBe(4)
-    expect(s.store.getState().passedChordCount()).toBe(5)
+    expect(s.store.getState().passedCounts().chords).toBe(5)
   })
 
   it('drops a set-aside chord out of the daily pool too (§5.2)', () => {
     const s = setup({ presets: twoPresets, progress: passedProgress() }, false)
     s.store.getState().setChordAside('0:maj')
     expect(s.store.getState().progress.setAside).toBe(1)
-    expect(s.store.getState().passedChordCount()).toBe(2)
+    expect(s.store.getState().passedCounts().chords).toBe(2)
   })
 })
 
@@ -3111,7 +3022,7 @@ describe('practiceStore — sides (§7.1)', () => {
     expect(next.hand).toBe('rh')
   })
 
-  it('counts passed chords for Daily on the switched-to side only', () => {
+  it('counts what is passed on each side', () => {
     const progress = new InMemoryPresetProgress()
     progress.set('major-triads', {
       unlockedCount: 3,
@@ -3119,9 +3030,10 @@ describe('practiceStore — sides (§7.1)', () => {
       setAsideIndices: [],
     })
     const { store } = setup({ progress }, false)
-    expect(store.getState().passedChordCount()).toBeGreaterThan(0)
+    const counts = store.getState().passedCounts()
+    expect(counts).toEqual({ chords: 1, scales: 0 })
     store.getState().setSide('scales')
-    expect(store.getState().passedChordCount()).toBe(0)
+    expect(store.getState().passedCounts()).toEqual(counts)
   })
 })
 

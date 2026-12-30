@@ -157,7 +157,7 @@ const BRING_BACK_MIN_GRADE: readonly ComboGrade[] = ['S', 'A']
 //
 //  - Free practice only. Learn is stats-neutral (§5) and Song isn't gated by
 //    unlocks at all (§6.5), so setting a chord aside wouldn't change what
-//    either of them deals — and daily practice (§5.3) draws across every
+//    either of them deals — and an easy start (§5.3) draws across every
 //    preset, so an offer made after one would act on whichever preset happens
 //    to be selected rather than on the pool that was just played.
 //  - The *session* graded F, and

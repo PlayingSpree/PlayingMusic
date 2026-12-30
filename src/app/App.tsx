@@ -1,6 +1,7 @@
 // The app shell (DESIGN.md §2): one Home and one Settings over two sides.
 // A Melodies session is its own store's state — running shows its Stage,
-// finished its Report — and takes the screen while there is one. Otherwise
+// finished its Report — and takes the screen while there is one. So does a session
+// of the practice routine (PIANO.md §6.13), with Home behind it. Otherwise
 // the view picked here shows: Home, Settings, or one of the piano side's
 // screens.
 
@@ -14,6 +15,7 @@ import { PieceStage } from '../piano/components/PieceStage'
 import { ReadingProgress } from '../piano/components/ReadingProgress'
 import { ReadingReport } from '../piano/components/ReadingReport'
 import { ReadingStage } from '../piano/components/ReadingStage'
+import { RoutineScreen } from '../piano/components/RoutineStage'
 import { QuizReport } from '../piano/components/QuizReport'
 import { QuizStage } from '../piano/components/QuizStage'
 import { PresetsView } from '../piano/components/PresetsView'
@@ -28,8 +30,10 @@ import { piecesStore } from '../piano/store/piecesStore'
 import { practiceStore as pianoStore } from '../piano/store/practiceStore'
 import { quizStore } from '../piano/store/quizStore'
 import { readingStore } from '../piano/store/readingStore'
+import { routineStore, useRoutine } from '../piano/store/routineStore'
 import { appStorage as pianoStorage } from '../piano/storage'
 import type { TopicId } from '../piano/practice/quiz'
+import type { SessionSize } from '../piano/practice/routine'
 import { Report as MelodiesReport } from '../melodies/components/Report'
 import { SessionSheet as MelodiesSheet } from '../melodies/components/SessionSheet'
 import { Stage as MelodiesStage } from '../melodies/components/Stage'
@@ -67,6 +71,9 @@ function melodiesRunning(): boolean {
   return kind !== undefined && kind !== 'done'
 }
 
+// Its screens follow its own store, so an end within it leaves the view alone.
+const inRoutine = () => routineStore.getState().session !== null
+
 export default function App() {
   const [view, setView] = useState<View>('home')
   const [pianoSheet, setPianoSheet] = useState(false)
@@ -77,6 +84,7 @@ export default function App() {
   // session (start() resets on mount) even from an already-running Stage.
   const [sessionNonce, setSessionNonce] = useState(0)
   const melodiesPhase = useMelodies((s) => s.session?.phase.kind ?? null)
+  const routine = useRoutine((s) => s.session)
 
   // The part last picked, or a guess until there is one.
   const [guess] = useState(() =>
@@ -98,6 +106,7 @@ export default function App() {
   // sheet closes with it so it can never be left stacked over the Report.
   useEffect(() => {
     return pianoStore.subscribe((state, prev) => {
+      if (inRoutine()) return
       if (state.report !== null && prev.report === null) {
         setPianoSheet(false)
         setView('report')
@@ -115,7 +124,7 @@ export default function App() {
         (state.found !== null && prev.found === null)
       if (ended) {
         pianoStore.getState().refreshGoal()
-        setView('readingReport')
+        if (!inRoutine()) setView('readingReport')
       }
     })
   }, [])
@@ -138,6 +147,13 @@ export default function App() {
       }
     })
   }, [])
+
+  // Some of what it opens needs the keyboard, whichever tab Home is on.
+  const startRoutine = (size: SessionSize) => {
+    startMidi()
+    pianoStore.getState().refreshGoal()
+    routineStore.getState().start(size)
+  }
 
   const startReading = () => {
     readingStore.getState().start()
@@ -229,7 +245,6 @@ export default function App() {
     if (pianoStore.getState().report !== null) {
       setView('report')
     } else {
-      pianoStore.getState().returnFromDaily()
       setView('home')
     }
   }
@@ -252,11 +267,8 @@ export default function App() {
     if (view === 'stage') pianoStore.getState().start()
   }
 
-  // Back Home on the side it was on before a Daily run switched it
-  // (PIANO.md §7.1).
   const goHomeFromReport = () => {
     pianoStore.getState().dismissReport()
-    pianoStore.getState().returnFromDaily()
     setView('home')
   }
 
@@ -267,6 +279,8 @@ export default function App() {
       </Screen>
     )
   }
+
+  if (routine !== null) return <RoutineScreen session={routine} />
 
   const screen = (() => {
     switch (view) {
@@ -382,6 +396,7 @@ export default function App() {
             <Home
               part={part}
               onSettings={() => setView('settings')}
+              onRoutine={startRoutine}
               onStartPiano={startPiano}
               onPianoSheet={openPianoSheet}
               onPresets={openPresets}

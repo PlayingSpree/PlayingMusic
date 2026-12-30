@@ -347,9 +347,9 @@ export class Pool {
     return drawn ?? this.#rootSpellings.get(combo.root)
   }
 
-  // The same pool naming its chords by the default policy — for Daily, whose
-  // chords come from every preset, so the active one's key says nothing about
-  // them (§5.3).
+  // The same pool naming its chords by the default policy — for an easy start,
+  // whose chords come from every preset, so the active one's key says nothing
+  // about them (§5.3).
   withoutKey(): Pool {
     if (this.#rootSpellings.size === 0) return this
     return new Pool({

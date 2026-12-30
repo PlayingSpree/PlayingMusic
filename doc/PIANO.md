@@ -32,8 +32,7 @@ this side. Version numbers below are PlayingChord's own, in
   **Report** — session grade, trend deltas, passed/shaky chords (§7).
 - **Session modes**: **Learn** (a *loop*: pick a few chords, drill them with the
   example voicing shown until each grades D on the session's own reps; §5.4 —
-  stats-neutral, so it unlocks nothing), two practice modes — **Daily** (every chord already passed,
-  then every scale, across every preset, to a split time cap; §5.3) and **Free** (default: a preset, its
+  stats-neutral, so it unlocks nothing), **Free** (default: a preset, its
   unlock gate and its narrows, to a chosen length) — and **Song**
   (a real progression in a key, or 2–4 random chords from the active preset's pool, looped
   to a metronome — the bar boundary judges, not the player's success; §6.5) — and **Ear** (a passed chord is
@@ -42,10 +41,13 @@ this side. Version numbers below are PlayingChord's own, in
   chord in the inversion nearest to the last; §6.10). Free practice keeps a
   **worst chords only** toggle (replacing the old review mode) — plus subtle
   miss-weighting always.
+- **The practice routine** puts a whole session together, 10 or 20 minutes built around what the
+  player is working on, so that sitting down asks for no choices (§6.13). What was passed in any
+  preset comes back in it, as an easy start (§5.3).
 - **Chord unlocking**: flashcard-style progression per preset — start with 3 chords,
   and each pass (grade D or better, §5.1) unlocks the next, so a set number of
   chords is always being learned until the pool is open (§5). Gates Learn and free-practice generation only; Song isn't gated
-  and daily practice draws its own (§5.3).
+  and an easy start draws its own (§5.3).
 - **Goals & streaks**: a daily practice-*time* goal with streak tracking, persisted
   locally alongside the existing stats history.
 - Sound: a **correct chime**, plus an optional **key-press piano tone**
@@ -59,7 +61,7 @@ this side. Version numbers below are PlayingChord's own, in
 - **Scales** are the app's second kind of drill (§3.6): a scale named, recalled and
   played as a **run** (1–3 octaves, up or up-and-down) or a **block** (every note at
   once). They reuse the whole chord machinery — presets, unlocking, grades,
-  weighting, Learn / Daily / Free, the Report — with their own theory, judging
+  weighting, Learn / Free, the Report — with their own theory, judging
   (§6.6) and display. Home's switch keeps the two apart (§7.1): each side has its own
   presets, modes, pool and progress. Major and minor **arpeggios** live on the Scales
   side as scale types of their own (§3.6).
@@ -83,8 +85,9 @@ this side. Version numbers below are PlayingChord's own, in
   sessions.
 - Practice runs as explicit sessions — a chosen number of prompts or of active
   minutes, started from Home — each ending in a report with a session grade and
-  trend deltas (§7.4). One of them, **daily practice**, needs no choosing at all:
-  everything already passed, to a standing time cap (§5.3).
+  trend deltas (§7.4).
+- Take the choosing out of sitting down to practice: one Start leads through what a session
+  should hold (the **routine**, §6.13).
 - Simulate playing a real song: loop a progression real songs use, or one of the player's
   own, in any key, or random chords from the selected preset, against a fixed tempo,
   training chord *transitions* under time pressure (Song mode, §6.5).
@@ -299,7 +302,7 @@ the slower one comes up more.
 - **A voicing one hand can't hold has no hand**, and is asked once whatever the setting
   says: a pattern, which spells out both hands already, a rule wider than an octave
   (`open`), and a chord of more than five notes.
-- **Learn, Free and Daily ask for the hand; Song, the two by ear and Smooth don't.** In a song
+- **Learn, Free and an easy start (§5.3) ask for the hand; Song, the two by ear and Smooth don't.** In a song
   the hands share the work, so a hand picked for a drill would file its bars wrongly (§6.5).
   Ear and Songs by ear are about the sound, and Smooth is about the shape (§6.10). All four
   record as they do on Any.
@@ -330,7 +333,7 @@ carry (the third of B major is D♯, not E♭). A small spelling module in `theo
 
 - **Root spelling:** default policy `C C♯ D E♭ E F F♯ G A♭ A B♭ B` (conventional mixed
   sharps/flats). The diatonic preset (§4) spells roots from its key instead — in its
-  own sessions only: Daily mixes every preset's chords (§5.3), so it names them all by
+  own sessions only: an easy start mixes every preset's chords (§5.3), so it names them all by
   the default policy, whichever preset is active. A real progression (§6.5) is spelled
   by its key whatever any setting says: in E♭ the IV is A♭, never G♯.
 - **Random sharp or flat names** (a setting, off by default): a chord on a black key is
@@ -346,7 +349,7 @@ carry (the third of B major is D♯, not E♭). A small spelling module in `theo
     lists, where a chord missed under both names has one line, by the first. Anywhere a chord is
     listed as an item rather than asked (In play, unlocks, the learn set, stats), it has
     its usual name.
-  - It holds where chords are asked one at a time by name: Learn, free practice, Daily and
+  - It holds where chords are asked one at a time by name: Learn, free practice, an easy start and
     **Smooth**, whose chain is no progression in a key (§6.10).
     A **diatonic** preset's own sessions keep the key's names, and **scales** theirs
     (§3.6), since there the key decides. **Song** keeps the usual names, as neighbours in
@@ -637,7 +640,7 @@ move *everything*, stats included, use the full backup instead (§8).
   has barely been played, and excluding it would leave the toggle able to revisit old
   mistakes but never the gaps. Only when every unlocked item is passed and nothing
   was ever missed does it fall back to the whole unlocked pool.
-- Only practice-mode attempts are recorded — **daily and free alike** (§5.3, §7):
+- Only practice-mode attempts are recorded — **free practice and an easy start alike** (§5.3, §7):
   Learn mode feeds neither the per-combo stats nor the weighting (§7), though its
   active time still counts toward the daily goal. It does grade *itself*, over a
   stat source that lives and dies with the session (§5.4) — nothing it grades
@@ -663,8 +666,8 @@ items at a time, flashcard-style, instead of the whole pool at once:
   along the circle of fifths (C → G → D → A …) instead of chromatically — the
   classic pedagogy order; a root's chord types keep their relative pool order.
   Diatonic and explicit pools keep their own deliberate order regardless. Toggling
-  carries every such preset over by item: the passes stay on their chords, or Daily
-  would deal chords never played, and the first chords not passed open in the new
+  carries every such preset over by item: the passes stay on their chords, or an easy
+  start would deal chords never played, and the first chords not passed open in the new
   order, as many as were waiting. A chord set aside before it was passed goes back
   among the locked ones if its new place isn't reached.
 - **Scale presets** always unlock roots by **accidental count**, alternating sharp
@@ -699,8 +702,8 @@ items at a time, flashcard-style, instead of the whole pool at once:
   the preset deals are folded: of the hands, those its hand setting deals (§3.3, §3.6). Passing is a **latch** —
   an item whose grade later falls back to F stays passed and its unlock stays
   open, since the unlock queue is a ratchet and the live grade is reported
-  elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear, Smooth and daily
-  practice never pass anything — the first two record no self-paced outcome, and
+  elsewhere anyway. Learn-mode prompts, Song-mode bars, Ear, Smooth and an easy
+  start never pass anything — the first two record no self-paced outcome, and
   the others deal only items that are passed already (§5.3, §6.7, §6.10). The one other way to
   pass an item is to show it is known (§5.5).
 - **Each pass unlocks the next item.** The **learning window** (setting *New
@@ -737,7 +740,7 @@ items at a time, flashcard-style, instead of the whole pool at once:
   (worst-chords-only, free-only, and the learn set, Learn-only — §5.4 — each
   narrowing *within* the unlocked set; see the §7.2 session sheet). **Song mode is
   deliberately not gated** — random chords draw from the preset's full pool, and a real
-  progression from its key (§6.5); revisit if that proves confusing. **Daily practice** isn't gated by it either: it is drawn
+  progression from its key (§6.5); revisit if that proves confusing. An **easy start** isn't gated by it either: it is drawn
   from what the gate has already let through, in every preset at once (§5.3).
 - **Persistence:** one record per preset id — the unlocked count plus the passed
   items as *indices into the unlock order*, not item identities, so the diatonic
@@ -767,7 +770,7 @@ player is willing to carry right now — a tap on an item on its preset's page
 (§7.7) and the offer the Report makes (§7.4).
 
 - **Set aside** takes an unlocked item out of play: nothing deals it in Learn
-  or in either practice mode — daily practice included (§5.3) — and both narrows
+  or in practice — an easy start included (§5.3) — and both narrows
   inherit that (they draw from the already
   filtered pool, so "worst chords only" can't resurrect it). Its stats and its
   grade are untouched — it stops being asked, not forgotten. Song is
@@ -808,47 +811,15 @@ player is willing to carry right now — a tap on an item on its preset's page
   reconciliation clamps it to the pool and restores whatever the floor requires.
   Reset progress clears it with everything else.
 
-### 5.3 Daily practice (the cross-preset maintenance pool)
+### 5.3 Known chords and known scales (the cross-preset maintenance pool)
 
 Everything above is scoped to *one* preset: its unlock queue, its narrows, its
-benched items. Daily practice is the one pool that isn't — the drill you run
-because it is today, not because you picked anything (`practice/daily.ts`).
+benched items. Two of the routine's easy starts (§6.13) are the one pool that isn't: what is
+known already, kept that way (`practice/daily.ts`). In the code and on the saved record the mode
+is still called `daily`, after the drill it was until 1.30.0 (§9.12).
 
-- **One Daily, two legs, each of one kind.** Daily runs a **chord leg** then a
-  **scale leg**: the chord leg draws on chord presets, the scale leg on scale
-  presets, and everything below holds for each on its own. They are two
-  sessions, not one — a mixed drill would put a two-second chord beside a
-  twenty-second run in one weighted queue, and the two are practiced for
-  different reasons — joined by the chord leg's Report, whose main button starts
-  the scale leg (§7.4). Chords go first: the quicker kind, and the warm-up for
-  the longer runs.
-- **The legs are today's, not the run's.** Each side's Daily minutes are kept
-  on the day's record (§8), and a leg runs to its share **less what that side
-  has already played today** — fixed when the leg starts, since its own minutes
-  count against it as it goes. A leg ended early resumes with its remainder; a
-  finished one doesn't run again; Start picks up at the first leg with time
-  left, and once both are played out Daily is **done for today**. Only its own
-  session's minutes count for a leg; playing on the Report or Home afterwards goes
-  to the goal alone. Within ten
-  seconds of its share a leg counts as done, rather than coming back as a
-  seconds-long session.
-- **Keep going** is what Daily offers once today's legs are done: the same
-  passed pool, **uncapped**, until End — on the side Home (or the Report's
-  leg) is on, or the other when that side has nothing passed. The capped legs
-  stay the default because not having to decide when to stop is the point of
-  the drill; the uncapped run is for the day you want more of the same, and no
-  other mode offers it — free practice is one preset's unlocked items, new ones
-  included. Its minutes are credited like a leg's but can't reopen one, since
-  both are already done. Like a free-practice ∞ session, the Stage paces it by
-  today's goal minutes (§7.3).
-- **The cap is split between the legs** by a **daily split** preference (§7.6)
-  — all chords, ¾ chords, half (default), ¾ scales, all scales — the scale leg taking what the
-  chord leg doesn't. A ratio rather than minutes, so changing the cap never
-  leaves a split that no longer fits it. A leg can be a fraction of a minute (¼
-  of 5); the clock is active time, so it ends where it should, and the readout
-  shows one decimal. A side with **nothing passed** yet has its leg skipped and
-  hands its time to the other, so a player who hasn't started scales still gets
-  the whole drill (`dailyLegMinutes`).
+- **One kind at a time**, chords or scales: a mixed drill would put a two-second chord beside a
+  twenty-second run in one weighted queue, and the two are practiced for different reasons.
 - **The pool is every item already passed, in every preset** (built-in and
   custom), deduplicated by combo — the same item played the same way (voicing
   or shape) is one drillable thing however many presets happen to contain it, which is
@@ -859,33 +830,22 @@ because it is today, not because you picked anything (`practice/daily.ts`).
 - **Nothing in it can pass, so it never moves the unlock queue.** Every item
   it deals is passed already and passing is a latch (§5.1) — so nothing can
   unlock mid-session, and the mode needs no rule of its own to say so. Learning
-  stays in Learn and free practice; daily practice is where passed items go
+  stays in Learn and free practice; this is where passed items go
   to stay passing. It records per-combo stats exactly like free practice does,
   which is what makes it maintenance rather than a rehearsal: an item that
   rots shows up in its grade and gets weighted back to the front (§5).
-- **It is capped in time, not prompts** — 5 / 10 / 15 / 20 **active** minutes
-  in all, across both legs (§7.6's clock, so walking away doesn't burn the
-  session), default 10. Unlike
-  the free-practice length (§7.2) the cap is a **persisted preference**: the
-  point of a daily drill is that it is the same tomorrow, so how long it runs
-  is a standing decision rather than a pick made each time — set in Settings
-  (§7.6), not the session sheet. A leg ends at
-  the first prompt advance at or past its share — never mid-attempt.
-- **No preset, no narrows, no key picker.** Its only settings are the cap and
-  the split. A
-  preset picker would look like it was choosing the pool when it wasn't — and
-  for the same reason Daily is not a mode *beside* the preset at all: Home
-  starts it from a card of its own, and the session sheet, which drafts a
-  preset and a mode together, doesn't offer it (§7.1, §7.2).
-- **Unavailable until something is passed** — of either kind: with nothing
-  passed there is nothing to maintain, so Home's Daily card reads locked rather
-  than starting an empty session. The Report's set-aside offer (§7.4) is
-  likewise free-practice-only — an offer made after a cross-preset session
-  would act on whichever preset happened to be selected.
+- **It has no length and no cap.** The routine plans the minutes and shows them, and the player
+  ends it with Next (§6.13).
+- **No preset, no narrows, no key picker, and no way in but the routine.** A preset picker would
+  look like it was choosing the pool when it wasn't. For the same reason it is no mode *beside*
+  the preset on Home or in the sheet (§7.1, §7.2).
+- **Left out until something is passed** of its kind, as there is nothing to maintain. The
+  Report's set-aside offer (§7.4) is likewise free-practice-only — an offer made after a
+  cross-preset session would act on whichever preset happened to be selected.
 
 ### 5.4 The learn loop (Learn mode)
 
-Free practice is where an item is *proved*; daily practice is where it is *kept*.
+Free practice is where an item is *proved*; an easy start is where it is *kept*.
 Learn is where it is first got under the fingers, and it is a **loop** rather than
 a browse: pick a few items, drill them with the example on screen from
 the first rep (§6.4), and the session ends when every one of them has come up to
@@ -925,7 +885,7 @@ the pass bar (`practice/learnLoop.ts`).
   today. Nothing reaches the persisted per-combo records, the weighting, or the
   §7.5 grades.
 - **Rehearsed is not passed.** The loop moves no unlock queue, opens nothing and
-  adds nothing to the daily pool (§5.3) — it is the one mode where the answer is
+  adds nothing to what is known (§5.3) — it is the one mode where the answer is
   on screen from the first rep, so a pass won here would be worth less than one
   won in Practice, and letting it ratchet the pool open would quietly devalue
   every unlock. The two words are kept apart wherever both could appear: the Stage
@@ -933,7 +893,7 @@ the pass bar (`practice/learnLoop.ts`).
   *Rehearsed* where Practice lists *Chords passed*, with a line pointing at free
   practice as where these items actually unlock (§7.4).
 - **No length.** Learn's end condition is its set, so the §7.2 length picker
-  doesn't apply to it (as it doesn't to Song or daily practice); the End button is
+  doesn't apply to it (as it doesn't to Song or an easy start); the End button is
   the way out of a set that isn't going well.
 
 ### 5.5 Show what I know
@@ -960,7 +920,7 @@ known stays exactly as it was.
 - **Known items pass where they stand.** The unlocked items were always the first ones in the order,
   but the known ones can be anywhere. Opening everything up to the furthest would hand a
   player who knows C and B ten new chords at once. So an item can be **passed ahead**: in play and
-  in Daily while the ones before it stay locked. The learning window (§5.1) then fills with the
+  among the known chords (§5.3) while the ones before it stay locked. The learning window (§5.1) then fills with the
   first items that were *not* known, which is the edge the player wanted to get to.
 - **No stats, grades or misses are recorded**, and the streak of right answers doesn't move. One
   try can't grade an item (§5's evidence floor would make it an F), and the low score would have
@@ -1149,7 +1109,7 @@ says which chord, never what goes wrong in it (`practice/wrongNotes.ts`).
   the note that belongs there, as the reveal still waits for the 3rd miss. In the Report
   (§7.4). On the next *Ready?* panel (§7.3). On Progress, all of them (§7.5). **Never at the
   prompt itself**: that would answer it, and lift the grade by doing so.
-- **Free and Daily only.** Learn shows the answer, Song's clock leaves no whole shape to read,
+- **Free practice and an easy start (§5.3) only.** Learn shows the answer, Song's clock leaves no whole shape to read,
   Ear and Songs by ear have their own *Mixed up* (§6.7), and Smooth is about the way to a
   chord already known (§6.10). Grades, passes and weighting (§5) are untouched: a
   missed chord comes up more already.
@@ -1333,7 +1293,7 @@ of it has to be passed first.
 - **The same chord may come twice running.** On a small pool the usual no-repeat rule
   (§5) would make the next chord predictable.
 - **Weak chords come up more**, judged by their results by ear.
-- No *worst chords only*, and not in Daily or on the Scales side.
+- No *worst chords only*, and not on the Scales side.
 
 **One prompt.** The card shows the bass and hides the rest: *C ?*. The staff and the
 upcoming chords are hidden throughout. The bass sounds alone for half a second, then the
@@ -1458,7 +1418,7 @@ no longer looks at the notes. So **no page returns** once it is left, and the St
 shows no keyboard: the page is the only thing to look at.
 
 **Reading stands beside Chords and Scales, not inside them.** It has its own tab on Home
-(§7.1), and no preset, unlocking, combo or Daily leg. It changes no chord or scale grade,
+(§7.1), and no preset, unlocking or combo. It changes no chord or scale grade,
 pass or streak of right answers. Its minutes count toward the goal like any playing (§7.6).
 
 **Pages** are made, not stored: from a level and a seed, the same page every time
@@ -1560,7 +1520,7 @@ of the two is in one file (`practice/tolerances.ts`), since they are tuned by fe
 
 Music somebody wrote, from a file, practiced on its own score. Where Reading never shows a
 page twice, a piece is meant to come back. It has its own tab on Home (§7.1), and like
-Reading no preset, unlocking, combo or Daily leg. It gives **no grade**: its minutes count
+Reading no preset, unlocking or combo. It gives **no grade**: its minutes count
 toward the goal (§7.6), and beside them only which bars go wrong is kept.
 
 **A piece is a MusicXML file** (`.mxl`, `.musicxml`, `.xml`), which MuseScore and most other
@@ -1783,7 +1743,7 @@ otherwise its chip is dimmed and the line under it says why, as for Ear.
   so it isn't counted, and it still waits for a change to it. It has to be that shape: starting
   again wherever the hand has got to would walk off the keyboard. With three chords it can be one
   prompt in seven, with five or more one in fifty.
-- Not in Daily, not on the Scales side, and no *worst chords only*.
+- Not on the Scales side, and no *worst chords only*.
 
 **One change.** The first chord may be any shape. It only places the hand, so it isn't
 timed, counted or recorded, and there is no *Ready?* panel before it. From then on the card
@@ -1814,8 +1774,8 @@ breaks the combo streak. Its minutes count toward the daily goal.
 
 The practice side of a piano course the player watches elsewhere. The app knows the lessons'
 order, their workbook pages and what each one plays; explaining them is the course's job.
-Like Reading it stands beside Chords and Scales: a tab of its own, no preset, unlocking,
-combo or Daily leg, and no effect on any chord or scale record. Its minutes count (§7.6).
+Like Reading it stands beside Chords and Scales: a tab of its own, no preset, unlocking
+or combo, and no effect on any chord or scale record. Its minutes count (§7.6).
 
 **The player says how far they are; the app plans the practice.** The first time, a tap on the
 last lesson watched sets the **place**, and everything before it counts as watched. After that
@@ -1838,7 +1798,8 @@ player may only have lost the place, so it goes on. A bar that asks for nothing 
 four, since resting there is right. A tune is played to its end even with no key
 at all, since it can be listened to on purpose.
 
-It is **as long as the daily goal**, whatever was practiced today already. New gets half of it.
+It is **as long as the daily goal**, whatever was practiced today already. In the routine it is as
+long as the routine gives it, and Play goes on until Next (§6.13). New gets half of it.
 When that is up it stops at a bar line, and the lesson stays new and goes on the next time.
 New chords stop after the one in hand and go on from there, or a long lesson would begin at
 its first chord every day and never end.
@@ -2008,7 +1969,7 @@ lesson.
 Short quizzes for a few spare minutes with only a phone: something is shown on a staff, and the
 player taps its name. It is the one part of this side that isn't played, so it needs no MIDI,
 never asks for it, and works on an iPhone. Like Reading it stands beside Chords and Scales: a tab
-of its own, no preset, combo or Daily leg, and no effect on any chord or scale record. What it
+of its own, no preset or combo, and no effect on any chord or scale record. What it
 asks is data (`practice/quiz`), a list per topic, and everything below is the same for each.
 
 **Key signatures** is the first topic: the 15 that are written, each asked for its major and
@@ -2042,6 +2003,74 @@ has no part in it. The topic's own, on its card, is the average over its open an
 
 **Minutes** count toward the goal (§7.6), from tap to tap.
 
+### 6.13 The practice routine
+
+One Start for a whole session. Sitting down used to begin with choosing: which tab, which mode,
+how long. Each choice is small, and together they are a reason not to start. So the player says
+once **what they are working on**, and the app puts a session together around it
+(`practice/routine.ts`).
+
+**Terms.** The **goal** is what the player is working on: the course, or one of their pieces. A
+**session** is **Short** or **Normal**. It holds one or more **things**, each played on the screens
+of its own mode for a planned number of minutes.
+
+| | Easy start | The goal | Your pick |
+|---|---|---|---|
+| **Short**, 10 min | | 10 | |
+| **Normal**, 20 min | 5 | 10 | 5 |
+
+The lengths are fixed, with no setting. They are a choice and not a finding: nothing studied says 5
+and 10. Normal is picked every time Home opens, so that one short day doesn't make the next one
+short.
+
+- **The goal.** The course is a sitting (§6.11) planned for these minutes, not for the daily goal.
+  A piece begins with its marked bars as a loop, the worst first, and is the whole piece when none
+  is marked (§6.9). It waits at its first note.
+- **The easy start** is something already known, to get going on: **known chords** (§5.3),
+  **Reading** (§6.8), **known scales** (§5.3), **songs by ear** (§6.7), taking turns in that order.
+  What isn't set up is left out: a kind with nothing passed, or Reading without a level. Songs by
+  ear needs nothing, so there is always one. The turn moves on by session and not by day, so a
+  missed day skips nobody. It is taken once a key was played in it, or Next passed it over: a session
+  opened by mistake costs no turn.
+- **Your pick** says *Just play. Anything counts.* and nothing else. It judges nothing and keeps only the
+  minutes. It is what the app would never plan: playing for its own sake.
+
+**Today**, the card on Home (§7.1), has the goal, how far it is, and the first thing with its minutes
+and **why it was picked**: *6 bars slipped, the worst first*, *New lesson*, *You have passed 24 chords*. The
+reason says only what is saved, never a guess about the player. The others are named in one line.
+A list of everything to come would be one more thing to weigh up.
+
+**The goal is asked for on the card itself**, and *Not now* folds the question to one line. There
+is no switch in Settings to look for. A piece can be added, and the lesson reached in the course
+picked, right there. A goal is never taken away for being reached: with every bar clean the card says so
+beside **Change**, and what comes next is the player's to say. Only a piece that was removed is asked
+about again.
+
+**A bar on top** of every thing says which one it is, how many of its minutes were played, and has
+**Next**. When they are up it says *✓ 10 min done*, and Next stands out and names what follows: in words
+and a tick, never by color alone (§6.4).
+
+- **Nothing ends by itself.** Being cut off in the middle of a good run is worse than two minutes too
+  many, and so the bar only tells.
+- **No key on the piano means Next.** Every one of them is music, and one played at the wrong moment
+  would end the thing.
+- **Minutes are active minutes** (§7.6): thinking at the music stand is part of it, the phone isn't.
+- **Next ends the thing and shows its usual end**, the Report, the bar map or Course's last chart, with
+  the bar still there. Next there goes on. With nothing played there is no end to show, and it goes straight on.
+  Two presses, because a result nobody sees is no result. It works before the time is up.
+- **The next thing waits** until the player starts it. Most modes do that by themselves. Course's music
+  would begin under hands still on the phone, so after another thing it waits for a key.
+- The last thing has **Finish** in Next's place: its usual end with *Session done, 21 min* in the
+  bar, then Home. Your pick has no end of its own, so that line stands alone.
+- **End, then Home, leaves the session**, as it leaves the mode, and nothing asks whether it is meant.
+  The minutes are kept. There is no going on with it later: a new session is one press away.
+
+**It borrows the modes and changes nothing of theirs.** Reading's own length, the preset, mode and side
+on Home and the session length are as they were. Inside a session the Stage's label opens no sheet
+(§7.2), since the session has decided that. Course still goes from chart to chart by itself.
+
+It needs Web MIDI, so without it there is no card. Theory and Melodies aren't in it.
+
 ---
 
 ## 7. UI / Screens
@@ -2072,17 +2101,17 @@ change (§6.10), which the attempt machine judges like any chord.
 **Reading** runs the same way from its own card, with a Stage and Report of its own (§6.8):
 no sheet, mode or preset. **Pieces** has a Stage, and the bar map for a Report (§6.9);
 **Course** has a Stage alone (§6.11), and **Theory** a Stage and a Report in a phone's width
-(§6.12). The rest of this section is about Chords and Scales.
+(§6.12). The **routine** (§6.13) leads through several of these, each on its own screens under a
+bar that takes a line at the top. The rest of this section is about Chords and Scales.
 
 **Two sides.** The app is split at the top into **Chords** and **Scales** by a switch
 on Home (§7.1). Every screen below that shows a pool, a preset, a mode or a record
 shows the switched-to side's: the other kind is not hidden behind a tab on each
 screen but absent. Merging them — one preset picker with two groups, a kind tab on
-Progress, a kind switch inside Daily — was tried in design and read as confusing: a
+Progress — was tried in design and read as confusing: a
 kind question asked on every screen instead of once. Shared across both sides are
 only the things that are about *time*, not kind — the daily goal, the streak, the
-goal calendar, and Daily, which runs both kinds in turn (§5.3) and so asks no kind
-question at all — and Settings. On the Scales side the UI says *scale* wherever it
+goal calendar, and the routine (§6.13), which picks the kind itself — and Settings. On the Scales side the UI says *scale* wherever it
 says *chord*.
 
 **Visual language** (reference mock: `doc/Prototype.dc.html`): dark navy surface,
@@ -2103,6 +2132,10 @@ The entry screen — the app boots here, not into practice. The no-device gate
   and each remembers **its own active preset**, so switching is never a preset change
   in disguise. It lives on Home only: a session runs on one side, the sheet stays on
   it, and changing side means going back Home.
+- **Today** (§6.13) stands between the goal card and the switch, the same on every tab: what the
+  player is working on with **Change**, Short | Normal, the first thing with why it was picked, and
+  **Start**. Without a goal it asks for one, and *Not now* folds it to a line. With MIDI but no
+  keyboard, Start says what is missing. In a browser without Web MIDI it isn't there.
 - **Continue card** (primary): the active preset's name with **Change**, which opens
   the Presets page (§7.7); unlock progress —
   `N/total chords unlocked`, a bar, and what the next unlock waits on —
@@ -2135,13 +2168,12 @@ The entry screen — the app boots here, not into practice. The no-device gate
   progression has nothing to do with the preset above: *I V vi IV in C major · on to G
   major after 4 times round*; with Songs by ear, their key, their chords and what comes
   next. Then the **Start** button,
-  labeled per mode. Daily is not among the modes: it ignores the preset
-  (§5.3), and a chip beside the preset read as though the preset governed it.
-  After a daily session the selector shows Free.
+  labeled per mode. Known chords and scales are not among the modes: they ignore the preset
+  (§5.3), and a chip beside it read as though the preset governed them.
 - **Reading** has one card instead of the ones below: the level with a sample of it and
   **Change**, how many new pages (3/5/10/∞, default 5), the three switches, and **Start**. Before
   a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
-  Reading's own **Progress**. Daily isn't shown, since Reading is no part of it.
+  Reading's own **Progress**.
 - **Course** has a card with today's three parts, how long they take and **Start**, and under it the
   lessons in the
   course's order, each with its workbook page and how it stands: *solid*, *learning*, *you are
@@ -2156,20 +2188,6 @@ The entry screen — the app boots here, not into practice. The no-device gate
   straight away. No sheet and no length: a piece is as long as it is.
 - **Theory** has a card per topic (§6.12): how many of its answers are open, and its grade. A tap
   starts a run. It asks for no keyboard, and the top bar shows no device.
-- **Daily card**: a slim full-width card at the top, the same on Chords and on
-  Scales, since Daily spans both (§5.3). It shows the cap and both legs as they stand today —
-  `Chords 5 min · 12 passed`, `2 of 5 min left`, `✓ 5 min done`, or why a leg
-  won't run (*nothing passed yet*, *off*) — and its own button, one click with
-  nothing to configure: the drill you run because it is today should cost no
-  choices. It reads **Start daily**, **Continue daily** once today's Daily has
-  begun, and — once both legs are played out, with `✓ done today` beside the
-  cap — **Keep going** (§5.3), in the quieter outline style since the day's
-  drill is already done. It
-  reads locked until some chord or scale, anywhere, has been passed. Starting
-  switches Home to the due leg's side, since a session runs on one side; the
-  way back Home — from the Report, or an End with nothing played — switches it
-  back to the side it was on, so Daily never leaves Home somewhere the player
-  didn't put it.
 - **Progress button**: opens Progress (§7.5); shows this week's first-try
   accuracy on the switched-to side with a delta vs the prior week — per side,
   because a combined figure would move with how much of each kind a week
@@ -2196,9 +2214,8 @@ session config, so they take effect as they're set.
   *Show what I know* (§5.5)
   starts on that preset, in place of a session.
 - **Mode**: Learn / Free / Song / Ear / Songs by ear / Smooth, segmented (only the first two on the
-  Scales side). Daily isn't drafted here: it has no preset and its one setting, the cap, is a
-  standing preference in Settings, so Home starts it from its own card (§7.1).
-  Opened over a daily session, the sheet drafts Free.
+  Scales side). Known chords and scales aren't drafted here: they have no preset, and only the
+  routine opens them (§6.13), whose sessions open no sheet.
   Each mode's sub-settings
   (§7.3) appear under the row while that mode is selected: Learn's *Chords to
   learn*, Free's *Worst chords only*, Song's *Play* / *Key* / *Move through the
@@ -2231,12 +2248,12 @@ session config, so they take effect as they're set.
   it never cuts a rep off mid-attempt. Songs by ear counts chords and plays the song out.
   Applies to free practice, both modes by ear and Smooth, which
   show the count on the Stage (§7.3); it is hidden in Song, which runs until
-  ended, and in Learn, which runs until its set is rehearsed (§5.4); Daily,
-  which runs to its own persisted cap (§5.3), isn't drafted here at all. The minute
+  ended, and in Learn, which runs until its set is rehearsed (§5.4). In the routine it is set
+  aside, since Next ends a thing there (§6.13). The minute
   option restores what the Draft-v5 timer offered, now beside the prompt count
   rather than instead of it.
 
-Reaching the length (or, in Daily, the cap) — or the Stage's **End** button, any
+Reaching the length — or the Stage's **End** button, any
 mode, any time — ends
 the session and shows the Report (§7.4); ending with zero prompts played
 returns Home instead. Leaving the Stage without ending it (the sheet, the
@@ -2258,7 +2275,7 @@ counts a new progression in).
 └─────────────────────────────────────────────────────┘   escalate per §6.4
 ```
 
-- **Ready gate** (both practice modes, and Ear): the Stage opens on a **Ready?** panel instead
+- **Ready gate** (free practice, an easy start, and Ear): the Stage opens on a **Ready?** panel instead
   of a prompt — the first chord is dealt by a tap on the panel or by any note
   played, and only then does its time-to-correct clock start (§6.2). Otherwise
   the walk-up to the keyboard lands in the first sample, dragging the combo's
@@ -2278,11 +2295,11 @@ counts a new progression in).
     deal, the panel names up to three (*C maj: E, not E♭*). It is the one moment ahead of the
     mistake with no clock running.
 - **Top bar, per mode**: the session label (preset + mode) opening the sheet —
-  Daily has no preset, so it names its leg's pool instead: `Passed chords · ☀ Daily` —
+  in the routine it is plain text, and an easy start, which has no preset, names its pool
+  instead: `Known chords` —
   an
   **End** button, and in the center — the practice modes: a progress bar
-  with `done / length`, or `⏱ 3 / 10 min` when the length is timed (always, in
-  Daily); ∞ keeps the count but has no length to fill, so its bar and
+  with `done / length`, or `⏱ 3 / 10 min` when the length is timed; ∞ keeps the count but has no length to fill, so its bar and
   readout track **today's goal minutes** instead (`🔥 6 / 10 min`, then
   `🔥 Streak safe` — §7.6), the only thing still pacing an endless session. It
   advances as active time flushes, so it moves only while playing. A counted
@@ -2328,10 +2345,9 @@ counts a new progression in).
     no length; its one setting (in the session sheet, §7.2) is that set:
     - **Chords to learn**: which of the preset's in-play chords this loop is
       for, defaulting to the ones not yet passed (§5.4).
-  - **Daily**: free practice's screen exactly — voicing hidden, staff per its
-    setting, stats recorded — over the cross-preset passed pool, run to its cap
-    (§5.3). Its one setting (in the session sheet) is that cap; there is no
-    preset, no narrow and no length.
+  - **Known chords, known scales** (an easy start, §5.3): free practice's screen exactly —
+    voicing hidden, staff per its setting, stats recorded — over the cross-preset passed pool,
+    under the routine's bar (§6.13).
   - **Free** (default): the voicing is hidden from the keyboard — recall from the
     name, keyboard hints escalate per §6.4 — but the grand staff (if its setting is on)
     is visible from the first prompt, independent of misses. Runs to the session
@@ -2562,7 +2578,7 @@ count as prompts, a hit being a first-try success (§6.5).
   matter: a session can grade F on pace alone with every chord at C, and naming
   a scapegoat there would be a lie; an unproven chord reads `pending`, not F (§7.5),
   and needs reps rather than a bench. Free practice only — Learn is stats-neutral,
-  Song isn't gated by unlocks at all, and daily practice draws across every preset
+  Song isn't gated by unlocks at all, and an easy start draws across every preset
   (§5.3), so an offer after one would act on whichever preset happened to be
   selected rather than on the pool just played. The mirror runs on a session graded **A or
   better** while something is set aside: a benched chord gets no reps to prove
@@ -2577,11 +2593,8 @@ count as prompts, a hit being a first-try success (§6.5).
   Report offers **Free practice** in Go again's place — a free-practice session on
   the same preset. The loop's own line already says free practice is where its
   items unlock (§5.4), and a finished set has nothing left to repeat; the rare
-  second loop is a Start away on Home. A Daily leg's Report offers what is
-  still due today (§5.3) in the same place: **Continue daily** when the leg was
-  ended with time left, **Next: Daily scales** when the chord leg is done and
-  the scale leg isn't. When nothing is due — the last leg just finished, or a
-  Keep-going run ended — it offers **Keep going** (§5.3).
+  second loop is a Start away on Home. In the routine **Go again** is the quieter
+  button, as the bar above has what comes next (§6.13); **Home** leaves the session.
 
 ### 7.5 Progress & chord stats
 
@@ -2673,14 +2686,12 @@ all sessions, for the side Home is switched to (§7.1), titled *Chord progress* 
   playing: the gaps between held-note changes, up to 30 seconds each, in a session or
   not. In Theory (§6.12) it is the gaps between taps. Shown on Home, in the Report's goal line, and detailed in Progress.
 - **Settings** (a tab of the app's Settings, grouped into cards: Sound / Notation /
-  Matching & timing / Daily practice & unlocks; the daily goal and the backup sit above the
+  Matching & timing / Unlocks; the daily goal and the backup sit above the
   tabs, DESIGN.md §2): doubling toggle, strict-extra-notes
   toggle, chord name size (small/medium/large/extra-large, default large), staff
   on/off, staff key signature on/off (chord root as key, §3.5; a scale's own key,
   §3.6), random sharp or flat names on/off (§3.5, default off), correct-chime on/off, piano sound on key press on/off (§9; Ear's chords play
   either way, at the app's Note volume, §6.7), judgment delay, auto-advance delay,
-  daily practice length 5 / 10 / 15 / 20 min (§5.3's cap) and the
-  daily split between its chord and scale legs,
   new items at once 1–5 (§5.1's learning window, default 3),
   circle-of-fifths unlock order on/off (§5.1), new unlocks wait
   for the next session on/off (§5.1, default on), chord hand Any / RH / LH / Both (§3.3;
@@ -2795,9 +2806,9 @@ Scales (10.0.0) extend these without a migration:
   one figure, since the goal is about time, not kind. Summed scale time is plain
   seconds, so the scale time trend (§7.5) moves with the mix of shapes played; the
   grades don't, because they scale per combo.
-  An optional **`dailyMinutes`** map holds each side's Daily-leg minutes for the
-  day (§5.3) — also counted in the active minutes — so a leg knows what is left
-  of it; absent, or a garbled side, reads as none played.
+  An optional **`dailyMinutes`** map is left from before 1.30.0, when passed items had a drill
+  with a daily cap (§9.12). It is kept as it was saved and no longer read, like
+  the cap and the split in the settings.
 - **Presets** gain a kind; a stored or imported preset without one is a chord
   preset. Preset progress records (§5.1) are keyed by preset id as before.
 - **Settings** gain the switched-to side, an active preset per side (the existing
@@ -2867,6 +2878,9 @@ added since moves the version (DESIGN.md §4). **Schema v4** (app version 1.28.0
 (§6.12): per topic and answer, the last ten results and whether it has passed. An answer without a
 record was never shown. What is open and every grade follow from these. **Answers are saved by id, so an
 id is never renamed**, and an unknown one is dropped on load. A v3 state has none practiced.
+**Schema v5** (app version 1.30.0) adds the routine's (§6.13): the goal, which easy start was last,
+and whether the question about a goal is folded. A v4 state has no goal, so the card asks. A goal that is a
+piece is saved by the piece's id, and a restore, which gives the pieces new ones, moves it along.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands,
@@ -2948,7 +2962,7 @@ specified in this document — track it separately (e.g. an issue tracker).
    nothing (§6.9).* Only a file has notes in it, so a PDF or a photo is out, and MusicXML is
    what every notation program writes. No letter grade, because a piece isn't sampled like a
    chord or a page: it is played until it goes well, and the player hears when that is. It
-   stays out of Daily, which deals what was passed, and nothing here is passed.
+   is never an easy start (§6.13), which is something already known.
 9. **Smooth changes** — *resolved: a mode of the Chords side, as a chain (§6.10).* Song trains
    changing chords in time and takes any voicing; this trains the shape, at the player's own
    pace. A switch in free practice was turned down: it would have to switch off the preset's
@@ -2963,3 +2977,8 @@ specified in this document — track it separately (e.g. an issue tracker).
     gets a tapped stand-in by it: Chords by tapping would train another skill under the same
     grades. Intervals, scales and single notes were left out by choice, and so were a mixed run,
     asking misses again and a timer.
+12. **What to practice today** — *resolved: a session put together around one goal (§6.13).* Until
+    1.30.0 this was *Daily*: passed chords, then passed scales, to a time cap, from a card on Home.
+    It kept what was known and never touched what the player had sat down for, and everything
+    else was left to choose. Its pool lives on as an easy start (§5.3). Its length, its split and its *Keep going*
+    went with it, as the routine plans the minutes and only Next ends a thing.

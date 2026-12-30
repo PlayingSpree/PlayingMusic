@@ -7,15 +7,18 @@ import {
   sanitizeStateV2,
   sanitizeStateV3,
   sanitizeStateV4,
+  sanitizeStateV5,
   SCHEMA_VERSION,
   type PersistedState,
   type PersistedStateV1,
   type PersistedStateV2,
   type PersistedStateV3,
+  type PersistedStateV4,
 } from './schema'
 import { emptySongsByEar } from '../practice'
 import { emptyCourse } from './course'
 import { emptyReading } from './reading'
+import { emptyRoutine } from './routine'
 
 // v1 → v2: unlock progress (§5) starts empty — every preset opens at the
 // initial unlock count on first use; the lifetime best combo streak (also
@@ -46,9 +49,17 @@ export function migrateV2ToV3(state: PersistedStateV2): PersistedStateV3 {
 }
 
 // v3 → v4: Theory (§6.12) starts with nothing practiced.
-export function migrateV3ToV4(state: PersistedStateV3): PersistedState {
-  return { ...state, version: SCHEMA_VERSION, theory: {} }
+export function migrateV3ToV4(state: PersistedStateV3): PersistedStateV4 {
+  return { ...state, version: 4, theory: {} }
 }
+
+// v4 → v5: the routine (§6.13) starts without a goal, so Home asks for one.
+export function migrateV4ToV5(state: PersistedStateV4): PersistedState {
+  return { ...state, version: SCHEMA_VERSION, routine: emptyRoutine() }
+}
+
+const fromV3 = (state: PersistedStateV3) => migrateV4ToV5(migrateV3ToV4(state))
+const fromV2 = (state: PersistedStateV2) => fromV3(migrateV2ToV3(state))
 
 // `raw` is the parsed value at STATE_STORAGE_KEY. Version upgrades chain
 // here (v1 → v2 → … before the final sanitize) as the schema evolves. An
@@ -58,13 +69,12 @@ export function migrateV3ToV4(state: PersistedStateV3): PersistedState {
 export function migrateState(raw: unknown): PersistedState {
   if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
     const state = raw as Record<string, unknown>
-    if (state.version === SCHEMA_VERSION) return sanitizeStateV4(state)
-    if (state.version === 3) return migrateV3ToV4(sanitizeStateV3(state))
-    if (state.version === 2) {
-      return migrateV3ToV4(migrateV2ToV3(sanitizeStateV2(state)))
-    }
+    if (state.version === SCHEMA_VERSION) return sanitizeStateV5(state)
+    if (state.version === 4) return migrateV4ToV5(sanitizeStateV4(state))
+    if (state.version === 3) return fromV3(sanitizeStateV3(state))
+    if (state.version === 2) return fromV2(sanitizeStateV2(state))
     if (state.version === 1) {
-      return migrateV3ToV4(migrateV2ToV3(migrateV1ToV2(sanitizeStateV1(state))))
+      return fromV2(migrateV1ToV2(sanitizeStateV1(state)))
     }
   }
   return defaultState()

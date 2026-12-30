@@ -4,7 +4,7 @@ One web app for learning music. **Chords**, **Scales**, **Reading**, **Course** 
 **Pieces** are practiced on a MIDI keyboard; **Melodies** trains the ear and **Theory** quizzes,
 both by tapping on any phone. One daily goal and one streak count all of it.
 
-Spec version: **1.29.0** (2026-12-29). Revision history lives in
+Spec version: **1.30.0** (2026-12-30). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:
@@ -37,7 +37,8 @@ Where a side's spec and this one disagree, this one wins.
 ## 2. Home, Settings and the shell
 
 ```
-Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ Report ──▶ Home
+Home ─┬─ Today ──▶ a session of several of these (PIANO.md §6.13) ──▶ Home
+      ├─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ Report ──▶ Home
       ├─ Reading ──▶ reading session (PIANO.md §6.8) ──▶ Report ──▶ Home
       ├─ Course ──▶ new, review, play (PIANO.md §6.11) ──▶ Home
       ├─ Pieces ──▶ a piece (PIANO.md §6.9) ──▶ Bar map ──▶ Home
@@ -55,6 +56,9 @@ Home ─┬─ Chords | Scales ──▶ piano session (PIANO.md §7) ──▶ 
   never interrupts a session;
 - the **goal card** (§3): streak, today against the goal, the last 14 days. Home left open
   over midnight opens on the new day, as a home-screen app is resumed rather than opened;
+- **Today**, the practice routine (PIANO.md §6.13): what the player is working on, and one Start for a
+  whole session. The same on every tab, since it is about the day and not about the tab. Not
+  in a browser without Web MIDI, which could open almost none of it;
 - the **Chords | Scales | Reading | Course | Pieces | Melodies | Theory** switch, then that
   one's own Home.
 
@@ -107,8 +111,8 @@ Grotesque, self-hosted. Feedback never relies on color alone.
   the keyboard plays into the one used last, since all of them hear it. When that one closes,
   it plays into the one used before it, and into no other.
 - Melodies' *Daily* length (MELODIES.md §7.2) runs for what is left of this goal,
-  piano minutes included. The piano side's *Daily* (PIANO.md §5.3) is a drill with a
-  length of its own and is not affected.
+  piano minutes included. The routine's sessions (PIANO.md §6.13) have lengths of their own and
+  are not affected by it.
 
 ---
 

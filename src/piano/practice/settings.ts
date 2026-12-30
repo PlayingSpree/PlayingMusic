@@ -41,14 +41,9 @@ export interface PracticeSettings extends MatchSettings {
   judgmentDelayMs: number
   // How long the ✔ flash stays before the next prompt (§6.2).
   autoAdvanceMs: number
-  // Daily practice's time cap (§5.3), in active minutes. Persisted rather
-  // than drafted per session like the free-practice length (§7.2): the point
-  // of the daily drill is that it is the same every day, so how long it runs
-  // is a standing preference, not a pick.
+  // The length and split of the drill the routine replaced (§8). Kept as they
+  // were saved, and read by nothing.
   dailyCapMinutes: number
-  // The chord leg's share of that cap (§5.3) — the scale leg gets the rest.
-  // A ratio rather than minutes, so changing the cap can never leave a split
-  // that no longer fits inside it.
   dailyChordShare: number
   // Grand-staff notation (§3.4): shown whenever this is on, in both Learn
   // and Practice; off keeps name+keyboard-only practice first-class.
@@ -125,9 +120,7 @@ export const DEFAULT_PRACTICE_SETTINGS: PracticeSettings = {
 
 export const MAX_DELAY_MS = 10_000
 
-// Daily practice's cap choices (§5.3) — offered as chips, so an off-list
-// value (hand-edited storage) falls back to the default rather than clamping
-// into a length no chip shows.
+// What the two could be set to; anything else falls back to the default.
 export const DAILY_CAP_MINUTES: readonly number[] = [5, 10, 15, 20]
 
 export function sanitizeDailyCapMinutes(value: unknown): number {
@@ -136,8 +129,6 @@ export function sanitizeDailyCapMinutes(value: unknown): number {
     : DEFAULT_PRACTICE_SETTINGS.dailyCapMinutes
 }
 
-// The daily split's choices (§5.3), all chords → all scales. Chips again, so
-// an off-list value falls back to the even split.
 export const DAILY_CHORD_SHARES: readonly number[] = [1, 0.75, 0.5, 0.25, 0]
 
 export function sanitizeDailyChordShare(value: unknown): number {
