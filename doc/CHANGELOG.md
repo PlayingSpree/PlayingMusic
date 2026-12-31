@@ -9,6 +9,15 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.32.0 — 2026-12-31 — Loops from a pickup
+
+- Pieces: a loop can **start and end on a note** (PIANO.md §6.9). Tap its bars as before, then drag the
+  handle at either end.
+- In time the count-in leads into that note, and the loop goes around in whole bars: beats it is
+  short of are clicked before it starts again.
+- A bar the loop has only a part of can get a mark, but isn't cleared by it.
+- The saved pieces are version 4 (PIANO.md §8).
+
 ## 1.31.0 — 2026-12-31 — What the first routine showed
 
 - The routine's bar shows the **whole session**, *8 of 20 min*, with a stretch for each thing (PIANO.md

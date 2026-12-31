@@ -6,8 +6,16 @@ import type { PlayedNote } from '../../../shared/audio/notePlayer'
 import type { BeatState, TimedNotes } from '../beat'
 import { LEAST_REACH_MS, ON_BEAT_MS, ROLL_MS } from '../tolerances'
 import type { BarRange } from './choices'
+import { endOf, startOf } from './loop'
 import { silentBars, type Playing } from './marks'
-import { barBeats, barLength, countIn, type Click } from './meter'
+import {
+  barBeats,
+  barLength,
+  betweenPasses,
+  countIn,
+  type Beat,
+  type Click,
+} from './meter'
 import { atSpeed, pieceClock, pieceSound, wholeNoteMs } from './sound'
 import { spotKeys, type PieceSpot } from './spots'
 import type { WrittenBar, WrittenNote } from './written'
@@ -18,10 +26,16 @@ export interface TimedClick {
   count: number
 }
 
-// All of it in ms from the start of the first bar, so the count-in is negative.
+const SAME = 1e-6
+
+// All of it in ms from where it starts, so the count-in is negative.
 export interface TimedPiece {
   spots: readonly TimedNotes[]
+  // Every beat ahead of it: the bar counted in, and those that a loop is short of
+  // whole bars.
   countIn: readonly TimedClick[]
+  countsIn: boolean // there is a bar counted in
+  leadMs: number // from the end of the pass before, or from the key that starts it
   clicks: readonly TimedClick[]
   sound: readonly PlayedNote[] // the app's part
   barEnds: ReadonlyMap<number, number>
@@ -34,6 +48,7 @@ export interface TimedPiece {
 // What a loop without a count-in goes back to.
 export interface LoopStart {
   from: number // its first bar, whichever this pass began in
+  start?: number // and how far into it
   spots: readonly PieceSpot[] // of the whole loop
 }
 
@@ -57,19 +72,32 @@ export function stalledBar(
     : null
 }
 
-// The count-in to a bar, at the tempo it goes on in, whatever the one before has.
-export function timeCountIn(
+// What comes ahead of a pass: at the tempo it goes on in, whatever the one before
+// has.
+function timeLead(
   bars: readonly WrittenBar[],
-  bar: number,
+  range: BarRange,
   speed: number,
-): TimedClick[] {
-  const start = bars[bar]?.at ?? 0
+  { countsIn, follows }: { countsIn: boolean; follows: boolean },
+): Pick<TimedPiece, 'countIn' | 'countsIn' | 'leadMs'> {
+  const start = startOf(bars, range)
   const whole = wholeNoteMs(bars, start) / speed
-  return countIn(bars, bar).map(({ at, click, count }) => ({
-    atMs: (at - start) * whole,
-    click,
-    count,
-  }))
+  const counted = (): { length: number; beats: Beat[] } => {
+    const beats = countsIn ? countIn(bars, range.from, range.start) : []
+    return { length: start - (beats[0]?.at ?? start), beats }
+  }
+  const { length, beats } = follows
+    ? betweenPasses(bars, range, countsIn)
+    : counted()
+  return {
+    countsIn,
+    leadMs: length * whole,
+    countIn: beats.map(({ at, click, count }) => ({
+      atMs: (at - start) * whole,
+      click,
+      count,
+    })),
+  }
 }
 
 export function timePiece({
@@ -79,6 +107,8 @@ export function timePiece({
   range,
   speed,
   around = null,
+  countsIn = true,
+  follows = false,
 }: {
   spots: readonly PieceSpot[]
   app: readonly WrittenNote[]
@@ -86,10 +116,12 @@ export function timePiece({
   range: BarRange
   speed: number // 1 is as written
   around?: LoopStart | null
+  countsIn?: boolean
+  follows?: boolean // it comes after another pass of the same loop
 }): TimedPiece {
   const clock = pieceClock(bars)
-  const start = bars[range.from]?.at ?? 0
-  const end = (bars[range.to]?.at ?? 0) + barLength(bars, range.to)
+  const start = startOf(bars, range)
+  const end = endOf(bars, range)
   const ms = (at: number) => (clock(at) - clock(start)) / speed
   const inBars = Array.from(
     { length: range.to - range.from + 1 },
@@ -100,8 +132,14 @@ export function timePiece({
   // The last note of a loop and its first are neighbors, as any two are.
   const [first, second] = around?.spots ?? []
   const last = around?.spots.at(-1)
+  const loop: BarRange = {
+    ...{ from: around?.from ?? range.from, start: around?.start },
+    ...{ to: range.to, end: range.end },
+  }
+  const next = { countsIn: false, follows: true }
+  const gapMs = around ? timeLead(bars, loop, speed, next).leadMs : 0
   const again = (at: number) =>
-    endMs + (clock(at) - clock(bars[around?.from ?? 0]?.at ?? 0)) / speed
+    endMs + gapMs + (clock(at) - clock(startOf(bars, loop))) / speed
   const nextMs = first && again(first.at)
   const lastMs = last && ms(last.at)
   const reach = (atMs: number, before = -Infinity, after = Infinity) => {
@@ -121,7 +159,7 @@ export function timePiece({
       const after = moments[i + 1]
       const before =
         i === 0 && range.from === around?.from && lastMs !== undefined
-          ? lastMs - endMs
+          ? lastMs - endMs - gapMs
           : moments[i - 1]
       return {
         atMs,
@@ -134,15 +172,18 @@ export function timePiece({
         }),
       }
     }),
-    countIn: timeCountIn(bars, range.from, speed),
+    ...timeLead(bars, range, speed, { countsIn, follows }),
     barEnds: new Map(
       inBars.map((bar) => [
         bar,
-        ms((bars[bar]?.at ?? 0) + barLength(bars, bar)),
+        bar === range.to
+          ? endMs
+          : ms((bars[bar]?.at ?? 0) + barLength(bars, bar)),
       ]),
     ),
     clicks: inBars
       .flatMap((bar) => barBeats(bars, bar))
+      .filter(({ at }) => at > start - SAME && at < end - SAME)
       .map(({ at, click, count }) => ({ atMs: ms(at), click, count })),
     sound: atSpeed(pieceSound(app, bars, start), speed).map((note) => ({
       ...note,

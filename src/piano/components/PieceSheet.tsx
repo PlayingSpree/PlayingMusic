@@ -11,6 +11,8 @@ import {
   barNumber,
   barsShown,
   inBars,
+  inLoop,
+  isCut,
   jumpAhead,
   nearestWritten,
   onKeyboard,
@@ -29,6 +31,8 @@ import { EARLY_LATE_MS } from '../practice/tolerances'
 import { cx } from '../../shared/ui/cx'
 import type { PieceSession } from '../store/piecesStore'
 import { Engraving, type Box } from './engrave'
+import { LoopEnds } from './LoopEnds'
+import { placeOfEnd } from './loopPlace'
 
 // index.css
 const DONE = 'reading-done'
@@ -56,7 +60,9 @@ const zoomFor = (width: number) => Math.min(1.5, Math.max(0.7, width / 850))
 // A piece's score with the player's progress laid over it (PIANO.md §6.9): the
 // blue band on what to play now, green on what has been, an ✕ where a wrong key
 // would be written. Over the bars, an ✕ on those slipped on, and a veil on those
-// outside a loop. While `onPickBar` is there they can be picked. It scrolls `scroller` to keep the band in sight.
+// outside a loop. While `onPickBar` is there they can be picked, and while
+// `onMoveLoop` is, the ends of the loop dragged. It scrolls `scroller` to keep the
+// band in sight.
 // Default-exported for React.lazy, since it brings the score library.
 export default function PieceSheet({
   content,
@@ -69,6 +75,7 @@ export default function PieceSheet({
   playable,
   picked,
   onPickBar,
+  onMoveLoop,
   scroller,
   onDrawn,
   onFail,
@@ -83,6 +90,7 @@ export default function PieceSheet({
   playable: boolean // without a keyboard there is no band to follow
   picked: number | null // the first of two bars
   onPickBar: ((bar: number) => void) | null
+  onMoveLoop: ((loop: BarRange) => void) | null
   scroller: RefObject<HTMLElement | null>
   onDrawn: (written: WrittenPiece) => void
   onFail: () => void
@@ -92,6 +100,8 @@ export default function PieceSheet({
   const [width, setWidth] = useState(0)
   // Counts the drawings, since each has new elements to mark.
   const [drawing, setDrawing] = useState(0)
+  // The loop while an end of it is being dragged.
+  const [dragged, setDragged] = useState<BarRange | null>(null)
 
   useEffect(() => {
     const element = host.current
@@ -158,7 +168,7 @@ export default function PieceSheet({
   const own = session?.hands ?? 'both'
   const hands = playable ? own : 'both'
   const piece = session?.piece
-  const { from, to } = bars
+  const { from, to, start, end } = bars
   const now = spot?.bar ?? Infinity
   const reached = session === null ? 0 : spot === undefined ? Infinity : spot.at
   useEffect(() => {
@@ -178,7 +188,8 @@ export default function PieceSheet({
       if (element === undefined || !shown(note.bar)) continue
       const mine =
         playsStaff(own, note.staff) &&
-        (piece?.order !== null || inBars(note.bar, { from, to })) &&
+        (piece?.order !== null ||
+          inLoop(note, { from, to, start, end }, piece.bars)) &&
         (range === undefined || onKeyboard(note.midi, range))
       const done = mine && note.at < reached - 1e-6
       played.set(element, done || (played.get(element) ?? false))
@@ -215,6 +226,8 @@ export default function PieceSheet({
     hands,
     from,
     to,
+    start,
+    end,
     judged,
     spots,
   ])
@@ -241,7 +254,8 @@ export default function PieceSheet({
         <Bars
           key={`bars ${drawing}`}
           engraving={drawn}
-          bars={bars}
+          piece={piece ?? null}
+          bars={dragged ?? bars}
           marks={marks}
           picked={picked}
           onPick={onPickBar}
@@ -269,6 +283,20 @@ export default function PieceSheet({
           own={hands !== 'both'}
           wrong={session.follow.wrong}
           scroller={scroller}
+        />
+      )}
+      {drawn !== null && piece !== undefined && onMoveLoop !== null && (
+        <LoopEnds
+          key={`ends ${drawing}`}
+          engraving={drawn}
+          piece={piece}
+          loop={dragged ?? bars}
+          host={host}
+          onDrag={setDragged}
+          onMove={(loop) => {
+            setDragged(null)
+            onMoveLoop(loop)
+          }}
         />
       )}
     </div>
@@ -395,7 +423,8 @@ function aheadOf(
   now: number,
 ): Ahead | null {
   const all = engraving.written.bars
-  const loops = loop !== null && (loop.from > 0 || loop.to < all.length - 1)
+  const loops =
+    loop !== null && (loop.from > 0 || loop.to < all.length - 1 || isCut(loop))
   const withNotes = new Set(spots.map(({ bar }) => bar))
   const bar = jumpAhead(
     piece,
@@ -490,12 +519,14 @@ function stillClear(
 // What there is to see and tap over whole bars.
 function Bars({
   engraving,
+  piece,
   bars,
   marks,
   picked,
   onPick,
 }: {
   engraving: Engraving
+  piece: PieceSession['piece'] | null
   bars: BarRange
   marks: readonly BarMark[]
   picked: number | null
@@ -507,6 +538,12 @@ function Bars({
     marks.filter(({ slips }) => slips > 0).map(({ bar }) => bar),
   )
   const size = engraving.step * 3.2
+  // Where the loop starts and is over inside a bar.
+  const cut = (end: 'start' | 'end') =>
+    piece && bars[end] !== undefined
+      ? (placeOfEnd(engraving, piece, bars, end)?.x ?? null)
+      : null
+  const [startsAt, overAt] = onPick === null ? [cut('start'), cut('end')] : []
   return boxes.map((box, bar) => {
     if (box === null) return null
     const { left, right, top, bottom, clear } = box
@@ -516,16 +553,24 @@ function Bars({
       width: right - left,
       height: bottom - top + 2 * BAR_REACH,
     }
+    const veils: [from: number, to: number][] = []
+    if (!inBars(bar, bars)) veils.push([left, right])
+    else {
+      if (bar === bars.from && startsAt) veils.push([left, startsAt])
+      if (bar === bars.to && overAt) veils.push([overAt, right])
+    }
     return (
       <Fragment key={bar}>
-        {onPick === null && !inBars(bar, bars) && (
-          <span
-            aria-hidden
-            data-veil={bar}
-            style={place}
-            className="absolute bg-slate-100/65"
-          />
-        )}
+        {onPick === null &&
+          veils.map(([from, to]) => (
+            <span
+              key={from}
+              aria-hidden
+              data-veil={bar}
+              style={{ ...place, left: from, width: to - from }}
+              className="absolute bg-slate-100/65"
+            />
+          ))}
         {slipped.has(bar) && (
           <span
             role="img"

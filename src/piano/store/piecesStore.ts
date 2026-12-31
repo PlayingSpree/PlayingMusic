@@ -19,8 +19,12 @@ import {
   canClimb,
   CLEAN_PASSES,
   climb,
+  fitLoop,
+  fromBar,
   hasSlips,
   inBars,
+  inLoop,
+  isCut,
   keyRange,
   leadIn,
   needsKeyboardSize,
@@ -34,6 +38,7 @@ import {
   readScoreFile,
   spotKeys,
   stalledBar,
+  startOf,
   timePiece,
   worstBars,
   writtenPasses,
@@ -147,7 +152,7 @@ export interface PiecesStoreState {
   pickRepeats(repeats: boolean): void
   // At once, without stopping anything.
   pickOption(option: InTimeOption, on: boolean): void
-  // A loop, or null for the whole piece. Starts at its first bar.
+  // A loop, or null for the whole piece. Starts at its first note.
   pickBars(bars: BarRange | null): void
   // Back to the first note of what the player picked, or of what they took from
   // the map.
@@ -206,6 +211,8 @@ export function createPiecesStore({
   // The marks when this pass began, and the bars of it without any notes.
   let marksBefore: readonly BarMark[] = []
   let restBars: readonly number[] = []
+  // Those the player has more to play in than the loop has of them.
+  let cutBars: ReadonlySet<number> = new Set()
   // What this pass did before the music stopped for the player, once they have
   // played on.
   let carried: readonly BarPass[] = []
@@ -260,30 +267,33 @@ export function createPiecesStore({
       resting = undefined
     }
 
-    // A pass from a bar on, in time.
+    // A pass from a bar on, in time. It `follows` another, or starts afresh.
     const timePass = (
       open: OpenPiece,
       piece: PlayedPiece,
       from: number,
-      countsIn = true,
+      { countsIn, follows }: { countsIn: boolean; follows: boolean },
     ): TimedPiece => {
       const range = keyRange(get().keyboard)
       const hands = handsOf(open)
       const bars = playedBars(open, piece)
       const inPass = (first: number) =>
-        piece.notes.filter(({ bar }) => bar >= first && inBars(bar, bars))
+        piece.notes.filter((note) =>
+          inLoop(note, fromBar(bars, first), piece.bars),
+        )
       const spots = (first: number) => pieceSpots(inPass(first), range, hands)
-      const timed = timePiece({
+      return timePiece({
         spots: spots(from),
         app: appPart(inPass(from), range, hands),
         bars: piece.bars,
-        range: { from, to: bars.to },
+        range: fromBar(bars, from),
         speed: speedOf(open) / 100,
         around: goesStraightOn(open)
-          ? { from: bars.from, spots: spots(bars.from) }
+          ? { from: bars.from, start: bars.start, spots: spots(bars.from) }
           : null,
+        countsIn,
+        follows,
       })
-      return countsIn ? timed : { ...timed, countIn: [] }
     }
 
     // The band to the first note of a pass, once everything it depends on is
@@ -324,9 +334,8 @@ export function createPiecesStore({
       const hands = handsOf(open)
       const bars = playedBars(open, piece)
       const within = (first: number) => {
-        const part = notes.filter(
-          ({ bar }) => bar >= first && inBars(bar, bars),
-        )
+        const loop = fromBar(bars, first)
+        const part = notes.filter((note) => inLoop(note, loop, written))
         return { first, part, spots: pieceSpots(part, range, hands) }
       }
       const rest = within(Math.max(from, bars.from))
@@ -340,6 +349,13 @@ export function createPiecesStore({
       restBars = written.flatMap((_, bar) =>
         bar >= first && inBars(bar, bars) && !withNotes.has(bar) ? [bar] : [],
       )
+      cutBars = new Set(
+        isCut(bars)
+          ? pieceSpots(notes, range, hands)
+              .filter((spot) => !inLoop(spot, bars, written))
+              .map(({ bar }) => bar)
+          : [],
+      )
       if (goesOnFrom === undefined) marksBefore = marks(open.id)
       carried = goesOnFrom ?? []
       const { pace } = open.choices
@@ -348,9 +364,11 @@ export function createPiecesStore({
         // As the pass before has it, where that has begun to set its sound. A
         // new speed has to be heard first.
         const countsIn = before?.next
-          ? before.next.countIn.length > 0
+          ? before.next.countsIn
           : before === undefined || because !== null || !goesStraightOn(open)
-        pass = new BeatPass(timePass(open, piece, first, countsIn), beat, held)
+        const follows = before !== undefined
+        const timed = timePass(open, piece, first, { countsIn, follows })
+        pass = new BeatPass(timed, beat, held)
         if (before !== undefined) pass.start(before)
         follow = pass.state
       } else {
@@ -378,7 +396,7 @@ export function createPiecesStore({
       if (pass !== null) return
       const lead = leadIn(part, range, hands)
       if (after !== null && lead.length > 0 && hasKeyboard()) {
-        const at = written[first]?.at ?? 0
+        const at = startOf(written, fromBar(bars, first))
         accompany(atSpeed(pieceSound(lead, written, at), speed, after))
       }
     }
@@ -429,7 +447,10 @@ export function createPiecesStore({
               resting: restBars,
             }),
           ]
-      const passes = writtenPasses(here, session.piece)
+      // A bar the loop has only a part of can be slipped on, but isn't played.
+      const passes = writtenPasses(here, session.piece).map((each) =>
+        cutBars.has(each.bar) ? { ...each, through: false } : each,
+      )
       const now = afterPass(marksBefore, passes)
       const touched = new Set(passes.map(({ bar }) => bar))
       // Another window may have marked others.
@@ -517,7 +538,8 @@ export function createPiecesStore({
           : 0
       if (climbsAfter(open, runs) || mapNext(open, atBest, runs)) return null
       const { piece, bars } = session
-      return timePass(open, piece, bars.from, !goesStraightOn(open))
+      const countsIn = !goesStraightOn(open)
+      return timePass(open, piece, bars.from, { countsIn, follows: true })
     }
 
     // The last bar is over, in time.
@@ -546,7 +568,7 @@ export function createPiecesStore({
     // The player has stopped in this bar, so the music does, and counts back in
     // from it. Once: who isn't there for that either has to press a key.
     const stall = (session: PieceSession, follow: BeatState, bar: number) => {
-      const countedIn = pass === null || pass.timed.countIn.length > 0
+      const countedIn = pass === null || pass.timed.countsIn
       if (pass?.touched !== true && countedIn) {
         startOver(bar)
         return
@@ -721,8 +743,11 @@ export function createPiecesStore({
         pick({ [option]: on })
         const { open } = get()
         if (option !== 'straightOn' || pass === null || !open?.session) return
-        const countsIn = pass.timed.countIn.length > 0
-        pass.retime(timePass(open, open.session.piece, beganAt, countsIn))
+        const { countIn, countsIn, leadMs } = pass.timed
+        const as = { countsIn, follows: false }
+        const timed = timePass(open, open.session.piece, beganAt, as)
+        // How it began is over.
+        pass.retime({ ...timed, countIn, leadMs })
       },
 
       pickBars(bars) {
@@ -764,9 +789,9 @@ export function createPiecesStore({
         const piece = playedPiece(open)
         const bars = playedBars(open, piece)
         const sound = pieceSound(
-          piece.notes.filter(({ bar }) => inBars(bar, bars)),
+          piece.notes.filter((note) => inLoop(note, bars, piece.bars)),
           piece.bars,
-          piece.bars[bars.from]?.at,
+          startOf(piece.bars, bars),
         )
         set({ listening: true })
         // On an iPhone this tap may be the first that lets sound out, and notes
@@ -923,7 +948,9 @@ function partNotes({ written, part }: OpenPiece): readonly WrittenNote[] {
 // What the player has to play in the bars being practiced.
 const passSpots = (open: OpenPiece, { range, hands, bars }: PieceSession) =>
   pieceSpots(
-    partNotes(open).filter(({ bar }) => inBars(bar, bars)),
+    partNotes(open).filter((note) =>
+      inLoop(note, bars, open.written?.bars ?? []),
+    ),
     range,
     hands,
   )
@@ -972,8 +999,10 @@ const begun = ({ timed }: BeatPass): BeatClock => {
 
 // The bars being practiced.
 export function barsOf({ written, choices, suggested }: OpenPiece): BarRange {
-  const last = Math.max(0, (written?.bars.length ?? 0) - 1)
-  return (suggested ?? choices).bars ?? { from: 0, to: last }
+  const all = written?.bars ?? []
+  const loop = (suggested ?? choices).bars
+  if (loop === null) return { from: 0, to: Math.max(0, all.length - 1) }
+  return written === null ? loop : fitLoop(loop, all)
 }
 
 // On one staff there is no hand to leave out.

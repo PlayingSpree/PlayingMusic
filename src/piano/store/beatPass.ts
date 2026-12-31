@@ -44,9 +44,6 @@ export interface BeatMoment {
   over: boolean
 }
 
-// How long before its first bar a pass begins.
-const leadOf = ({ countIn }: TimedPiece): number => -(countIn[0]?.atMs ?? 0)
-
 export class BeatPass {
   private piece: TimedPiece
   private readonly sound: BeatSound
@@ -56,7 +53,7 @@ export class BeatPass {
   // sound has been set: its count-in, or its first notes without one.
   private following: { timed: TimedPiece; cues: readonly Cue[] } | null = null
   private clock: SoundClock | null = null
-  private zero = 0 // when the first bar starts, on that clock
+  private zero = 0 // when the first bar, or the loop, starts, on that clock
   private tickedAt = 0
   // The same on the page's clock: the one of the sound may stop in a sleep.
   private seenAt = 0
@@ -146,7 +143,7 @@ export class BeatPass {
   // ended the loop; then what is too late is left out, and the rest is on the beat.
   start(before?: BeatPass): void {
     const clock = before?.clock ?? this.sound.clock()
-    const lead = leadOf(this.timed)
+    const lead = this.timed.leadMs
     this.clock = clock
     this.zero =
       (before ? before.zero + before.timed.endMs : clock.soonest()) + lead
@@ -177,7 +174,7 @@ export class BeatPass {
     // Whatever it is, the next pass has a sound right on the end of this one.
     if (this.following === null && this.due(this.timed.endMs)) {
       const timed = next()
-      const from = this.timed.endMs + (timed ? leadOf(timed) : 0)
+      const from = this.timed.endMs + (timed?.leadMs ?? 0)
       this.following = timed && { timed, cues: this.cuesOf(timed, from) }
     }
     this.set()

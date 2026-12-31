@@ -264,6 +264,59 @@ describe('a loop', () => {
     expect(state().end()).toBe(false)
   })
 
+  it('starts and ends on a note, and goes back to it', async () => {
+    const { state, tap, hold, follow, open, heard } = await setup()
+    state().pickBars({ from: 0, start: 0.5, to: 1, end: 0.5 })
+    expect(open().session?.spots.map(({ at }) => at)).toEqual([0.5, 1])
+    tap(62, [64, 45])
+    expect(follow()?.done).toBe(true)
+    // Straight on, with its own first note and not its bar's.
+    hold(62)
+    expect(follow()).toMatchObject({ position: 1, slips: 0 })
+    hold()
+    state().listen()
+    expect(heard().at(-1)).toEqual([
+      [62, 0],
+      [64, 2000],
+      [45, 2000],
+    ])
+  })
+
+  it('marks a slip in a bar it has only a part of, but doesn’t clear it', async () => {
+    const { state, tap, rest, slips } = await setup()
+    state().pickBars({ from: 0, start: 0.5, to: 1 })
+    tap(62, ...BAR[1]!)
+    rest()
+    expect(slips()).toEqual({ 1: 0 })
+    tap(WRONG, 62, ...BAR[1]!)
+    rest()
+    for (let i = 0; i < 4; i++) {
+      tap(62, ...BAR[1]!)
+      rest()
+    }
+    expect(slips()).toEqual({ 0: 1, 1: 0 })
+  })
+
+  it('has the whole bar where only the other hand is cut', async () => {
+    const { state, tap, rest, slips } = await setup()
+    state().pickHands('right')
+    // The third bar begins with the left hand alone.
+    state().pickBars({ from: 2, start: 0.25, to: 2 })
+    tap(67, 69)
+    rest()
+    expect(slips()).toEqual({ 2: 0 })
+  })
+
+  it('is remembered to the note', async () => {
+    const { state, id, open } = await setup()
+    const loop = { from: 0, start: 0.5, to: 1 }
+    state().pickBars(loop)
+    await state().openPiece(id)
+    state().drawn(PIECE)
+    expect(open().session?.bars).toEqual(loop)
+    expect(open().session?.spots[0]?.at).toBe(0.5)
+  })
+
   it('is what Listen plays, with both hands', async () => {
     const { state, heard, play, tap, follow } = await setup()
     state().pickHands('right')

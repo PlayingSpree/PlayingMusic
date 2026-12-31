@@ -178,7 +178,7 @@ const pieces: PiecesState = {
       openedAt: 5,
       choices: {
         hands: 'left',
-        bars: { from: 4, to: 5 },
+        bars: { from: 4, to: 5, start: 0.75, end: 0.5 },
         pace: 'time',
         speed: 75,
         repeats: true,
@@ -214,7 +214,7 @@ describe('the saved shapes', () => {
     expect(
       { version: PIECES_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 3, fields: PIECES_V3 })
+    ).toEqual({ version: 4, fields: PIECES_V4 })
   })
 })
 
@@ -240,7 +240,7 @@ describe('a save from 1.25.0, before the versions moved', () => {
     })
   })
 
-  it('loads with every field, as pieces v3', () => {
+  it('loads with every field, as pieces v4', () => {
     const older = { ...(roundTrip(pieces) as object), version: 1 }
     expect(sanitizePieces(older)).toEqual(pieces)
   })
@@ -415,10 +415,12 @@ const PIANO_V6 = [
   'wrongNotes.0:maj.4>3.since',
   'wrongNotes.0:maj.4>3.times',
 ]
-const PIECES_V3 = [
+const PIECES_V4 = [
   'keyboard',
   'pieces[].bars',
+  'pieces[].choices.bars.end',
   'pieces[].choices.bars.from',
+  'pieces[].choices.bars.start',
   'pieces[].choices.bars.to',
   'pieces[].choices.climbs',
   'pieces[].choices.earlyLate',

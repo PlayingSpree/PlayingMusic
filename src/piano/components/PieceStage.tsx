@@ -76,6 +76,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   if (map !== null && picking !== null) setPicking(null)
   const spot = session?.spots[session.follow.position]
   const bars = barsOf(open)
+  const looping = (open.suggested ?? open.choices).bars !== null
   const all = written?.bars ?? []
   // By the order of playing, which has a bar repeated twice.
   const { order = null } = session?.piece ?? {}
@@ -177,6 +178,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
                     straightOn={open.choices.straightOn}
                     picked={picking?.first ?? null}
                     onPickBar={picking === null ? null : pickBar}
+                    onMoveLoop={picking === null && looping ? pickBars : null}
                     playable={missing === null}
                     scroller={scroller}
                     onDrawn={drawn}
@@ -192,7 +194,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
               <b className="text-lg">
                 {picking.first === null
                   ? 'Tap the first bar to loop.'
-                  : 'Now the last one, or the same again.'}
+                  : 'Now the last one, or the same again. Then drag either end to a note.'}
               </b>
             </Over>
           )}

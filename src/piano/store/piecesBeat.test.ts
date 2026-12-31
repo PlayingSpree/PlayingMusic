@@ -941,6 +941,98 @@ describe('Loop without count-in', () => {
   })
 })
 
+describe('a loop from a pickup', () => {
+  // From the last beat of the first bar on: through the third beat of the next,
+  // or to its end.
+  const UNTIL_PICKUP = { from: 0, start: 0.75, to: 1, end: 0.75 }
+  const TO_THE_END = { from: 0, start: 0.75, to: 1 }
+  const pickup = async (loop: typeof TO_THE_END, straightOn: boolean) => {
+    const run = await right()
+    run.state().pickBars(loop)
+    run.state().pickOption('straightOn', straightOn)
+    return {
+      ...run,
+      pass: (zero: number, notes: number) =>
+        KEYS.slice(3, 3 + notes).forEach((key, i) =>
+          run.press(zero + i * 1000, key),
+        ),
+    }
+  }
+
+  it.each([
+    ['without a count-in, straight on', UNTIL_PICKUP, true, 4, 4000],
+    ['without one, by the beats that are missing', TO_THE_END, true, 5, 8000],
+    ['with one', TO_THE_END, false, 5, 8000],
+    ['with one, after the rest of its bar', UNTIL_PICKUP, false, 4, 8000],
+  ])('goes around %s', async (_, loop, straightOn, notes, takes) => {
+    const run = await pickup(loop, straightOn)
+    // Three beats, and the player comes in on the fourth.
+    const zero = run.start(3000)
+    run.until(zero - 500)
+    expect(run.clock()).toEqual({ phase: 'counting', count: 3 })
+    for (let i = 0; i < 4; i++) run.pass(zero + i * takes, notes)
+    const over = zero + 3 * takes + notes * 1000
+    run.until(over + 100)
+    // A bar not played whole is neither clean nor slipped on.
+    expect(run.slips()).toEqual(loop === TO_THE_END ? { 1: 0 } : {})
+    // The beat never skips, and every bar has four.
+    const beats = run.clicks.filter(({ at }) => at < over)
+    expect(beats.map(({ at, kind }) => [at - zero, kind])).toEqual(
+      beats.map((_, i) => [(i - 3) * 1000, i % 4 === 0 ? 'bar' : 'beat']),
+    )
+    expect(beats).toHaveLength((over - zero) / 1000 + 3)
+    for (const { at, setAt } of [...beats, ...run.notes]) {
+      expect(at).toBeGreaterThanOrEqual(setAt + LAG_MS)
+    }
+  })
+
+  it('shows the count for the beats that are missing', async () => {
+    const run = await pickup(TO_THE_END, true)
+    const zero = run.start(3000)
+    run.pass(zero, 5)
+    const counts = [5, 6, 7, 8].map((i) => {
+      run.until(zero + i * 1000 + 300)
+      return run.clock()
+    })
+    expect(counts.map((clock) => clock?.count)).toEqual([1, 2, 3, 0])
+    expect(counts.at(-1)?.phase).toBe('playing')
+  })
+
+  it('keeps the beat when Loop without count-in is switched on the way', async () => {
+    const run = await pickup(TO_THE_END, false)
+    const zero = run.start(3000)
+    run.pass(zero, 3)
+    run.state().pickOption('straightOn', true)
+    run.press(zero + 3000, KEYS[6]!)
+    run.press(zero + 4000, KEYS[7]!)
+    run.pass(zero + 8000, 5)
+    run.until(zero + 13_100)
+    expect(run.slips()).toEqual({ 1: 0 })
+  })
+
+  it('takes its first note a little early, going straight on', async () => {
+    const run = await pickup(UNTIL_PICKUP, true)
+    const zero = run.start(3000)
+    run.pass(zero, 4)
+    run.press(zero + 4000 - ON_BEAT_MS + 5, KEYS[3]!)
+    const { follow } = run.open().session!
+    expect(isBeat(follow) && [...follow.hit]).toEqual([0])
+    expect(run.slips()).toEqual({})
+  })
+
+  it('counts back in to it for who changes the speed there', async () => {
+    const run = await pickup(TO_THE_END, false)
+    const zero = run.start(3000)
+    run.pass(zero, 1)
+    run.state().pickSpeed(50)
+    expect(run.open().session?.spots[0]?.at).toBe(0.75)
+    run.clicks.length = 0
+    const slow = run.start(6000)
+    run.until(slow - 20)
+    expect(run.clock()).toEqual({ phase: 'counting', count: 3 })
+  })
+})
+
 describe('Early and late', () => {
   it('says how far off each note was, and marks nothing for it', async () => {
     const { start, press, until, open, slips } = await right(1)

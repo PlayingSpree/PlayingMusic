@@ -76,6 +76,21 @@ describe('choices and marks', () => {
     expect(read(more)).toEqual(piece('a', { bars: 4, ...more }))
   })
 
+  it('keep where in its bars a loop starts and ends, if that is a place', () => {
+    const bars = (loop: object) =>
+      read({ choices: { bars: { from: 1, to: 2, ...loop } } })?.choices?.bars
+    expect(bars({ start: 0.75, end: 1 / 3 })).toEqual({
+      ...{ from: 1, to: 2 },
+      ...{ start: 0.75, end: 1 / 3 },
+    })
+    const whole = { from: 1, to: 2 }
+    expect(bars({ start: '1', end: -1 })).toStrictEqual(whole)
+    expect(bars({ start: 0, end: null })).toStrictEqual(whole)
+    // Over before it starts.
+    const empty = { from: 1, to: 1, start: 0.5, end: 0.5 }
+    expect(bars(empty)).toStrictEqual({ from: 1, to: 1 })
+  })
+
   it('may be missing, as before there were any', () => {
     expect(Object.keys(read({}) ?? {})).toEqual(Object.keys(piece('a')))
   })

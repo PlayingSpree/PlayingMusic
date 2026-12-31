@@ -1,6 +1,7 @@
 // The beats of a piece (PIANO.md §6.9): what the metronome clicks, and the bar
 // that is counted in. Pure.
 
+import type { BarRange } from './choices'
 import type { WrittenBar } from './written'
 
 // The first of a bar, a beat, or what is between two beats.
@@ -95,16 +96,82 @@ export function barBeats(bars: readonly WrittenBar[], bar: number): Beat[] {
   })
 }
 
-// The bar before this one, as long as its meter and at its beats, whatever is
-// written there. Ahead of a pickup, what is missing of its bar; and a bar more
-// where that would be over at once.
-export function countIn(bars: readonly WrittenBar[], bar: number): Beat[] {
-  const start = bars[bar]?.at ?? 0
+// How far into its meter a place in a bar is, given in whole notes from the bar's
+// start. The end of a full bar is the start of the next.
+function intoMeter(
+  bars: readonly WrittenBar[],
+  bar: number,
+  place: number,
+): number {
   const full = barOf(bars[bar])
-  const into = upbeat(bars, bar)
+  const into = (upbeat(bars, bar) + place) % full
+  return into < SAME || full - into < SAME ? 0 : into
+}
+
+// The bar before this one, as long as its meter and at its beats, whatever is
+// written there. Ahead of a pickup, or of a place inside the bar, what is missing
+// of its bar; and a bar more where that would be over at once.
+export function countIn(
+  bars: readonly WrittenBar[],
+  bar: number,
+  place = 0,
+): Beat[] {
+  const start = (bars[bar]?.at ?? 0) + place
+  const full = barOf(bars[bar])
+  const into = intoMeter(bars, bar, place)
   const beats = fullBar(bars[bar])
   const from = start - into - (into < full * LEAST_COUNT - SAME ? full : 0)
   const bar1 = beats.map((beat) => ({ ...beat, at: from + beat.at }))
   const bar2 = bar1.map((beat) => ({ ...beat, at: beat.at + full }))
   return [...bar1, ...bar2].filter(({ at }) => at < start - SAME)
+}
+
+// What comes between a loop's end and its start again, so that the beat goes on in
+// whole bars: the rest of the bar it is over in, and what the start needs ahead of
+// it, which is a count-in or only the beats missing. `length` is how long that
+// takes, and the beats are placed as those of countIn. A loop of whole bars has
+// nothing to make up for.
+export function betweenPasses(
+  bars: readonly WrittenBar[],
+  loop: BarRange,
+  countsIn: boolean,
+): { length: number; beats: Beat[] } {
+  const { from, to, start: place = 0, end } = loop
+  const start = (bars[from]?.at ?? 0) + place
+  const counted = countsIn ? countIn(bars, from, place) : []
+  const isWhole = loop.start === undefined && end === undefined
+  const into = intoMeter(bars, from, place)
+  const over = intoMeter(bars, to, end ?? barLength(bars, to))
+  if (isWhole) {
+    return { length: start - (counted[0]?.at ?? start), beats: counted }
+  }
+  const full = barOf(bars[to])
+  const beats = fullBar(bars[to]).filter(({ at }) => at > over - SAME)
+  const sameMeter = full === barOf(bars[from])
+  if (!countsIn && sameMeter && over < into + SAME) {
+    // In one and the same bar.
+    return {
+      length: Math.max(0, into - over),
+      beats: beats
+        .filter(({ at }) => at < into - SAME)
+        .map((beat) => ({ ...beat, at: start - into + beat.at })),
+    }
+  }
+  const lead = countsIn
+    ? counted
+    : fullBar(bars[from])
+        .filter(({ at }) => at < into - SAME)
+        .map((beat) => ({ ...beat, at: start - into + beat.at }))
+  const leadsFrom = lead[0]?.at ?? start
+  const rest = over > 0 ? full - over : 0
+  return {
+    length: start - leadsFrom + rest,
+    beats: [
+      ...(rest > 0 ? beats : []).map((beat) => ({
+        ...beat,
+        at: leadsFrom - full + beat.at,
+      })),
+      ...lead,
+    ],
+  }
 }

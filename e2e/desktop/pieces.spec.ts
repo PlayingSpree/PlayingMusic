@@ -28,3 +28,42 @@ test('Pieces adds a score, follows it to the end and keeps it', async ({
   await page.getByRole('radio', { name: 'Pieces' }).click()
   await expect(page.getByRole('button', { name: /scale/ })).toBeVisible()
 })
+
+test('Pieces loops from a pickup note, its ends dragged on the score', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('radio', { name: 'Pieces' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: '＋ Add a piece' }).click()
+  await (await chooser).setFiles('e2e/files/scale.musicxml')
+  await expect(page.getByText('bar 1 / 3')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Loop…' }).click()
+  const second = page.getByRole('button', { name: 'Bar 2', exact: true })
+  await second.click()
+  await second.click()
+  await expect(page.getByText('bar 2 / 3')).toBeVisible()
+
+  // Dragged as far as it goes, and then a note at a time.
+  const start = page.getByRole('slider', { name: 'Start of the loop' })
+  await expect(start).toHaveAttribute('aria-valuetext', 'Bar 2')
+  const grip = await start.boundingBox()
+  if (grip === null) throw new Error('no grip')
+  const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(0, y, { steps: 5 })
+  await page.mouse.up()
+  await expect(start).toHaveAttribute('aria-valuetext', 'Bar 1')
+  for (let i = 0; i < 3; i++) await start.press('ArrowRight')
+  await expect(
+    page.getByRole('button', { name: 'Loop 1 beat 4 – 2' }),
+  ).toBeVisible()
+
+  // The last note of the first bar, the second bar, and around again.
+  await expect(page.getByText('bar 1 / 3')).toBeVisible()
+  for (const note of SCALE.slice(3, 8)) await play(page, [note], 100)
+  await play(page, SCALE.slice(3, 4), 100)
+  await expect(page.getByText('bar 2 / 3')).toBeVisible()
+})

@@ -53,6 +53,8 @@ export function PieceChoices({
   const { pace, repeats } = open.choices
   const speed = speedOf(open)
   const loop = (open.suggested ?? open.choices).bars
+  const all = open.written?.bars ?? []
+  const bars = barsOf(open)
   return (
     <div className="flex flex-wrap gap-x-2 gap-y-2 px-4 pb-3 sm:px-6">
       {playable && hasHands(open) && (
@@ -82,9 +84,20 @@ export function PieceChoices({
           picked={loop !== null || picking}
           onPick={() => onPicking(!picking)}
         >
-          {loop === null || picking
-            ? 'Loop…'
-            : `Loop ${barNumbers(open.written?.bars ?? [], barsOf(open))}`}
+          {loop === null || picking ? (
+            'Loop…'
+          ) : (
+            <>
+              {/* On a phone the beats would take a line from the score, which
+                  shows them anyway. */}
+              <span className="sm:hidden">
+                Loop {barNumbers(all, { from: bars.from, to: bars.to })}
+              </span>
+              <span className="max-sm:hidden">
+                Loop {barNumbers(all, bars)}
+              </span>
+            </>
+          )}
         </Choice>
       </Group>
       {loop === null && open.written?.order && (

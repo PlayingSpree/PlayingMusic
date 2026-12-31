@@ -21,8 +21,9 @@ export const PIECES_STORAGE_KEY = 'playingmusic:pieces'
 // (schema.ts says why). 2 is 1 as 1.25.0 left it: the choices, their pace,
 // speed and options, and the bar marks came within 1, so a window from before
 // them saved the pieces back without them. sanitizePieces reads a 1 as it is.
-// 3 adds straightOn, off in an older save.
-export const PIECES_VERSION = 3
+// 3 adds straightOn, off in an older save. 4 adds where in its bars a loop starts
+// and ends, which an older one leaves out for whole bars.
+export const PIECES_VERSION = 4
 
 export interface Piece {
   id: string
@@ -48,6 +49,10 @@ export function emptyPieces(): PiecesState {
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
 
+// Inside a bar. How long that is only the score says (practice/pieces/loop.ts).
+const isPlace = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+
 function sanitizeChoices(value: unknown, bars: number): Choices | null {
   if (typeof value !== 'object' || value === null) return null
   const {
@@ -72,10 +77,16 @@ function sanitizeChoices(value: unknown, bars: number): Choices | null {
 
 function sanitizeRange(value: unknown, bars: number): BarRange | null {
   if (typeof value !== 'object' || value === null) return null
-  const { from, to } = value as Partial<Record<keyof BarRange, unknown>>
-  return isCount(from) && isCount(to) && from <= to && to < bars
-    ? { from, to }
-    : null
+  const { from, to, ...cut } = value as Partial<Record<keyof BarRange, unknown>>
+  if (!isCount(from) || !isCount(to) || from > to || to >= bars) return null
+  const start = isPlace(cut.start) ? cut.start : undefined
+  const end = isPlace(cut.end) ? cut.end : undefined
+  const isEmpty = from === to && end !== undefined && end <= (start ?? 0)
+  return {
+    ...{ from, to },
+    ...(!isEmpty && start !== undefined && { start }),
+    ...(!isEmpty && end !== undefined && { end }),
+  }
 }
 
 function sanitizeMarks(value: unknown, bars: number): BarMark[] {

@@ -1594,6 +1594,15 @@ remembers them; a new one opens on both hands and all bars, and waits.
   around until stopped, with a second's pause before each repeat. Playing its first note ends
   the pause early, as there is no beat to wait for. Where the hand in play comes in late, the
   app plays up to it.
+- **Either end of a loop can be dragged to a note**, for a pickup above all: a phrase that begins
+  on the last beat of a bar can't be practiced from a bar line. Bars are tapped first, since that
+  is quick and mostly enough, and the ends then have a handle each, there as long as the loop is.
+  - It goes from note to note and bar line to bar line, both hands together, and the rest of the
+    bar is faded. The loop starts over when it is let go. The arrow keys move it too.
+  - The handles hang outward under the staves, so they cover neither the notes nor one another,
+    and only they keep a finger from scrolling the page.
+  - A loop the map suggested becomes the player's own by it.
+  - What the map suggests stays whole bars, as marks are of bars.
 - **Waits for me, or In time.** With no keyboard there is nothing to pace, and it isn't shown.
 
 **In time** a metronome clicks, the band moves on without waiting, and the app's hand keeps
@@ -1611,7 +1620,12 @@ the beat instead of following the player.
   where it doesn't say). Uneven groups can only be counted by what is between them, so there
   the other eighths click too, faintly. The count-in has the meter and tempo of the bar it
   leads to. A pickup is the end of a bar: the count-in is what comes before it, and a bar more
-  where that is less than half a bar.
+  where that is less than half a bar. A loop that starts inside a bar is counted in as a pickup is.
+- **A loop cut inside a bar goes around in whole bars.** The beats it is short of are clicked, and
+  counted on the screen, before it starts again: ahead of the count-in the rest of the bar it ended
+  in, and without one only those up to its first note. From a pickup to just before the next one
+  none are missing, and it goes straight on. Otherwise the pickup would fall on another beat each
+  time, which is the one thing about it there is to learn.
 - A note counts when it is pressed **within 0.2 s of its moment**, the same as Reading's *on the
   beat*. Notes closer together than 0.4 s share the time between them, or a smear of keys
   would be a run, but none has less than 0.06 s.
@@ -1695,7 +1709,8 @@ clean passes in a row** clear it, in a loop or in the whole piece; a slip starts
 again. A bar has one mark, whichever hand or pace it was played with, since a wrong key can't
 be tied to a hand. Its count is of spots that went wrong, however many wrong keys each took,
 as in Reading. Bars not played yet are told apart from clean ones: half a piece played isn't
-half a piece wrong. A bar left half way is no clean pass.
+half a piece wrong. A bar left half way is no clean pass, and neither is one that a loop has only
+a part of: a slip there marks it, but it takes the whole bar to clear it.
 
 **The bar map** comes where other sessions have their Report: after the last bar, and on
 **End** if anything was played. It says how many bars are clean and gives no letter. And it
@@ -2501,7 +2516,7 @@ counts a new progression in).
   **End**, one line with the hands, the bars and the pace to practice, in time with the speed
   and its options beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
   folded. The score scrolls itself, a line at a time, since a page that moves with every note
-  can't be read. In a loop the bars outside it are faded; with one hand the band is on its
+  can't be read. In a loop what is outside it is faded, and its ends have handles; with one hand the band is on its
   staff alone. In time a card low on the score says that any key starts, then counts in.
   Nothing of the file's title or composer is drawn, for the height they take.
   No device blocks it (§6.1): the score opens and *Listen* plays, and what playing needs
@@ -2914,7 +2929,8 @@ bars, pace, speed and options picked, its marks, and the keyboard's size. Choice
 came after the first pieces, then pace and speed, then the options, all within version 1: absent
 reads as a new piece's. Version 2 is that version 1 under a new number, for the same reason as
 schema v3, and version 3 (app version 1.29.0) adds *Loop without count-in*, off in an older
-save. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+save. Version 4 (app version 1.32.0) adds how far into its first and last bar a loop starts and
+ends; an older save has neither, which is whole bars. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

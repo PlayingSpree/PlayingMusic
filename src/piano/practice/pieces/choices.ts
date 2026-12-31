@@ -8,6 +8,10 @@ export type Hands = (typeof HANDS)[number]
 export interface BarRange {
   from: number
   to: number
+  // How far into those a loop starts, and is over, in whole notes: always at a
+  // note. Absent for the whole bar.
+  start?: number
+  end?: number
 }
 
 export interface Choices {
