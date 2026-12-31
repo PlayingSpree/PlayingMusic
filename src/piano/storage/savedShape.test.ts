@@ -112,6 +112,7 @@ const piano: PersistedState = {
     vanish: true,
     again: true,
     beat: true,
+    unmarked: true,
     tempo: 70,
     recent: ['A', 'B'],
     days: {
@@ -204,7 +205,7 @@ describe('the saved shapes', () => {
     expect(
       { version: SCHEMA_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 5, fields: PIANO_V5 })
+    ).toEqual({ version: 6, fields: PIANO_V6 })
   })
 
   it('pieces, at their version', () => {
@@ -218,7 +219,7 @@ describe('the saved shapes', () => {
 })
 
 describe('a save from 1.25.0, before the versions moved', () => {
-  it('loads with every field, and nothing of what came later, as piano v5', () => {
+  it('loads with every field, and nothing of what came later, as piano v6', () => {
     const older = { ...(roundTrip(piano) as object), version: 2 }
     const { routine } = defaultState()
     expect(migrateState(older)).toEqual({ ...piano, theory: {}, routine })
@@ -228,6 +229,15 @@ describe('a save from 1.25.0, before the versions moved', () => {
     const older = { ...(roundTrip(piano) as object), version: 4 }
     const { routine } = defaultState()
     expect(migrateState(older)).toEqual({ ...piano, routine })
+  })
+
+  it('loads from 1.30.0, with Reading’s marks on', () => {
+    const { unmarked: _, ...reading } = piano.reading
+    const older = roundTrip({ ...piano, version: 5, reading })
+    expect(migrateState(older)).toEqual({
+      ...piano,
+      reading: { ...reading, unmarked: false },
+    })
   })
 
   it('loads with every field, as pieces v3', () => {
@@ -272,7 +282,7 @@ describe('a window still on 1.25.0 beside this build', () => {
 })
 
 // The shapes at the versions above. A bump records the new one in its place.
-const PIANO_V5 = [
+const PIANO_V6 = [
   'bestComboStreak',
   'bestScaleComboStreak',
   'comboStats.0:maj:any.attempts',
@@ -363,6 +373,7 @@ const PIANO_V5 = [
   'reading.level',
   'reading.recent[]',
   'reading.tempo',
+  'reading.unmarked',
   'reading.vanish',
   'routine.folded',
   'routine.goal.id',

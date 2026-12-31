@@ -19,7 +19,7 @@ import { loadScore } from './loadScore'
 
 const ScorePage = lazy(loadScore)
 
-// Home's Reading tab (PIANO.md §7.1): the level with a sample of it, the three
+// Home's Reading tab (PIANO.md §7.1): the level with a sample of it, the four
 // switches, how many pages, and Start. There is no session sheet: this is all
 // there is to choose. Without a level yet, finding one is what it shows.
 export function ReadingHome({
@@ -113,6 +113,7 @@ function Switches() {
   const vanish = useReading((s) => s.vanish)
   const beat = useReading((s) => s.beat)
   const again = useReading((s) => s.again)
+  const unmarked = useReading((s) => s.unmarked)
   const tempo = useReading((s) => s.tempo)
   const choose = useReading((s) => s.choose)
   const step = (by: number) => choose({ tempo: tempo + by })
@@ -123,6 +124,12 @@ function Switches() {
         note="each bar goes as you enter it"
         on={vanish}
         onChange={(next) => choose({ vanish: next })}
+      />
+      <SwitchRow
+        label="No marks"
+        note="no blue bar, and mistakes show only at the end"
+        on={unmarked}
+        onChange={(next) => choose({ unmarked: next })}
       />
       <SwitchRow
         label="Keep the beat"

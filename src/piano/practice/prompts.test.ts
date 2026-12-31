@@ -89,11 +89,14 @@ describe('scale prompts (§3.4, §3.6)', () => {
   it('splits the label into name and shape for the upcoming preview', () => {
     expect(comboLabelParts(dMajor('up-1'))).toEqual({
       name: 'D major',
-      variant: 'RH',
+      tags: [{ id: 'rh', label: 'RH' }],
     })
     expect(comboLabelParts(dMajor('updown-2'))).toEqual({
       name: 'D major',
-      variant: '2 octaves ↕ · RH',
+      tags: [
+        { id: 'updown-2', label: '2 octaves ↕' },
+        { id: 'rh', label: 'RH' },
+      ],
     })
   })
 

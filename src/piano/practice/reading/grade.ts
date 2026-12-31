@@ -85,16 +85,22 @@ export function pageResult(
       broken,
     })),
   )
-  const misread = played.flatMap(({ slips, wrong }, spot): Misread[] =>
-    slips > 0 ? [{ spot, wrong, missing: [] }] : [],
+  const misread = played.flatMap(
+    ({ slips, wrong, missing = [] }, spot): Misread[] =>
+      slips > 0 ? [{ spot, wrong, missing }] : [],
   )
-  const last = played.length - 1
-  const ticks = (spots[last]?.at ?? 0) - (spots[0]?.at ?? 0)
+  // The pace is of what was played.
+  const first = Math.max(
+    0,
+    played.findIndex(({ silent }) => !silent),
+  )
+  const last = played.findLastIndex(({ silent }) => !silent)
+  const ticks = (spots[last]?.at ?? 0) - (spots[first]?.at ?? 0)
   return tallied(score, spots.slice(0, played.length), misread, faults, {
     // A note's length is the wait until the next one.
     timed: judged.map((spot) => ({ spot, ticks: ticksAfter(spots, spot) })),
     beats: ticks / beatTicks(score.time),
-    ms: (played[last]?.startedAt ?? 0) - (played[0]?.startedAt ?? 0),
+    ms: (played[last]?.startedAt ?? 0) - (played[first]?.startedAt ?? 0),
   })
 }
 

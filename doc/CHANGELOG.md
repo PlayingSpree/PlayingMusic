@@ -9,6 +9,18 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.31.0 — 2026-12-31 — What the first routine showed
+
+- The routine's bar shows the **whole session**, *8 of 20 min*, with a stretch for each thing (PIANO.md
+  §6.13). Minutes past a thing's plan count toward it, and once they are up **Finish** is there
+  whichever thing is on. Nothing ends by itself, as before.
+- In a session the mode's own progress bar, the day's goal and Reading's page count are left out.
+- Reading has a fourth switch, **No marks**: no blue band and nothing about mistakes until the page is
+  graded (PIANO.md §6.8). At the player's own speed such a page doesn't wait at a wrong note but reads
+  on, and *Grade it now* ends it anywhere.
+- On Chords and Scales the hand, shape and voicing of the next two items have a color each (PIANO.md §7.3).
+- The piano side's saved state is schema v6 (PIANO.md §8).
+
 ## 1.30.0 — 2026-12-30 — The practice routine
 
 - **Today**, a card on Home, asks what you are working on, the course or a piece, and puts a session

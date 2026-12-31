@@ -636,3 +636,83 @@ describe('scoreSound', () => {
     expect(last).toBeCloseTo((spots.at(-1)?.at ?? 0) * perTick)
   })
 })
+
+describe('a page without marks', () => {
+  const unmarked = (level: number, choices: Partial<ReadingChoices> = {}) =>
+    setup(level, 3, { unmarked: true, ...choices })
+  // Plays the page at a beat a second, with a wrong key for one of the notes at
+  // some of the spots, or nothing at all.
+  const playWith = (
+    { session, hold, sleep }: ReturnType<typeof setup>,
+    instead: (i: number) => 'wrong' | 'nothing' | null,
+  ) => {
+    let last = 0
+    session().spots.forEach((spot, i) => {
+      sleep(((spot.at - last) / 12) * 1000)
+      last = spot.at
+      const notes = spot.notes.map(({ note }) => note.midi)
+      const how = instead(i)
+      if (how === 'nothing') return
+      hold()
+      hold(...(how === 'wrong' ? [...notes.slice(1), 31] : notes))
+    })
+  }
+  const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+  it.each(LEVELS)('goes on past wrong keys, at level %i', (level) => {
+    const page = unmarked(level)
+    page.state().start()
+    const wrong = (i: number) => i % 7 === 3
+    playWith(page, (i) => (wrong(i) ? 'wrong' : null))
+    const { graded, spots } = page.session()
+    expect(graded?.result.misread.map(({ spot }) => spot)).toEqual(
+      spots.flatMap((_, i) => (wrong(i) ? [i] : [])),
+    )
+  })
+
+  it.each(LEVELS)('finds its place after notes left out, at %i', (level) => {
+    const page = unmarked(level)
+    page.state().start()
+    // All but the last, which it waits for.
+    const { length } = page.session().spots
+    const out = (i: number) => i % 9 === 4 && i < length - 1
+    playWith(page, (i) => (out(i) ? 'nothing' : null))
+    page.runTo(page.now() + 5000)
+    const { graded, spots } = page.session()
+    const left = spots.filter((_, i) => out(i)).length
+    // Of two alike it can't tell which was left out, but only how many.
+    expect(graded?.result.misread).toHaveLength(left)
+    expect(graded?.result.tally.right).toBe(spots.length - left)
+  })
+
+  it('is graded as any other when it was right', () => {
+    const page = unmarked(5)
+    page.state().start()
+    page.playPage()
+    expect(page.session().graded?.grade).toBe('S')
+    expect(page.session().graded?.result.faults).toEqual([])
+  })
+
+  it('can be graded where the player lost their place', () => {
+    const page = unmarked(5)
+    page.state().start()
+    page.state().gradeNow()
+    expect(page.session().graded).toBeNull() // nothing played yet
+    const [first] = page.session().spots
+    page.hold(...(first?.notes.map(({ note }) => note.midi) ?? []))
+    page.state().gradeNow()
+    const { graded, spots, done } = page.session()
+    expect(done).toBe(1)
+    expect(graded?.result.tally).toMatchObject({
+      spots: spots.length,
+      right: 1,
+    })
+  })
+
+  it('waits as ever while finding a level', () => {
+    const page = unmarked(5)
+    page.state().findLevel()
+    page.hold(30)
+    expect(page.session().follow).toMatchObject({ position: 0, slips: 1 })
+  })
+})

@@ -12,6 +12,7 @@ import {
   EMPTY_ROUTINE,
   goalInHand,
   planRoutine,
+  sessionTime,
   type EasyStart,
   type RoutineFacts,
   type RoutinePiece,
@@ -57,6 +58,20 @@ describe('a session', () => {
       ['piece', 10],
       ['pick', 5],
     ])
+  })
+})
+
+describe('how far a session is', () => {
+  it('counts the minutes past a thing’s plan toward the whole', () => {
+    const things = planRoutine('normal', PIECE, facts()) ?? []
+    const MIN = 60_000
+    expect(sessionTime(things, [6 * MIN, 0, 0])).toEqual({
+      playedMs: 6 * MIN,
+      minutes: 20,
+      isUp: false,
+    })
+    // The goal ran over, so nothing is owed by the last thing.
+    expect(sessionTime(things, [5 * MIN, 15 * MIN, 0]).isUp).toBe(true)
   })
 })
 

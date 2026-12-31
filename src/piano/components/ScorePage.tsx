@@ -57,6 +57,7 @@ export default function ScorePage({
   follow,
   result,
   gone = 0,
+  marked = true,
   minWidth = PAGE_WIDTH,
   barsPerSystem = 4,
 }: {
@@ -66,6 +67,7 @@ export default function ScorePage({
   follow?: PageProgress
   result?: PageResult | null
   gone?: number // how many bars have vanished
+  marked?: boolean // or nothing is shown of the playing until the result
   minWidth?: number
   barsPerSystem?: number
 }) {
@@ -97,8 +99,9 @@ export default function ScorePage({
     spots.forEach((spot, i) => {
       // The graded page is whole and in ink again: the marks are what matters
       // then.
-      const done = !result && (hit?.has(i) ?? i < position)
-      const late = !result && (missed?.has(i) ?? false)
+      const live = marked && !result
+      const done = live && (hit?.has(i) ?? i < position)
+      const late = live && (missed?.has(i) ?? false)
       const hidden = !result && spot.bar < gone
       for (const { hand, event } of spot.notes) {
         const parts = layout.parts.get(eventKey(spot.bar, hand, event))
@@ -109,7 +112,7 @@ export default function ScorePage({
         })
       }
     })
-  }, [layout, spots, follow, result, gone])
+  }, [layout, spots, follow, result, gone, marked])
 
   return (
     <div className="@container relative">
@@ -119,15 +122,18 @@ export default function ScorePage({
         aria-label="A page of sheet music"
         className="text-slate-800"
       />
-      {layout !== null && spots !== undefined && follow !== undefined && (
-        <Overlay
-          layout={layout}
-          score={score}
-          spots={spots}
-          follow={follow}
-          result={result ?? null}
-        />
-      )}
+      {layout !== null &&
+        spots !== undefined &&
+        follow !== undefined &&
+        (marked || result) && (
+          <Overlay
+            layout={layout}
+            score={score}
+            spots={spots}
+            follow={follow}
+            result={result ?? null}
+          />
+        )}
     </div>
   )
 }

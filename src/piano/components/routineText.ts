@@ -68,5 +68,5 @@ export function thenText([, ...rest]: readonly Thing[]): string | null {
 
 export const minutesOf = (ms: number): number => Math.floor(ms / 60_000)
 
-export const totalText = (playedMs: readonly number[]): string =>
-  `Session done, ${minutesOf(playedMs.reduce((sum, ms) => sum + ms, 0))} min`
+export const totalText = (playedMs: number): string =>
+  `Session done, ${minutesOf(playedMs)} min`

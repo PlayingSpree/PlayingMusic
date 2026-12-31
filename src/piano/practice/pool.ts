@@ -371,7 +371,7 @@ export class Pool {
   }
 
   // The same label split into name and voicing/shape (§7.3 preview).
-  comboLabelParts(combo: Combo): { name: string; variant: string | null } {
+  comboLabelParts(combo: Combo): ReturnType<typeof comboLabelParts> {
     return comboLabelParts(combo, this.#nameOf(combo), this.#voicings)
   }
 

@@ -111,6 +111,7 @@ describe('sanitizeReading', () => {
       ...emptyReading(),
       vanish: true,
       beat: true,
+      unmarked: true,
       tempo: 75,
       recent: ['B', 'A'],
       level: 7,

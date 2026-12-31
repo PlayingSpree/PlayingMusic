@@ -133,7 +133,9 @@ export function StageView({
       ? Math.min(100, (100 * filled) / limit)
       : Math.min(100, (100 * goal.todayMinutes) / Math.max(1, goalMinutes))
   // A clock-paced session has no rep count or length to report (§6.5).
-  const counted = !MODE_POLICY[mode].clockPaced
+  // Nor has a thing of the routine: its minutes are on the routine's own bar
+  // (§6.13), and the day's beside them would read as another count of them.
+  const counted = !MODE_POLICY[mode].clockPaced && !inRoutine
   const goalMet = goal.todayMinutes >= goalMinutes
 
   return (

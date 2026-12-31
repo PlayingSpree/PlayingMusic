@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { cx } from '../../shared/ui/cx'
 import { RaisedButton } from '../../shared/ui/ui'
+import { sessionTime } from '../practice/routine'
 import { usePractice } from '../store/practiceStore'
 import { useReading } from '../store/readingStore'
 import {
@@ -25,6 +26,7 @@ import { StageView } from './StageView'
 import { Toasts } from './Toasts'
 
 const next = () => routineStore.getState().next()
+const finish = () => routineStore.getState().finish()
 const end = () => routineStore.getState().end()
 const leave = () => routineStore.getState().leave()
 const again = () => routineStore.getState().again()
@@ -60,63 +62,126 @@ function RoutineFrame({
   )
 }
 
-// One slim line, so that a phone on its side still has room for the music.
+// One slim line, so that a phone on its side still has room for the music: which
+// thing is on, the minutes of the whole session, and along its foot a stretch for
+// each thing.
 function RoutineBar({ session }: { session: RoutineSession }) {
   const { size, things, index, phase, playedMs } = session
   const thing = things[index]
   if (thing === undefined) return null
-  const minutes = minutesOf(playedMs[index] ?? 0)
-  const isUp = minutes >= thing.minutes
+  const total = sessionTime(things, playedMs)
+  const isUp = (playedMs[index] ?? 0) >= thing.minutes * 60_000
   const after = things[index + 1]
   const finished = phase === 'finished'
   // Ended or played long enough, so what comes next is said.
-  const isNext = isUp || phase === 'result' || finished
+  const isNext = isUp || phase === 'result' || total.isUp
   return (
     <div
       role="region"
       aria-label="Practice routine"
-      className="flex flex-none items-center gap-3 border-b-2 border-card-border bg-card px-4 pt-[env(safe-area-inset-top)] sm:px-6"
+      className="flex-none border-b-2 border-card-border bg-card pt-[env(safe-area-inset-top)]"
     >
-      {!finished && (
-        <span className="min-w-0 truncate font-semibold text-ink-soft">
-          {/* On a phone the name of what comes next needs the room. */}
-          <span className={cx(isNext && 'max-sm:hidden')}>
-            {SIZE_NAMES[size]},{' '}
+      <div className="flex items-center gap-3 px-4 sm:px-6">
+        <div
+          role="status"
+          className="flex min-w-0 items-center gap-3 font-semibold whitespace-nowrap text-ink-soft"
+        >
+          {!finished && (
+            <span
+              className={cx(
+                'truncate',
+                isUp && 'text-primary-light',
+                // Two buttons need the room on a phone, and the foot says it too.
+                total.isUp && 'max-sm:sr-only',
+              )}
+            >
+              {isUp && '✓ '}
+              <span className={cx(isNext && 'max-sm:hidden')}>
+                {SIZE_NAMES[size]},{' '}
+              </span>
+              {index + 1} of {things.length}
+            </span>
+          )}
+          <span
+            className={cx(
+              'flex-none tabular-nums',
+              (total.isUp || finished) && 'text-primary-light',
+            )}
+          >
+            {finished
+              ? `✓ ${totalText(total.playedMs)}`
+              : total.isUp
+                ? `✓ ${total.minutes} min done`
+                : `${minutesOf(total.playedMs)} of ${total.minutes} min`}
           </span>
-          {index + 1} of {things.length}
-        </span>
-      )}
-      <span
-        role="status"
-        className={cx(
-          'flex-none font-semibold whitespace-nowrap tabular-nums',
-          isUp || finished ? 'text-primary-light' : 'text-ink-soft',
-        )}
-      >
-        {finished
-          ? `✓ ${totalText(playedMs)}`
-          : isUp
-            ? `✓ ${thing.minutes} min done`
-            : `${minutes} of ${thing.minutes} min`}
-      </span>
-      <RaisedButton
-        variant={isNext ? 'primary' : 'outline'}
-        size="sm"
-        className="my-1.5 ml-auto min-w-0 max-w-[50%] flex-none"
-        onClick={next}
-      >
-        <span className="truncate">
-          {finished
-            ? 'Home'
-            : after === undefined
-              ? 'Finish'
-              : isNext
-                ? `Next: ${thingName(after)}`
-                : 'Next'}
-        </span>
-        {!finished && after !== undefined && <span aria-hidden>▶</span>}
-      </RaisedButton>
+        </div>
+        <div className="my-1.5 ml-auto flex min-w-0 items-center gap-2">
+          {finished ? (
+            <BarButton primary onClick={next}>
+              Home
+            </BarButton>
+          ) : (
+            <>
+              {after !== undefined && (
+                <BarButton primary={isNext && !total.isUp} onClick={next}>
+                  <span className="truncate">
+                    {isNext && !total.isUp
+                      ? `Next: ${thingName(after)}`
+                      : 'Next'}
+                  </span>
+                  <span aria-hidden>▶</span>
+                </BarButton>
+              )}
+              {(after === undefined || total.isUp) && (
+                <BarButton primary={isNext} onClick={finish}>
+                  Finish
+                </BarButton>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      <div aria-hidden className="flex h-1.5 gap-1">
+        {things.map(({ minutes }, i) => (
+          <div
+            key={i}
+            style={{ flexGrow: minutes }}
+            className={cx(
+              'basis-0 overflow-hidden',
+              i === index && !finished ? 'bg-ink-muted' : 'bg-track',
+            )}
+          >
+            <div
+              className="h-full bg-primary"
+              style={{
+                width: `${Math.min(100, (playedMs[i] ?? 0) / (minutes * 600))}%`,
+              }}
+            />
+          </div>
+        ))}
+      </div>
     </div>
+  )
+}
+
+function BarButton({
+  primary = false,
+  onClick,
+  children,
+}: {
+  primary?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <RaisedButton
+      variant={primary ? 'primary' : 'outline'}
+      size="sm"
+      className="min-w-0"
+      onClick={onClick}
+    >
+      {children}
+    </RaisedButton>
   )
 }
 
@@ -173,13 +238,14 @@ function YourPick() {
 
 // The end of a session whose last thing has nothing to show.
 function RoutineTotal() {
-  const played = useRoutine(({ session }) => session?.playedMs)
-  if (played === undefined) return null
+  const session = useRoutine((s) => s.session)
+  if (session === null) return null
+  const { playedMs } = sessionTime(session.things, session.playedMs)
   return (
     <div className="fixed inset-0 overflow-y-auto bg-surface text-ink">
       <Panel>
         <h1 className="text-4xl font-extrabold tracking-tight">
-          ✓ {totalText(played)}
+          ✓ {totalText(playedMs)}
         </h1>
         <RaisedButton autoFocus variant="primary" size="lg" onClick={next}>
           Home

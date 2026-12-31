@@ -1,5 +1,5 @@
 import { loadStaff } from './loadStaff'
-import { lazy, Suspense, useMemo } from 'react'
+import { Fragment, lazy, Suspense, useMemo } from 'react'
 import { usePractice, type UpcomingChord } from '../store/practiceStore'
 import { useSettings } from '../store/settingsStore'
 import {
@@ -21,6 +21,7 @@ import {
   spellScale,
 } from '../theory'
 import { HandTag } from './HandControls'
+import { tagColor } from './tagColors'
 import { cx } from '../../shared/ui/cx'
 
 // VexFlow + music font are a heavy chunk; staff-off users (a first-class
@@ -557,9 +558,14 @@ function UpcomingLabel({
   return (
     <span className={cx('inline-flex flex-col items-center', className)}>
       <span className="font-extrabold">{entry.name}</span>
-      {entry.variant !== null && (
-        <span className="text-[0.5em] font-bold leading-tight">
-          {entry.variant}
+      {entry.tags.length > 0 && (
+        <span className="text-[0.5em] font-extrabold leading-tight">
+          {entry.tags.map(({ id, label }, i) => (
+            <Fragment key={id}>
+              {i > 0 && ' · '}
+              <span className={tagColor(id)}>{label}</span>
+            </Fragment>
+          ))}
         </span>
       )}
     </span>

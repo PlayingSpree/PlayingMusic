@@ -19,6 +19,10 @@ export interface PlayedSpot {
   // A wrong key came after its first right one, so the hunt for the rest is in
   // the time since `startedAt`.
   broken?: true
+  // Read on past (readOn.ts): the notes that never came, and whether nothing was
+  // played there at all, so that `startedAt` says nothing.
+  missing?: readonly number[]
+  silent?: true
 }
 
 export interface FollowState {

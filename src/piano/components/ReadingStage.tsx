@@ -28,10 +28,15 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
   const session = useReading((s) => s.session)
   const length = useReading(pagesToRead)
   const vanish = useReading((s) => s.vanish)
-  // A beat to keep, or a graded page to see the hands come off.
+  const inRoutine = useReading((s) => s.inRoutine)
+  const unmarked = useReading((s) => s.unmarked) && session?.finding === false
+  // A beat to keep, a last chord to wait for on a page that reads on, or a
+  // graded one to see the hands come off.
   const ticking =
     session !== null &&
-    (session.graded === null ? session.clock !== null : !session.armed)
+    (session.graded === null
+      ? session.clock !== null || unmarked
+      : !session.armed)
   useEffect(() => {
     if (!ticking) return
     let frame = requestAnimationFrame(function run() {
@@ -55,18 +60,25 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
         <span className="font-semibold text-ink-soft">
           📖 {finding ? 'Finding your level' : `Reading · level ${page.level}`}
         </span>
-        <div className="h-3 flex-1 overflow-hidden rounded-full bg-track">
-          <div
-            className={cx(
-              'h-full rounded-full',
-              total === null ? 'bg-info' : 'bg-primary',
-            )}
-            style={{ width: `${100 * share}%` }}
-          />
-        </div>
-        <span className="text-sm font-semibold tabular-nums text-ink-muted">
-          {total === null ? read : `${read} / ${total}`}
-        </span>
+        {/* The routine's own bar has its minutes (§6.13). */}
+        {inRoutine ? (
+          <span className="flex-1" />
+        ) : (
+          <>
+            <div className="h-3 flex-1 overflow-hidden rounded-full bg-track">
+              <div
+                className={cx(
+                  'h-full rounded-full',
+                  total === null ? 'bg-info' : 'bg-primary',
+                )}
+                style={{ width: `${100 * share}%` }}
+              />
+            </div>
+            <span className="text-sm font-semibold tabular-nums text-ink-muted">
+              {total === null ? read : `${read} / ${total}`}
+            </span>
+          </>
+        )}
         <RaisedButton variant="outline" size="sm" onClick={onEnd}>
           End
         </RaisedButton>
@@ -82,6 +94,7 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
                 follow={follow}
                 result={graded?.result ?? null}
                 gone={vanish && !finding ? barsEntered(session) : 0}
+                marked={!unmarked}
                 minWidth={narrow ? 580 : undefined}
                 barsPerSystem={narrow ? 2 : undefined}
               />
@@ -92,7 +105,7 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
         {/* One height for both, so the page never moves. */}
         <div className="flex min-h-[88px] w-full max-w-[1400px] items-center justify-center">
           {graded === null ? (
-            <Playing session={session} />
+            <Playing session={session} unmarked={unmarked} />
           ) : finding ? (
             <Found last={done + 1 >= PLACEMENT_PAGES} />
           ) : (
@@ -104,8 +117,15 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
   )
 }
 
-function Playing({ session }: { session: ReadingSession }) {
+function Playing({
+  session,
+  unmarked,
+}: {
+  session: ReadingSession
+  unmarked: boolean
+}) {
   const tooHard = useReading((s) => s.tooHard)
+  const gradeNow = useReading((s) => s.gradeNow)
   const { page, spots, follow, clock, finding, go } = session
   if (clock !== null) return <Clock clock={clock} go={go} />
   const spot = spots[follow.position]
@@ -125,8 +145,14 @@ function Playing({ session }: { session: ReadingSession }) {
             {go === 2
               ? 'One more go at the same page.'
               : 'Look it over first. The clock starts with your first note.'}
+            {unmarked && ' If you slip, read on: it doesn’t wait.'}
           </p>
         )
+      )}
+      {unmarked && follow.position > 0 && (
+        <RaisedButton variant="outline" size="sm" onClick={gradeNow}>
+          Grade it now
+        </RaisedButton>
       )}
       {finding && (
         <RaisedButton variant="outline" size="sm" onClick={tooHard}>

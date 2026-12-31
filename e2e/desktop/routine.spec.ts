@@ -31,7 +31,7 @@ test('Today asks for a goal, and Next leads through a session', async ({
 
   const bar = page.getByRole('region', { name: 'Practice routine' })
   await expect(bar.getByText('Normal, 1 of 3')).toBeVisible()
-  await expect(bar.getByText('0 of 5 min')).toBeVisible()
+  await expect(bar.getByText('0 of 20 min')).toBeVisible()
   await play(page, [48])
   const asked = page.getByRole('heading', { level: 2 })
   const name = (await asked.textContent()) ?? ''

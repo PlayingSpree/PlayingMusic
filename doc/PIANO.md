@@ -1496,13 +1496,26 @@ tries and more than one slip before it counts as hard. Every note is on one **st
 other, so a staff would be there whenever anything is; it counts only when it is misread at
 least twice as often as the other one.
 
-**Three switches** on the level card, all off at first and remembered. They stack.
+**Four switches** on the level card, all off at first and remembered. They stack.
 
 - **Bars vanish** — each bar goes as its first notes are played, so the eyes have to be
   ahead of the hands. The staff and the band stay, and the whole page is back for the grade.
 - **One more go** — the key after the grade starts the same page again, once, and the second
   result shows beside the first. Only the **first** is saved and counts for the session: the
   second is no longer sight-reading. Its minutes count. It can be passed over.
+- **No marks** — no blue band, no green or red notes, no ✕ and no word about a wrong key until the
+  page is graded, so nothing but the music says where to look. The graded page has all of it.
+  A page that waited at a wrong note without a sign would leave the player stuck, so at their own speed it
+  **reads on** (`practice/readOn.ts`): a wrong key is taken for the note it was meant to be.
+  - Which note that was often shows only in the keys after it, so all the keys played are laid along
+    the written notes in the way that needs the fewest mistakes. A wrong key put right is one mistake, and
+    so is a note left out, and the page finds the player's place again after either.
+  - The page ends with its last note, right or wrong. Where the count says that a note is still to
+    come though the last ones were played, it ends after 4 seconds without a key, and a last chord
+    that lacks a note after 2.
+  - **Grade it now** ends it anywhere, with the rest missed, for who lost their place: the page
+    can't show it.
+  - Finding a level keeps its marks.
 - **Keep the beat** — a metronome that doesn't wait, at 40 to 100 beats a minute (60 at
   first; a dotted quarter in 6/8). The page stands still until a key is pressed, so there is
   time to look it over, and then one bar is counted in. A note is **right** when its key
@@ -2046,9 +2059,18 @@ picked, right there. A goal is never taken away for being reached: with every ba
 beside **Change**, and what comes next is the player's to say. Only a piece that was removed is asked
 about again.
 
-**A bar on top** of every thing says which one it is, how many of its minutes were played, and has
-**Next**. When they are up it says *✓ 10 min done*, and Next stands out and names what follows: in words
-and a tick, never by color alone (§6.4).
+**A bar on top** of every thing says which one it is and how far the **whole session** is, *Normal, 2 of
+3* and *8 of 20 min*, and has **Next**. Along its foot is a stretch for each thing, as long as its share, which
+fills as it is played. When a thing's minutes are up it gets a tick, and Next stands out and names what
+follows: in words, never by color alone (§6.4).
+
+- **Minutes past a thing's plan count toward the session.** Up to 1.30.0 the bar counted only the thing
+  that was on, so 25 minutes on the goal left *0 of 5 min* still to play, and a session planned for 20
+  was not done after 40.
+- **When the session's minutes are up** it says *✓ 20 min done* and has **Finish**, whichever thing is on.
+  Finish shows that one's usual end and then goes Home. Next is still beside it, for who wants the rest.
+- **No other count of minutes stands under it.** The Stage's own bar and the day's goal, and
+  Reading's pages, are left out in a session.
 
 - **Nothing ends by itself.** Being cut off in the middle of a good run is worse than two minutes too
   many, and so the bar only tells.
@@ -2060,7 +2082,7 @@ and a tick, never by color alone (§6.4).
   Two presses, because a result nobody sees is no result. It works before the time is up.
 - **The next thing waits** until the player starts it. Most modes do that by themselves. Course's music
   would begin under hands still on the phone, so after another thing it waits for a key.
-- The last thing has **Finish** in Next's place: its usual end with *Session done, 21 min* in the
+- The last thing has only **Finish**: its usual end with *Session done, 21 min* in the
   bar, then Home. Your pick has no end of its own, so that line stands alone.
 - **End, then Home, leaves the session**, as it leaves the mode, and nothing asks whether it is meant.
   The minutes are kept. There is no going on with it later: a new session is one press away.
@@ -2171,7 +2193,7 @@ The entry screen — the app boots here, not into practice. The no-device gate
   labeled per mode. Known chords and scales are not among the modes: they ignore the preset
   (§5.3), and a chip beside it read as though the preset governed them.
 - **Reading** has one card instead of the ones below: the level with a sample of it and
-  **Change**, how many new pages (3/5/10/∞, default 5), the three switches, and **Start**. Before
+  **Change**, how many new pages (3/5/10/∞, default 5), the four switches, and **Start**. Before
   a level is picked, *Find my level* and the picker stand there instead (§6.8). Under it is
   Reading's own **Progress**.
 - **Course** has a card with today's three parts, how long they take and **Start**, and under it the
@@ -2398,7 +2420,10 @@ counts a new progression in).
   sizes and muted colors, each labeled like the worst-chords list (name, plus
   voicing unless it's the `any` rule) but with the voicing — or a scale's shape —
   on a smaller line under the name rather than trailing it, so a preview is only
-  as wide as its name; Song mode's progression display (§6.5)
+  as wide as its name. On that line each hand, shape and voicing has a **color of
+  its own** (`components/tagColors.ts`), so that a change of hand or shape is seen
+  coming before it is read; the word stays, as color is never the only sign, and
+  green and red stay right and wrong. Song mode's progression display (§6.5)
   keeps a left-to-right row instead, since it reads in time. Both scale with the
   chord-name size setting so they stay readable from the same distance as the name.
 - **Scale prompts**: the name large as ever ("E♭ major"), the shape as the text
@@ -2854,7 +2879,7 @@ Smooth extends them the same way: an `n:` prefix on the chord's key, always with
 voicing, and an optional **`smooth`** bucket on the daily record.
 
 Reading (app version 1.4.0) adds one field of its own, again without a migration: the level
-and length last picked, the three switches and the tempo, the last five grades at this level, and
+and length last picked, the four switches and the tempo, the last five grades at this level, and
 per day and level the sums its figures come from (pages, spots, right, judged for rhythm, in
 rhythm, beats, time, and tries and right answers for each reading skill). By level, because a page at 3 and one at
 8 have nothing to compare. Sums rather than grades, so any span can be graded again. Absent
@@ -2881,6 +2906,7 @@ id is never renamed**, and an unknown one is dropped on load. A v3 state has non
 **Schema v5** (app version 1.30.0) adds the routine's (§6.13): the goal, which easy start was last,
 and whether the question about a goal is folded. A v4 state has no goal, so the card asks. A goal that is a
 piece is saved by the piece's id, and a restore, which gives the pieces new ones, moves it along.
+**Schema v6** (app version 1.31.0) adds Reading's *No marks* (§6.8), off in a v5 state.
 
 **Pieces** (§6.9) are saved apart from all of this, in a key of their own with its own
 version: each one's name, number of bars and instrument, when it was last opened, the hands,

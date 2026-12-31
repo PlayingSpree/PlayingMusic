@@ -38,6 +38,7 @@ export interface ReadingChoices {
   vanish: boolean // each bar goes as it is entered
   again: boolean // one more go at each page
   beat: boolean // a metronome that doesn't wait
+  unmarked: boolean // nothing on the page until the grade
   tempo: number // beats a minute
 }
 
@@ -54,6 +55,7 @@ export function emptyReading(): ReadingRecord {
     vanish: false,
     again: false,
     beat: false,
+    unmarked: false,
     tempo: DEFAULT_READING_TEMPO,
     recent: [],
     days: {},
@@ -128,6 +130,7 @@ export function sanitizeReading(value: unknown): ReadingRecord {
     vanish: raw.vanish === true,
     again: raw.again === true,
     beat: raw.beat === true,
+    unmarked: raw.unmarked === true,
     tempo:
       typeof tempo === 'number' &&
       tempo >= MIN_READING_TEMPO &&

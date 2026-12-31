@@ -55,6 +55,7 @@ import {
   type ReadingChoices,
   type ReadingRecord,
 } from '../storage'
+import { ReadOnFollower } from '../practice/readOn'
 import { barTicks, beatTicks, spotsOf, type Score, type Spot } from '../theory'
 
 // What a page should sound like when the app plays it: a plain walking pace.
@@ -120,6 +121,9 @@ export interface ReadingStoreState extends ReadingChoices {
   next(): void
   // Past the second go.
   skipGo(): void
+  // Grades a page without marks as far as it was played, for a player who lost
+  // their place: with nothing on it, it can't show where it is.
+  gradeNow(): void
   // To the Report, or back Home with no page finished.
   end(): void
   dismissReport(): void
@@ -171,6 +175,7 @@ const choicesOf = ({
   vanish,
   again,
   beat,
+  unmarked,
   tempo,
 }: ReadingRecord): ReadingChoices => ({
   level,
@@ -178,6 +183,7 @@ const choicesOf = ({
   vanish,
   again,
   beat,
+  unmarked,
   tempo,
 })
 
@@ -205,7 +211,8 @@ export function createReadingStore({
   click = (accented) => metronome.tick(accented),
 }: ReadingStoreDeps = {}) {
   let held: ReadonlySet<number> = new Set()
-  let follower: ScoreFollower | null = null
+  // At the player's own speed: one that waits, or without marks one that reads on.
+  let follower: ScoreFollower | ReadOnFollower | null = null
   // To a beat: the follower, when its first downbeat is, and the beat last
   // clicked.
   let beat: BeatFollower | null = null
@@ -246,7 +253,10 @@ export function createReadingStore({
         )
         follow = beat.state
       } else {
-        follower = new ScoreFollower(notes, held)
+        follower =
+          get().unmarked && !rest.finding
+            ? new ReadOnFollower(notes, held)
+            : new ScoreFollower(notes, held)
         follow = follower.state
       }
       set({
@@ -329,6 +339,17 @@ export function createReadingStore({
             : session.tally,
         },
       })
+    }
+
+    // At the player's own speed, the page is graded once it is done.
+    const followed = (session: ReadingSession, follow: FollowState) => {
+      if (follow === session.follow) return
+      if (follow.done) {
+        const result = pageResult(session.page.score, follow.played)
+        finishPage(session, follow, result)
+      } else {
+        set({ session: { ...session, follow } })
+      }
     }
 
     // Whether the player has stopped playing a graded page.
@@ -431,6 +452,13 @@ export function createReadingStore({
         if (session?.graded) goOn(session)
       },
 
+      gradeNow() {
+        const { session } = get()
+        if (session === null || session.graded !== null) return
+        if (!(follower instanceof ReadOnFollower)) return
+        if (session.follow.position > 0) followed(session, follower.finish())
+      },
+
       end() {
         conclude()
       },
@@ -486,14 +514,7 @@ export function createReadingStore({
           return
         }
         if (follower === null) return
-        const follow = follower.onHeld(played, time)
-        if (follow === session.follow) return
-        if (follow.done) {
-          const result = pageResult(session.page.score, follow.played)
-          finishPage(session, follow, result)
-        } else {
-          set({ session: { ...session, follow } })
-        }
+        followed(session, follower.onHeld(played, time))
       },
 
       tick() {
@@ -504,6 +525,9 @@ export function createReadingStore({
             set({ session: { ...session, armed: true } })
           }
           return
+        }
+        if (follower instanceof ReadOnFollower) {
+          followed(session, follower.onTime(now()))
         }
         if (beat === null) return
         const { clock, page } = session

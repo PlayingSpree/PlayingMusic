@@ -71,6 +71,7 @@ import {
   smoothly,
   type SmoothChain,
   type ComboStatsSource,
+  type ComboTag,
   type ComboGrade,
   type LifecycleState,
   type Hint,
@@ -182,7 +183,7 @@ function sanitizeDiatonicKey(value: unknown): PitchClass {
 export interface UpcomingChord {
   key: string
   name: string
-  variant: string | null
+  tags: readonly ComboTag[]
 }
 
 // One chip of the §6.5 Song-mode progression display: compact chord label

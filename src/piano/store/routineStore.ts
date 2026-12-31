@@ -23,14 +23,14 @@ export type RoutinePhase =
   | 'waiting' // for a key, before a thing that would begin by itself
   | 'playing'
   | 'result' // ended, with its usual end on the screen
-  | 'finished' // the last one is over: its result, if it has one, and the total
+  | 'finished' // the session is over: the last result, if any, and the total
 
 export interface RoutineSession {
   size: SessionSize
   things: readonly Thing[]
   index: number
   phase: RoutinePhase
-  // The last thing left nothing to show, so the total stands alone.
+  // There is no result to show, so the total stands alone.
   bare: boolean
   playedMs: readonly number[] // of each thing, active time
 }
@@ -45,6 +45,8 @@ export interface RoutineStoreState {
   // The bar's button: ends the thing and shows what came of it, or goes on from
   // there. With nothing to show it goes straight on.
   next(): void
+  // Ends the session from any of its things, over the result of the one on.
+  finish(): void
   // The mode's own End: the same result, but with none the session is left.
   end(): void
   // The same thing once more, from its result.
@@ -196,8 +198,12 @@ export function createRoutineStore({
       set({ session: next })
     }
 
-    const goOn = (session: RoutineSession) => {
+    const close = (session: RoutineSession) => {
       if (session.phase !== 'waiting') player(thingOf(session)).close()
+    }
+
+    const goOn = (session: RoutineSession) => {
+      close(session)
       if (isLast(session)) set({ session: { ...session, ...TOTAL } })
       else goTo(session, session.index + 1)
     }
@@ -246,21 +252,39 @@ export function createRoutineStore({
           leave()
           return
         }
+        if (isLast(session)) {
+          get().finish()
+          return
+        }
         takeTurn(session)
         if (session.phase === 'waiting') {
           goOn(session)
           return
         }
         const { finish, isOver } = player(thingOf(session))
-        const last = isLast(session)
-        if (!last && isOver()) {
+        if (isOver()) {
           goOn(session)
           return
         }
         const shows = finish()
         saveMinutes()
-        if (shows) patch({ phase: last ? 'finished' : 'result' })
+        if (shows) patch({ phase: 'result' })
         else goOn(session)
+      },
+
+      finish() {
+        const { session } = get()
+        if (session === null || session.phase === 'finished') return
+        takeTurn(session)
+        const shows =
+          session.phase !== 'waiting' && player(thingOf(session)).finish()
+        saveMinutes()
+        if (shows) {
+          patch({ phase: 'finished' })
+          return
+        }
+        close(session)
+        set({ session: { ...session, ...TOTAL } })
       },
 
       end() {

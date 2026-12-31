@@ -161,6 +161,17 @@ function pieceReason({ bars, marks = [] }: RoutinePiece): Reason {
     : { kind: 'allClean' }
 }
 
+// How far a whole session is. Minutes past a thing's plan count toward it, so a
+// goal that ran over isn't owed again by what comes after.
+export function sessionTime(
+  things: readonly Thing[],
+  playedMs: readonly number[],
+): { playedMs: number; minutes: number; isUp: boolean } {
+  const played = playedMs.reduce((sum, ms) => sum + ms, 0)
+  const minutes = things.reduce((sum, thing) => sum + thing.minutes, 0)
+  return { playedMs: played, minutes, isUp: played >= minutes * 60_000 }
+}
+
 // The things of a session, first to last; null without a goal to build it on.
 export function planRoutine(
   size: SessionSize,

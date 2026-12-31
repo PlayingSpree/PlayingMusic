@@ -1,4 +1,4 @@
-// The versioned localStorage schema (PIANO.md §8), currently v5. Pure TS: types,
+// The versioned localStorage schema (PIANO.md §8), currently v6. Pure TS: types,
 // defaults, and sanitizers that coerce unknown persisted data (hand-edited,
 // stale, corrupted) into a valid state. Reading/writing localStorage happens
 // only in localStorageAdapter.ts.
@@ -61,7 +61,7 @@ import { sanitizeWrongNotes } from './wrongNotes'
 // the older build, or an older build restoring a backup, can tell a newer
 // state by (DESIGN.md §4), and without the bump it would save or restore the
 // state without the field. savedShape.test.ts fails when one is added alone.
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 // The single versioned key. The version lives *inside* the payload so
 // migrations read one blob, check `version`, and upgrade in a chain.
@@ -215,12 +215,17 @@ export interface PersistedStateV4 extends Omit<PersistedStateV3, 'version'> {
 
 // v5 adds the routine (§6.13).
 export interface PersistedStateV5 extends Omit<PersistedStateV4, 'version'> {
-  version: typeof SCHEMA_VERSION
+  version: 5
   routine: RoutineRecord
 }
 
+// v6 is v5 with Reading's No marks (§6.8), off in an older save.
+export interface PersistedStateV6 extends Omit<PersistedStateV5, 'version'> {
+  version: typeof SCHEMA_VERSION
+}
+
 // The current schema — what AppStorage holds and every consumer reads.
-export type PersistedState = PersistedStateV5
+export type PersistedState = PersistedStateV6
 
 export function defaultState(): PersistedState {
   return {
@@ -904,10 +909,16 @@ export function sanitizeStateV4(
   }
 }
 
-export function sanitizeStateV5(raw: Record<string, unknown>): PersistedState {
+export function sanitizeStateV5(
+  raw: Record<string, unknown>,
+): PersistedStateV5 {
   return {
     ...sanitizeStateV4(raw),
-    version: SCHEMA_VERSION,
+    version: 5,
     routine: sanitizeRoutine(raw.routine),
   }
+}
+
+export function sanitizeStateV6(raw: Record<string, unknown>): PersistedState {
+  return { ...sanitizeStateV5(raw), version: SCHEMA_VERSION }
 }

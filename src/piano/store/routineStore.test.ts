@@ -143,6 +143,36 @@ describe('a session of the routine', () => {
     expect(state().session?.playedMs).toEqual([6 * MIN, 2 * MIN, 0])
   })
 
+  it('finishes from any thing, over its result', () => {
+    const { state, at, asked, saveMinutes } = setup()
+    state().start('normal')
+    state().played(21 * MIN)
+    asked()
+    state().finish()
+    expect(at()).toEqual(['easy', 'finished'])
+    expect(asked()).toEqual(['finish easy'])
+    expect(saveMinutes).toHaveBeenCalled()
+    state().next()
+    expect(at()).toBeNull()
+    expect(asked()).toEqual(['close easy'])
+  })
+
+  it('finishes with only the total where there is nothing to show', () => {
+    const waiting = setup({ goal: { kind: 'course' } })
+    waiting.state().start('normal')
+    waiting.state().next()
+    waiting.state().next()
+    waiting.asked()
+    waiting.state().finish()
+    expect(waiting.at()).toEqual(['course', 'finished', 'bare'])
+    expect(waiting.asked()).toEqual([]) // it was never opened
+
+    const none = setup({ results: [] })
+    none.state().start('normal')
+    none.state().finish()
+    expect(none.at()).toEqual(['easy', 'finished', 'bare'])
+  })
+
   it('leaves by End and Home, or by End with nothing played', () => {
     const { state, at } = setup()
     state().start('normal')

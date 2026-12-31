@@ -146,33 +146,45 @@ export function comboLabel(
   rootSpelling?: NoteSpelling,
   voicings: VoicingLibrary = BUILT_IN_VOICING_LIBRARY,
 ): string {
-  const { name, variant } = comboLabelParts(combo, rootSpelling, voicings)
-  return variant === null ? name : `${name} — ${variant}`
+  const { name, tags } = comboLabelParts(combo, rootSpelling, voicings)
+  if (tags.length === 0) return name
+  return `${name} — ${tags.map(({ label }) => label).join(' · ')}`
 }
 
+// What a label says after the name: a voicing, a shape or a hand, by its id.
+export interface ComboTag {
+  id: string
+  label: string
+}
+
+const handTag = (hand: Hand): ComboTag => ({ id: hand, label: handLabel(hand) })
+
 // The label's two halves, for displays that set them apart (the §7.3
-// upcoming preview stacks the variant under the name): the voicing or shape
-// is null where the label omits it.
+// upcoming preview stacks the tags under the name): a voicing or shape the
+// label omits has none.
 export function comboLabelParts(
   combo: Combo,
   rootSpelling?: NoteSpelling,
   voicings: VoicingLibrary = BUILT_IN_VOICING_LIBRARY,
-): { name: string; variant: string | null } {
+): { name: string; tags: readonly ComboTag[] } {
   if (isScaleCombo(combo)) {
-    const name = scaleDisplayName(scaleOf(combo))
-    const parts = [
-      combo.shapeId === 'up-1' ? null : getScaleShape(combo.shapeId).name,
-      combo.hand === null ? null : handLabel(combo.hand),
-    ].filter((part) => part !== null)
-    return { name, variant: parts.length === 0 ? null : parts.join(' · ') }
+    const { shapeId: id, hand } = combo
+    return {
+      name: scaleDisplayName(scaleOf(combo)),
+      tags: [
+        ...(id === 'up-1' ? [] : [{ id, label: getScaleShape(id).name }]),
+        ...(hand === null ? [] : [handTag(hand)]),
+      ],
+    }
   }
   const chord: Chord = { root: combo.root, type: getChordType(combo.typeId) }
   const name = chordDisplayName(chord, rootSpelling ?? spellRoot(combo.root))
-  const parts = [
-    combo.voicingId === 'any'
-      ? null
-      : (voicings.get(combo.voicingId)?.name ?? combo.voicingId),
-    combo.hand === undefined ? null : handLabel(combo.hand),
-  ].filter((part) => part !== null)
-  return { name, variant: parts.length === 0 ? null : parts.join(' · ') }
+  const { voicingId: id, hand } = combo
+  return {
+    name,
+    tags: [
+      ...(id === 'any' ? [] : [{ id, label: voicings.get(id)?.name ?? id }]),
+      ...(hand === undefined ? [] : [handTag(hand)]),
+    ],
+  }
 }
