@@ -133,11 +133,17 @@ function LoopEnd({
   }
 
   const isStart = end === 'start'
+  const reach = isStart ? [x - GRIP, x] : [x, x + GRIP]
+  const fingers = engraving.fingersNear(
+    isStart ? loop.from : loop.to,
+    ...(reach as [number, number]),
+  )
+  const under = Math.max(bottom, fingers?.bottom ?? 0)
   return (
     <>
       <span
         aria-hidden
-        style={{ left: x, top: top - 6, height: bottom - top + 12 }}
+        style={{ left: x, top: top - 6, height: under - top + 12 }}
         className="pointer-events-none absolute w-[3px] -translate-x-1/2 rounded-full bg-sky-700"
       />
       <span
@@ -152,7 +158,7 @@ function LoopEnd({
         style={{
           // Each on its own side, so that they never cover one another.
           left: Math.max(0, isStart ? x - GRIP : x),
-          top: bottom,
+          top: under,
           width: GRIP,
           // Or the page could be scrolled sideways.
           maxWidth: `calc(100% - ${x}px)`,

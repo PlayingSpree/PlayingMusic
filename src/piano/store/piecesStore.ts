@@ -16,15 +16,19 @@ import {
   atSpeed,
   barPasses,
   beatPasses,
+  besideNote,
   canClimb,
   CLEAN_PASSES,
   climb,
+  fingerNoteFor,
+  fingerNotes,
   fitLoop,
   fromBar,
   hasSlips,
   inBars,
   inLoop,
   isCut,
+  keepInPart,
   keyRange,
   leadIn,
   needsKeyboardSize,
@@ -40,14 +44,17 @@ import {
   stalledBar,
   startOf,
   timePiece,
+  withFinger,
   worstBars,
   writtenPasses,
   type BarMark,
   type BarPass,
   type BarRange,
   type Choices,
+  type Finger,
   type Hands,
   type InTimeOption,
+  type Kept,
   type KeyboardSize,
   type KeyRange,
   type Pace,
@@ -120,6 +127,12 @@ export interface OpenPiece {
   session: PieceSession | null
   // The bar map is up, with the bars to go on with; null is the whole piece.
   map: { next: BarRange | null } | null
+  // The note on the page whose finger number is being put in. Until that is null
+  // again nothing played counts.
+  ringed: WrittenNote | null
+  // How many finger numbers a new file has kept, said until playing starts.
+  // Null when it was all of them.
+  kept: Kept | null
 }
 
 export interface PiecesStoreState {
@@ -128,11 +141,13 @@ export interface PiecesStoreState {
   open: OpenPiece | null
   listening: boolean
   // Saves a file as a piece, in place of the one with its name if there is one.
-  // Returns its id, or null when the browser wouldn't take it.
+  // Returns its id, or null when the browser wouldn't take it. `before` is what
+  // the file it replaces has, to find the notes with a finger number by.
   add(
     name: string,
     bytes: Uint8Array<ArrayBuffer>,
     written: WrittenPiece,
+    before?: WrittenPiece | null,
   ): Promise<string | null>
   remove(id: string): Promise<void>
   // `worstFirst`, for the routine (§6.13), begins with what the map would
@@ -157,6 +172,13 @@ export interface PiecesStoreState {
   // Back to the first note of what the player picked, or of what they took from
   // the map.
   restart(): void
+  // Goes to a note of the page to put its finger number in, or with null back to
+  // playing.
+  ringNote(note: WrittenNote | null): void
+  // To the note after it in the same hand, or the one before.
+  moveRing(by: -1 | 1): void
+  // At the ringed note, then on to the next one. Null leaves it without any.
+  putFinger(finger: Finger | null): void
   // Stops playing for the bar map. False when nothing was played since the last
   // one, so there is nothing to show.
   end(): boolean
@@ -222,6 +244,8 @@ export function createPiecesStore({
   let played = false // anything since the piece was opened, or the last map
   let handsUp = false // since the map came up
   let deafUntil = -Infinity
+  let endedUnderRing = false // the pass was over when a note was ringed
+  const keptOf = new Map<string, Kept>() // by piece, until it is played
   let worstFirst = false // until the score is there to tell which those are
 
   return createStore<PiecesStoreState>()((set, get) => {
@@ -316,6 +340,7 @@ export function createPiecesStore({
     } = {}) => {
       const last = get().open?.session
       stopResting()
+      endedUnderRing = false
       follower = null
       pass = null
       const { open, keyboard } = get()
@@ -395,7 +420,8 @@ export function createPiecesStore({
       })
       if (pass !== null) return
       const lead = leadIn(part, range, hands)
-      if (after !== null && lead.length > 0 && hasKeyboard()) {
+      const waits = after !== null && open.ringed === null
+      if (waits && lead.length > 0 && hasKeyboard()) {
         const at = startOf(written, fromBar(bars, first))
         accompany(atSpeed(pieceSound(lead, written, at), speed, after))
       }
@@ -416,6 +442,13 @@ export function createPiecesStore({
       // rests in.
       const reached = isBeat(follow) ? follow.entered >= 0 : position > 0
       return reached ? spots[position]?.bar : beganAt
+    }
+
+    const forgetKept = () => {
+      const { open } = get()
+      if (open === null || open.kept === null) return
+      keptOf.delete(open.id)
+      patchOpen({ kept: null })
     }
 
     const startCount = () => {
@@ -482,7 +515,7 @@ export function createPiecesStore({
       handsUp = held.size === 0
       const { open } = get()
       if (open === null || open.session === null) return
-      patchOpen({ map: { next: toGoOnWith(open) } })
+      patchOpen({ map: { next: toGoOnWith(open) }, ringed: null })
     }
 
     // Whether the map follows this pass, not another one. A loop the player
@@ -601,7 +634,8 @@ export function createPiecesStore({
       open: null,
       listening: false,
 
-      async add(name, bytes, { bars, parts }) {
+      async add(name, bytes, written, old = null) {
+        const { bars, parts } = written
         const id = pieceNamed(saved.state, name)?.id ?? newPieceId()
         try {
           await files.put(new Map([[id, bytes]]))
@@ -611,10 +645,23 @@ export function createPiecesStore({
         const found = { bars: bars.length, parts: parts.length }
         saved.update((state) => {
           const before = state.pieces.find((piece) => piece.id === id)
-          const piece: Piece =
-            before === undefined
-              ? { id, name, ...found, part: null, openedAt: today() }
-              : replacedPiece(before, found)
+          let piece: Piece
+          if (before === undefined) {
+            piece = { id, name, ...found, part: null, openedAt: today() }
+          } else {
+            piece = replacedPiece(before, found)
+            const { fingers, kept, of } = keepInPart(
+              before.fingers ?? [],
+              { written: old, part: before.part },
+              { written, part: piece.part },
+            )
+            piece = {
+              ...piece,
+              fingers: fingers.length > 0 ? fingers : undefined,
+            }
+            keptOf.delete(id)
+            if (kept < of) keptOf.set(id, { kept, of })
+          }
           return {
             ...state,
             pieces: [...state.pieces.filter((p) => p.id !== id), piece],
@@ -625,6 +672,7 @@ export function createPiecesStore({
       },
 
       async remove(id) {
+        keptOf.delete(id)
         saved.update((state) => ({
           ...state,
           pieces: state.pieces.filter((piece) => piece.id !== id),
@@ -653,6 +701,8 @@ export function createPiecesStore({
           climbed: null,
           session: null,
           map: null,
+          ringed: null,
+          kept: keptOf.get(id) ?? null,
         }
         speed = 1
         played = false
@@ -758,6 +808,53 @@ export function createPiecesStore({
 
       restart: () => startOver(),
 
+      ringNote(note) {
+        const { open } = get()
+        if (!open?.written || open.map !== null) return
+        if (note === null) {
+          if (open.ringed === null) return
+          patchOpen({ ringed: null })
+          // On to what follows the pass that was over.
+          if (endedUnderRing) passOver(0)
+          endedUnderRing = false
+          return
+        }
+        const ringed = fingerNoteFor(fingerNotes(partNotes(open)), note)
+        if (ringed === null) return
+        if (open.ringed === null) {
+          if (pass?.running) startOver(barPlaying())
+          else if (get().listening) quiet()
+          if (resting !== undefined) {
+            stopResting()
+            endedUnderRing = true
+          }
+        }
+        patchOpen({ ringed })
+      },
+
+      moveRing(by) {
+        const { open } = get()
+        if (!open?.ringed) return
+        const next = besideNote(fingerNotes(partNotes(open)), open.ringed, by)
+        if (next !== null) patchOpen({ ringed: next })
+      },
+
+      putFinger(finger) {
+        const { open } = get()
+        if (!open?.ringed || open.written === null) return
+        const { bars } = open.written
+        const before = saved.state.pieces.find(({ id }) => id === open.id)
+        const fingers = withFinger(
+          before?.fingers ?? [],
+          bars,
+          open.ringed,
+          finger,
+        )
+        change(open.id, { fingers: fingers.length > 0 ? fingers : undefined })
+        // One taken away is mostly to be put right.
+        if (finger !== null) get().moveRing(1)
+      },
+
       end() {
         if (!played || !get().open?.session) return false
         showMap()
@@ -816,6 +913,12 @@ export function createPiecesStore({
         if (!open) return
         const at = now()
 
+        if (open.ringed !== null) {
+          follower?.hold(next)
+          pass?.hold(next)
+          return
+        }
+        if (pressed.length > 0) forgetKept()
         if (open.map !== null) {
           // Any key, but not one still down from the playing before.
           if (next.size === 0) handsUp = true

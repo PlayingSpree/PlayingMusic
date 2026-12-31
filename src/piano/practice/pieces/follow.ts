@@ -35,6 +35,17 @@ export class PieceFollower {
     return this.follower.state
   }
 
+  // Keys that are no notes, as while something else is asked.
+  hold(held: ReadonlySet<number>): void {
+    for (const key of this.ignored) {
+      if (!held.has(key)) this.ignored.delete(key)
+    }
+    this.held = new Set(held)
+    this.follower.hold(
+      new Set([...held].filter((key) => !this.ignored.has(key))),
+    )
+  }
+
   onHeld(held: ReadonlySet<number>, now: number): FollowState {
     const spot = this.spots[this.state.position] ?? this.spots.at(-1)
     for (const key of this.ignored) {

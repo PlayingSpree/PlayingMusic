@@ -11,6 +11,11 @@ import {
   type BarRange,
   type Choices,
 } from '../practice/pieces/choices'
+import {
+  FINGERS,
+  tidyFingers,
+  type FingerNumber,
+} from '../practice/pieces/fingers'
 import { KEYBOARD_SIZES, type KeyboardSize } from '../practice/pieces/keyboards'
 import { CLEAN_PASSES, type BarMark } from '../practice/pieces/marks'
 import { parseJson, type KeyValueStore } from '../../shared/kv'
@@ -22,8 +27,9 @@ export const PIECES_STORAGE_KEY = 'playingmusic:pieces'
 // speed and options, and the bar marks came within 1, so a window from before
 // them saved the pieces back without them. sanitizePieces reads a 1 as it is.
 // 3 adds straightOn, off in an older save. 4 adds where in its bars a loop starts
-// and ends, which an older one leaves out for whole bars.
-export const PIECES_VERSION = 4
+// and ends, which an older one leaves out for whole bars. 5 adds the finger numbers,
+// of which an older one has none.
+export const PIECES_VERSION = 5
 
 export interface Piece {
   id: string
@@ -34,6 +40,7 @@ export interface Piece {
   openedAt: number // ms since the epoch: the last one is on top
   choices?: Choices // NEW_PIECE until something is picked
   marks?: readonly BarMark[] // of the bars played so far
+  fingers?: readonly FingerNumber[] // the player's own, beside the file's
 }
 
 export interface PiecesState {
@@ -106,6 +113,27 @@ function sanitizeMarks(value: unknown, bars: number): BarMark[] {
   return [...marks.values()].toSorted((a, b) => a.bar - b.bar)
 }
 
+const isKey = (value: unknown): value is number =>
+  isCount(value) && value <= 127
+
+function sanitizeFingers(value: unknown, bars: number): FingerNumber[] {
+  const items = Array.isArray(value) ? (value as unknown[]) : []
+  return tidyFingers(
+    items.flatMap((item) => {
+      if (typeof item !== 'object' || item === null) return []
+      const { bar, at, hand, midi, ...rest } = item as Partial<
+        Record<keyof FingerNumber, unknown>
+      >
+      const finger =
+        rest.finger === null ? null : FINGERS.find((f) => f === rest.finger)
+      if (!isCount(bar) || bar >= bars || !isKey(midi)) return []
+      if (at !== 0 && !isPlace(at)) return []
+      if (hand !== 'left' && hand !== 'right') return []
+      return finger === undefined ? [] : [{ bar, at, hand, midi, finger }]
+    }),
+  )
+}
+
 function sanitizePiece(value: unknown): Piece | null {
   if (typeof value !== 'object' || value === null) return null
   const { id, name, bars, parts, part, openedAt, ...rest } = value as Partial<
@@ -117,6 +145,7 @@ function sanitizePiece(value: unknown): Piece | null {
   const length = isCount(bars) ? bars : 0
   const choices = sanitizeChoices(rest.choices, length)
   const marks = sanitizeMarks(rest.marks, length)
+  const fingers = sanitizeFingers(rest.fingers, length)
   return {
     id,
     name,
@@ -126,6 +155,7 @@ function sanitizePiece(value: unknown): Piece | null {
     openedAt: isCount(openedAt) ? openedAt : 0,
     ...(choices && { choices }),
     ...(marks.length > 0 && { marks }),
+    ...(fingers.length > 0 && { fingers }),
   }
 }
 
@@ -174,7 +204,8 @@ export function pieceNamed(
 }
 
 // A new file for a piece already here: what was picked for it stays as long as
-// it still means the same, which the number of bars tells.
+// it still means the same, which the number of bars tells. The finger numbers go by
+// the notes instead (practice/pieces/fingers.ts).
 export function replacedPiece(
   piece: Piece,
   found: Pick<Piece, 'bars' | 'parts'>,

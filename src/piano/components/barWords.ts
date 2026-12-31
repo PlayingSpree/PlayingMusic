@@ -4,12 +4,17 @@ import {
   barBeats,
   barLength,
   barNumber,
+  handOf,
   isCut,
+  noteCount,
   type BarRange,
   type BarState,
+  type Kept,
   type MapBar,
   type WrittenBar,
+  type WrittenNote,
 } from '../practice/pieces'
+import { LETTERS, noteName, pitchClass } from '../theory'
 
 export const countOf = (map: readonly MapBar[], state: BarState): number =>
   map.filter((bar) => bar.state === state).length
@@ -83,3 +88,47 @@ export const barsNamed = (
   range: BarRange,
 ): string =>
   `${barNumber(bars, range.from) === barNumber(bars, range.to) ? 'bar' : 'bars'} ${barNumbers(bars, range)}`
+
+export function ordinal(count: number): string {
+  const teens = Math.floor(count / 10) % 10 === 1
+  const ending = teens ? undefined : { 1: 'st', 2: 'nd', 3: 'rd' }[count % 10]
+  return `${count}${ending ?? 'th'}`
+}
+
+const NATURALS = [0, 2, 4, 5, 7, 9, 11]
+
+// A written note by its own spelling, without its octave.
+function pitchNamed({ step, midi }: WrittenNote): string {
+  const letter = step % 7
+  const natural = NATURALS[letter] ?? 0
+  // From half an octave under to half an octave over: an 8va is written away
+  // from where it sounds.
+  const accidental = ((((midi - natural + 6) % 12) + 12) % 12) - 6
+  return noteName({
+    letter: LETTERS[letter] ?? 'C',
+    accidental,
+    pc: pitchClass(midi),
+  })
+}
+
+// "Bar 11, right hand · 3rd note · D".
+export function noteNamed(
+  among: readonly WrittenNote[],
+  bars: readonly WrittenBar[],
+  note: WrittenNote,
+  hands: boolean,
+): string {
+  const hand = hands ? `, ${handOf(note)} hand` : ''
+  const count = ordinal(noteCount(among, note))
+  return `Bar ${barNumber(bars, note.bar)}${hand} · ${count} note · ${pitchNamed(note)}`
+}
+
+// What a new file has done to the finger numbers.
+export function fingersKept({ kept, of }: Kept): string {
+  if (of === 1) return 'Your finger number is gone: its note has changed.'
+  if (kept === 0) {
+    return `None of your ${of} finger numbers kept. Their notes have changed.`
+  }
+  const others = of - kept === 1 ? 'The other note has' : 'The other notes have'
+  return `${kept} of your ${of} finger numbers kept. ${others} changed.`
+}

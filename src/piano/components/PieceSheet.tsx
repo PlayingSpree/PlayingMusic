@@ -5,11 +5,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
   type RefObject,
 } from 'react'
 import {
   barNumber,
   barsShown,
+  fingerNotes,
+  fingersToDraw,
   inBars,
   inLoop,
   isCut,
@@ -20,9 +23,11 @@ import {
   playsStaff,
   type BarMark,
   type BarRange,
+  type FingerNumber,
   type Hands,
   type PieceSpot,
   type ScoreContent,
+  type WrittenNote,
   type WrittenPiece,
 } from '../practice/pieces'
 import { spellInKey, spellSignatureTonic, staffStep } from '../theory'
@@ -42,6 +47,10 @@ const LEFT_OUT = 'piece-left-out'
 const BAND_PADDING = 9
 // How far the band reaches past the staves, or past a note beyond them.
 const BAND_REACH = 14
+// The same past a finger number.
+const FINGER_REACH = 5
+// How far from a note a tap is still meant for it: half a thumb's width.
+const TAP_REACH = 30
 // How far a bar can be tapped past its staves, which reaches ledger lines too.
 const BAR_REACH = 30
 const REDRAW_AFTER_MS = 150
@@ -60,9 +69,10 @@ const zoomFor = (width: number) => Math.min(1.5, Math.max(0.7, width / 850))
 // A piece's score with the player's progress laid over it (PIANO.md §6.9): the
 // blue band on what to play now, green on what has been, an ✕ where a wrong key
 // would be written. Over the bars, an ✕ on those slipped on, and a veil on those
-// outside a loop. While `onPickBar` is there they can be picked, and while
-// `onMoveLoop` is, the ends of the loop dragged. It scrolls `scroller` to keep the
-// band in sight.
+// outside a loop. While `onPickBar` is there they can be picked, while
+// `onMoveLoop` is, the ends of the loop dragged, and while `onTapNote` is, a note
+// tapped to put in its finger number, with an orange ring for as long as that
+// takes. It scrolls `scroller` to keep the band in sight.
 // Default-exported for React.lazy, since it brings the score library.
 export default function PieceSheet({
   content,
@@ -70,12 +80,15 @@ export default function PieceSheet({
   session,
   bars,
   marks,
+  fingers,
+  ringed,
   earlyLate,
   straightOn,
   playable,
   picked,
   onPickBar,
   onMoveLoop,
+  onTapNote,
   scroller,
   onDrawn,
   onFail,
@@ -85,12 +98,16 @@ export default function PieceSheet({
   session: PieceSession | null
   bars: BarRange
   marks: readonly BarMark[]
+  fingers: readonly FingerNumber[]
+  ringed: WrittenNote | null
   earlyLate: boolean // say which each note was
   straightOn: boolean // a loop in time has no count-in
   playable: boolean // without a keyboard there is no band to follow
   picked: number | null // the first of two bars
   onPickBar: ((bar: number) => void) | null
   onMoveLoop: ((loop: BarRange) => void) | null
+  // Null for a tap that is near none.
+  onTapNote: ((note: WrittenNote | null) => void) | null
   scroller: RefObject<HTMLElement | null>
   onDrawn: (written: WrittenPiece) => void
   onFail: () => void
@@ -143,16 +160,31 @@ export default function PieceSheet({
     }
   }, [])
 
+  // The ring moves on as its number is drawn, and which of the two notes keeps its
+  // place on the screen makes no difference.
+  const ring = useRef(ringed)
+  useLayoutEffect(() => {
+    ring.current = ringed
+  })
   useLayoutEffect(() => {
     if (engraving === null || width === 0) return
+    const view = scroller.current
+    const place = () => (ring.current && engraving.head(ring.current)?.top) ?? 0
+    const [scrolled, before] = [view?.scrollTop ?? 0, place()]
+    const { notes, bars } = engraving.written
+    const own = notes.filter((note) => part === null || note.part === part)
     try {
-      engraving.draw(part, zoomFor(width))
+      const toDraw = fingersToDraw(fingers, { notes: own, bars })
+      engraving.draw(part, zoomFor(width), toDraw)
     } catch {
       onFail()
       return
     }
+    // The page was empty for a moment, which takes it back to its top. And a
+    // number can make a line above taller.
+    if (view !== null) view.scrollTop = scrolled + place() - before
     setDrawing((n) => n + 1)
-  }, [engraving, part, width, onFail])
+  }, [engraving, part, width, fingers, scroller, onFail])
 
   const drawn = drawing > 0 ? engraving : null
   useEffect(() => {
@@ -215,6 +247,10 @@ export default function PieceSheet({
     for (const [element, out] of leftOut) {
       element.classList.toggle(LEFT_OUT, out)
     }
+    for (const note of drawn.written.notes) {
+      const out = !playsStaff(hands, note.staff)
+      drawn.fingerElement(note)?.classList.toggle(LEFT_OUT, out)
+    }
   }, [
     drawn,
     drawing,
@@ -232,8 +268,21 @@ export default function PieceSheet({
     spots,
   ])
 
+  const tap = (event: MouseEvent) => {
+    const { target, clientX, clientY } = event
+    const corner = host.current?.getBoundingClientRect()
+    if (onTapNote === null || drawn === null || !corner) return
+    // What lies over the score is no part of it.
+    const isOver = '[data-loop-end], [data-ahead], button'
+    if (target instanceof Element && target.closest(isOver)) return
+    const at = { x: clientX - corner.left, y: clientY - corner.top }
+    const { notes } = drawn.written
+    const among = notes.filter((note) => part === null || note.part === part)
+    onTapNote(drawn.noteNear(fingerNotes(among), at, TAP_REACH))
+  }
+
   return (
-    <div className="relative">
+    <div className="relative min-h-full" onClick={tap}>
       {playable &&
         drawn !== null &&
         session !== null &&
@@ -282,6 +331,15 @@ export default function PieceSheet({
           }
           own={hands !== 'both'}
           wrong={session.follow.wrong}
+          still={ringed !== null}
+          scroller={scroller}
+        />
+      )}
+      {drawn !== null && ringed !== null && (
+        <Ring
+          key={`ring ${drawing}`}
+          engraving={drawn}
+          note={ringed}
           scroller={scroller}
         />
       )}
@@ -404,15 +462,31 @@ function lineInSight(
     ({ bar, staff }) => bar === page && playsStaff(hands, staff),
   )
   const staves = note && engraving.staves(note, hands !== 'both')
+  const fingers = note && engraving.fingersOnLine(note, hands !== 'both')
+  const top = staves?.top ?? box.top
+  const bottom = staves?.bottom ?? box.bottom
   const most = view.scrollHeight - view.clientHeight
-  const wanted = (staves?.top ?? box.top) - view.clientHeight * LINE_AT
+  const wanted = scrollFor(top, fingers?.top, view)
   const scrolled = Math.max(0, Math.min(most, wanted))
   return {
-    top: (staves?.top ?? box.top) - BAR_REACH - scrolled,
-    bottom: (staves?.bottom ?? box.bottom) + BAR_REACH - scrolled,
+    top: Math.min(top - BAR_REACH, fingers?.top ?? Infinity) - scrolled,
+    bottom:
+      Math.max(bottom + BAR_REACH, fingers?.bottom ?? -Infinity) - scrolled,
     scrolled,
   }
 }
+
+// How far down the page goes for a line, given the tops of its staves and of its
+// finger numbers, which are to be seen as well.
+const scrollFor = (
+  staves: number,
+  fingers: number | undefined,
+  view: HTMLElement,
+): number =>
+  Math.min(
+    staves - view.clientHeight * LINE_AT,
+    (fingers ?? Infinity) - FINGER_REACH,
+  )
 
 function aheadOf(
   engraving: Engraving,
@@ -488,6 +562,7 @@ function heightOf(
     if (!pages.includes(note.bar) || !playsStaff(hands, note.staff)) continue
     const around: [Pick<Box, 'top' | 'bottom'> | null, number][] = [
       [engraving.head(note), stem],
+      [engraving.finger(note), 0],
       [engraving.staves(note, hands !== 'both'), edge],
     ]
     for (const [part, space] of around) {
@@ -703,6 +778,7 @@ function Band({
   fifths,
   own,
   wrong,
+  still,
   scroller,
 }: {
   engraving: Engraving
@@ -710,6 +786,7 @@ function Band({
   fifths: number // of its bar
   own: boolean // on its own staff only, with the other hand left out
   wrong: readonly number[]
+  still: boolean // the page isn't taken to it
   scroller: RefObject<HTMLElement | null>
 }) {
   const band = useRef<HTMLSpanElement>(null)
@@ -724,17 +801,29 @@ function Band({
   // moves with every note can't be read.
   const line = place?.staves.top
   const above = place === null ? 0 : place.top - place.staves.top
+  const fingersAbove = place?.fingers && place.fingers.top - place.staves.top
+  const wasStill = useRef(still)
   useEffect(() => {
     const box = scroller.current
     const element = band.current
     if (line === undefined || !box || !element) return
-    const top = element.getBoundingClientRect().top
-    const inside = top - above - box.getBoundingClientRect().top
-    box.scrollTo({
-      top: box.scrollTop + inside - box.clientHeight * LINE_AT,
-      behavior: 'smooth',
-    })
-  }, [line, above, scroller])
+    if (still) {
+      wasStill.current = true
+      return
+    }
+    const { top, bottom } = element.getBoundingClientRect()
+    const view = box.getBoundingClientRect()
+    const inSight = top >= view.top && bottom <= view.bottom
+    const stays = wasStill.current && inSight
+    wasStill.current = false
+    if (stays) return
+    const staves = box.scrollTop + top - above - view.top
+    const fingers =
+      fingersAbove === undefined || fingersAbove === null
+        ? undefined
+        : staves + fingersAbove
+    box.scrollTo({ top: scrollFor(staves, fingers, box), behavior: 'smooth' })
+  }, [line, above, fingersAbove, still, scroller])
 
   if (place === null) return null
   const { top, bottom, left, right } = place
@@ -771,17 +860,71 @@ function Band({
   )
 }
 
+// Around the note whose finger number is being put in. The page is taken to it
+// only where it is out of sight.
+function Ring({
+  engraving,
+  note,
+  scroller,
+}: {
+  engraving: Engraving
+  note: WrittenNote
+  scroller: RefObject<HTMLElement | null>
+}) {
+  const ring = useRef<HTMLSpanElement>(null)
+  const head = engraving.head(note)
+  useEffect(() => {
+    const box = scroller.current
+    const element = ring.current
+    if (!box || !element) return
+    const { top, bottom } = element.getBoundingClientRect()
+    const view = box.getBoundingClientRect()
+    if (top >= view.top && bottom <= view.bottom) return
+    const staves = engraving.staves(note)
+    if (staves === null) return
+    const inside = top - view.top - (head?.top ?? 0) + staves.top
+    box.scrollTo({
+      top: scrollFor(box.scrollTop + inside, undefined, box),
+      behavior: 'smooth',
+    })
+  }, [engraving, note, head?.top, scroller])
+  if (head === null) return null
+  const size = Math.max(engraving.step * 4.4, 20)
+  return (
+    <span
+      ref={ring}
+      aria-hidden
+      data-ring={note.midi}
+      style={{
+        left: (head.left + head.right) / 2,
+        top: (head.top + head.bottom) / 2,
+        width: size,
+        height: size,
+      }}
+      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-3 border-orange-500 bg-orange-400/20"
+    />
+  )
+}
+
 function placeOf(engraving: Engraving, spot: PieceSpot, own: boolean) {
   const heads = spot.notes.flatMap((note) => engraving.head(note) ?? [])
+  const fingers = spot.notes.flatMap((note) => engraving.finger(note) ?? [])
   const [first] = spot.notes
   const staves = first && engraving.staves(first, own)
   if (heads.length === 0 || !staves) return null
   return {
     staves,
+    fingers: engraving.fingersOnLine(first, own),
     left: Math.min(...heads.map((h) => h.left)) - BAND_PADDING,
     right: Math.max(...heads.map((h) => h.right)) + BAND_PADDING,
-    top: Math.min(staves.top, ...heads.map((h) => h.top)) - BAND_REACH,
-    bottom: Math.max(staves.bottom, ...heads.map((h) => h.bottom)) + BAND_REACH,
+    top: Math.min(
+      Math.min(staves.top, ...heads.map((h) => h.top)) - BAND_REACH,
+      ...fingers.map((f) => f.top - FINGER_REACH),
+    ),
+    bottom: Math.max(
+      Math.max(staves.bottom, ...heads.map((h) => h.bottom)) + BAND_REACH,
+      ...fingers.map((f) => f.bottom + FINGER_REACH),
+    ),
   }
 }
 

@@ -9,6 +9,16 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.33.0 — 2026-12-31 — Finger numbers
+
+- Pieces: **tap a note** on the score to put in its finger number (PIANO.md §6.9). Each one is saved at
+  once, and the next note of that hand is up. Nothing played counts until *Done*.
+- They are always shown, and larger than numbers from a file were so far. Yours takes the place of the file's, and ✕
+  hides that.
+- Replacing a piece's file keeps the numbers of every note that is still there, and says how many
+  are gone.
+- The saved pieces are version 5 (PIANO.md §8).
+
 ## 1.32.0 — 2026-12-31 — Loops from a pickup
 
 - Pieces: a loop can **start and end on a note** (PIANO.md §6.9). Tap its bars as before, then drag the

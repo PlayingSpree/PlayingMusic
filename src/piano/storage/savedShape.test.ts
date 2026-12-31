@@ -16,6 +16,7 @@ import {
   PIECES_VERSION,
   PiecesStorage,
   sanitizePieces,
+  type Piece,
   type PiecesState,
 } from './pieces'
 import {
@@ -188,6 +189,10 @@ const pieces: PiecesState = {
         stallWaits: true,
       },
       marks: [{ bar: 4, slips: 2, clean: 1 }],
+      fingers: [
+        { bar: 4, at: 0, hand: 'left', midi: 48, finger: 5 },
+        { bar: 4, at: 0.25, hand: 'right', midi: 72, finger: null },
+      ],
     },
   ],
 }
@@ -214,7 +219,7 @@ describe('the saved shapes', () => {
     expect(
       { version: PIECES_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 4, fields: PIECES_V4 })
+    ).toEqual({ version: 5, fields: PIECES_V5 })
   })
 })
 
@@ -240,9 +245,15 @@ describe('a save from 1.25.0, before the versions moved', () => {
     })
   })
 
-  it('loads with every field, as pieces v4', () => {
+  it('loads with every field, as pieces v5', () => {
     const older = { ...(roundTrip(pieces) as object), version: 1 }
     expect(sanitizePieces(older)).toEqual(pieces)
+  })
+
+  it('loads whole from 1.32.0, with no finger numbers', () => {
+    const [{ fingers: _, ...piece }] = pieces.pieces as [Piece]
+    const older = roundTrip({ ...pieces, version: 4, pieces: [piece] })
+    expect(sanitizePieces(older)).toEqual({ ...pieces, pieces: [piece] })
   })
 })
 
@@ -415,7 +426,7 @@ const PIANO_V6 = [
   'wrongNotes.0:maj.4>3.since',
   'wrongNotes.0:maj.4>3.times',
 ]
-const PIECES_V4 = [
+const PIECES_V5 = [
   'keyboard',
   'pieces[].bars',
   'pieces[].choices.bars.end',
@@ -430,6 +441,11 @@ const PIECES_V4 = [
   'pieces[].choices.speed',
   'pieces[].choices.stallWaits',
   'pieces[].choices.straightOn',
+  'pieces[].fingers[].at',
+  'pieces[].fingers[].bar',
+  'pieces[].fingers[].finger',
+  'pieces[].fingers[].hand',
+  'pieces[].fingers[].midi',
   'pieces[].id',
   'pieces[].marks[].bar',
   'pieces[].marks[].clean',

@@ -177,7 +177,7 @@ Reading (§6.8) has three of its own, and none of the above:
   plays next.
 - **Level** — how hard its pages are, 1 to 10.
 
-Pieces (§6.9) shares *spot*, and has four:
+Pieces (§6.9) shares *spot*, and has five:
 
 - **Piece** — music somebody wrote, added as a file and there to be played again. Never a
   *song*, which is a mode (§6.5).
@@ -187,6 +187,8 @@ Pieces (§6.9) shares *spot*, and has four:
   bar, whichever hand played it.
 - **Bar map** — every written bar of a piece, by whether it is clean, marked or not played
   yet.
+- **Finger number** — 1 to 5 at a note of the score, from its file or put in by the player.
+  *Fingering* is what a scale has (§3.6): the app's, and the same for everybody.
 
 And Course (§6.11) has four:
 
@@ -1712,6 +1714,32 @@ as in Reading. Bars not played yet are told apart from clean ones: half a piece 
 half a piece wrong. A bar left half way is no clean pass, and neither is one that a loop has only
 a part of: a slip there marks it, but it takes the whole bar to clear it.
 
+**Finger numbers** are put in by the player, at the notes of the score. A fingering for a hard bar is
+worked out at the piano, and has to be kept where it is read.
+
+- **Tapping a note** puts an orange ring on it, and the keyboard at the foot makes room for **1 to
+  5**, ✕, ◂ ▸ and *Done*, with the note's name over them. A number is saved at once and the ring goes
+  on to the **same hand's next note**, a chord's from the lowest up, so a run is a tap to a note. It passes
+  over grace notes and notes only tied over, and ✕ takes a number away.
+- **Nothing played counts while it is open**, since the fingering is being tried out. It stands *In
+  time* still in the same bar and stops *Listen*. Only *Done*, or a tap on an empty part of the page,
+  closes it, and the band is where it was. Choosing a loop, or *End*, does too.
+- There is no button for it and no hint. While a loop is picked a tap is for a bar.
+- It works without a keyboard connected.
+- The page stays where it is, though a number can make a line taller.
+- **They are always there**, in either pace, larger than the score library would have them, since they are read
+  from a piano bench. The numbers of a hand left out are grey as its notes are; the band, the ends
+  of a loop and the card with the bars to come make room for them. A bar that is repeated has them
+  once.
+- **Numbers in the file** are drawn too. The player's takes the place of the file's at the same note,
+  and ✕ hides that one; the file itself is never changed.
+- **They outlive the file.** Who writes their own scores exports them again and again, so a new file
+  of the same name keeps every number whose note is still there: the same pitch, in the same
+  hand, at the same place in its bar. The bars are lined up by their notes first, so one put in or taken out
+  loses nothing around it. What is lost is said at the foot until playing starts, and nothing is
+  when all are kept. The loop and the marks go by the number of bars, as above.
+- Which finger was used can't be told over MIDI, so nothing judges it, and the app suggests none.
+
 **The bar map** comes where other sessions have their Report: after the last bar, and on
 **End** if anything was played. It says how many bars are clean and gives no letter. And it
 suggests what to do next, which is the point of it: **a loop of the marked bars that sit
@@ -2520,7 +2548,7 @@ counts a new progression in).
   staff alone. In time a card low on the score says that any key starts, then counts in.
   Nothing of the file's title or composer is drawn, for the height they take.
   No device blocks it (§6.1): the score opens and *Listen* plays, and what playing needs
-  stands where the keyboard would.
+  stands where the keyboard would. A tapped note has its finger number put in there too, in place of either.
 
 **Show what I know** (§5.5) has a Stage of its own: it waits for the first note, then shows one
 name after another, each with a bar that runs out, and the ones got right gather under it. No
@@ -2930,7 +2958,8 @@ came after the first pieces, then pace and speed, then the options, all within v
 reads as a new piece's. Version 2 is that version 1 under a new number, for the same reason as
 schema v3, and version 3 (app version 1.29.0) adds *Loop without count-in*, off in an older
 save. Version 4 (app version 1.32.0) adds how far into its first and last bar a loop starts and
-ends; an older save has neither, which is whole bars. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+ends; an older save has neither, which is whole bars. Version 5 (app version 1.33.0) adds the finger numbers, by
+bar, place in it, hand and pitch, and those of the file that are hidden; an older save has none. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

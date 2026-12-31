@@ -160,6 +160,44 @@ describe('choices and marks', () => {
   })
 })
 
+describe('finger numbers', () => {
+  const read = (fingers: unknown) =>
+    sanitizePieces({ pieces: [{ ...piece('a', { bars: 4 }), fingers }] })
+      .pieces[0]?.fingers
+  const one = { bar: 3, at: 0.25, hand: 'right', midi: 60, finger: 2 }
+
+  it('are read back as written, a hidden one too', () => {
+    const hidden = { ...one, at: 0.5, finger: null }
+    expect(read([one, hidden])).toEqual([one, hidden])
+  })
+
+  it('are dropped where they make no sense, and there once', () => {
+    const junk = [
+      ...[null, 'x', {}, { ...one, bar: 4 }, { ...one, bar: -1 }],
+      ...[
+        { ...one, at: -1 },
+        { ...one, at: '0' },
+        { ...one, hand: 'both' },
+      ],
+      ...[
+        { ...one, midi: 128 },
+        { ...one, midi: 60.5 },
+      ],
+      ...[
+        { ...one, finger: 0 },
+        { ...one, finger: 6 },
+      ],
+      { bar: 0, at: 0, hand: 'left', midi: 40 },
+    ]
+    expect(read([...junk, one, { ...one, finger: 3 }])).toEqual([
+      { ...one, finger: 3 },
+    ])
+    for (const none of [undefined, 'x', {}, junk]) {
+      expect(read(none)).toBeUndefined()
+    }
+  })
+})
+
 describe('PiecesStorage', () => {
   it('has a key of its own, shared between windows', () => {
     const browser = fakeBrowser()

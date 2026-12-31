@@ -6,10 +6,16 @@ import {
   InstantaneousTempoExpression,
   MusicPartManagerIterator,
   OpenSheetMusicDisplay,
+  PlacementEnum,
   RhythmInstruction,
+  TechnicalInstruction,
+  TechnicalInstructionType,
   TempoType,
+  type GraphicalLabel,
+  type MusicSystem,
   type Note,
   type SourceMeasure,
+  type StaffLine,
   type VexFlowGraphicalNote,
 } from 'opensheetmusicdisplay'
 import {
@@ -18,6 +24,7 @@ import {
   printedNumbers,
   scoreText,
   tempoChanges,
+  type Finger,
   type ScoreContent,
   type WrittenBar,
   type WrittenNote,
@@ -28,6 +35,8 @@ import {
 // at full size.
 const UNIT = 10
 const MIDI_OFFSET = 12
+// The library's own 1.5 can't be read from a piano bench.
+const FINGER_SIZE = 2.2
 const LETTERS = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6] // by half tones above C
 
 export interface Box {
@@ -43,11 +52,22 @@ export interface BarBox extends Box {
   clear: number
 }
 
+// A finger number on the page, the file's or the player's.
+interface DrawnFinger {
+  label: GraphicalLabel
+  system: MusicSystem
+  staff: StaffLine
+  box: Box
+}
+
 export class Engraving {
   readonly written: WrittenPiece
   private readonly display: OpenSheetMusicDisplay
   private readonly host: HTMLElement
   private readonly sources: ReadonlyMap<WrittenNote, Note>
+  // The numbers the file has at a note, for when the player's are gone again.
+  private readonly fileFingers = new Map<Note, TechnicalInstruction[]>()
+  private fingers = new Map<Note, DrawnFinger>()
   private zoom = 1
 
   private constructor(host: HTMLElement, display: OpenSheetMusicDisplay) {
@@ -56,6 +76,10 @@ export class Engraving {
     const { written, sources } = read(display)
     this.written = written
     this.sources = sources
+    for (const note of sources.values()) {
+      const own = fingerings(note)
+      if (own.length > 0) this.fileFingers.set(note, own)
+    }
   }
 
   // Rejects what isn't MusicXML. Nothing in a file may make the browser fetch
@@ -81,12 +105,25 @@ export class Engraving {
     })
     // A repeated bar as its notes, which are what is played, rather than as a %.
     display.EngravingRules.RenderMeasureRepeats = false
+    display.EngravingRules.FingeringTextSize = FINGER_SIZE
     await display.load(withoutColors(await scoreText(content)))
     return new Engraving(host, display)
   }
 
-  // Draws to the host's width, or again after it changed.
-  draw(part: number | null, zoom: number): void {
+  // Draws to the host's width, or again after that or a finger number changed.
+  // `fingers` are those that aren't as in the file, null for none.
+  draw(
+    part: number | null,
+    zoom: number,
+    fingers: ReadonlyMap<WrittenNote, Finger | null>,
+  ): void {
+    for (const [written, note] of this.sources) {
+      const own = fingers.get(written)
+      this.setFingers(
+        note,
+        own === undefined ? this.fileFingers.get(note) : own,
+      )
+    }
     this.display.Sheet.Instruments.forEach((instrument, i) => {
       instrument.Visible = part === null || i === part
     })
@@ -94,6 +131,133 @@ export class Engraving {
     this.display.zoom = zoom
     this.display.updateGraphic()
     this.display.render()
+    this.fingers = this.drawnFingers()
+  }
+
+  private setFingers(
+    note: Note,
+    fingers: readonly TechnicalInstruction[] | Finger | null | undefined,
+  ): void {
+    const all = note.ParentVoiceEntry.TechnicalInstructions
+    const before = fingerings(note)
+    let next: readonly TechnicalInstruction[]
+    if (typeof fingers === 'number') {
+      const label = new TechnicalInstruction()
+      label.type = TechnicalInstructionType.Fingering
+      label.value = `${fingers}`
+      label.placement =
+        this.fileFingers.get(note)?.[0]?.placement ??
+        PlacementEnum.NotYetDefined
+      label.sourceNote = note
+      next = [label]
+    } else {
+      next = fingers ?? []
+    }
+    if (before.length === 0 && next.length === 0) return
+    const others = all.filter((each) => !before.includes(each))
+    all.splice(0, all.length, ...others, ...next)
+    // Nothing there is what it is without any, whatever its type says.
+    note.Fingering = next[0] as TechnicalInstruction
+  }
+
+  private drawnFingers(): Map<Note, DrawnFinger> {
+    const drawn = new Map<Note, DrawnFinger>()
+    const measures = this.display.GraphicSheet.MeasureList.flat()
+    for (const measure of measures) {
+      const system = measure?.ParentMusicSystem
+      const staff = measure?.ParentStaffLine
+      if (!system || !staff) continue
+      for (const label of measure.staffEntries.flatMap(
+        (entry) => entry.FingeringEntries,
+      )) {
+        const box = this.boxOf(label.SVGNode as Element | undefined)
+        if (box === null) continue
+        drawn.set(label.sourceNote, { label, system, staff, box })
+      }
+    }
+    return drawn
+  }
+
+  // An element, in pixels from the host's corner.
+  private boxOf(element: Element | undefined): Box | null {
+    if (element === undefined) return null
+    const corner = this.host.getBoundingClientRect()
+    const { left, right, top, bottom } = element.getBoundingClientRect()
+    return {
+      left: left - corner.left,
+      right: right - corner.left,
+      top: top - corner.top,
+      bottom: bottom - corner.top,
+    }
+  }
+
+  private fingerOf(note: WrittenNote): DrawnFinger | undefined {
+    const source = this.sources.get(note.page ?? note)
+    return source && this.fingers.get(source)
+  }
+
+  // Where a note's finger number is, null without one.
+  finger(note: WrittenNote): Box | null {
+    return this.fingerOf(note)?.box ?? null
+  }
+
+  fingerElement(note: WrittenNote): Element | undefined {
+    return this.fingerOf(note)?.label.SVGNode as Element | undefined
+  }
+
+  // How far up the finger numbers go on the line a note is on, and how far down;
+  // or only those of its own staff. Null without any.
+  fingersOnLine(
+    note: WrittenNote,
+    own: boolean,
+  ): { top: number; bottom: number } | null {
+    const measure =
+      this.drawn(note)?.parentVoiceEntry.parentStaffEntry.parentMeasure
+    return reachOf([...this.fingers.values()], ({ system, staff }) =>
+      own
+        ? staff === measure?.ParentStaffLine
+        : system === measure?.ParentMusicSystem,
+    )
+  }
+
+  // The same between two places across, on the line of a bar.
+  fingersNear(
+    bar: number,
+    left: number,
+    right: number,
+  ): { top: number; bottom: number } | null {
+    const system = this.display.GraphicSheet.MeasureList[bar]?.find(
+      (measure) => measure?.ParentStaffLine,
+    )?.ParentMusicSystem
+    return reachOf(
+      [...this.fingers.values()],
+      ({ box, ...each }) =>
+        each.system === system && box.right > left && box.left < right,
+    )
+  }
+
+  // The note nearest to a place, by its head or its finger number, out of those
+  // within `reach` pixels.
+  noteNear(
+    notes: readonly WrittenNote[],
+    { x, y }: { x: number; y: number },
+    reach: number,
+  ): WrittenNote | null {
+    let nearest: WrittenNote | null = null
+    let least = reach
+    for (const note of notes) {
+      for (const box of [this.head(note), this.finger(note)]) {
+        if (box === null) continue
+        const away = Math.hypot(
+          x - (box.left + box.right) / 2,
+          y - (box.top + box.bottom) / 2,
+        )
+        if (away > least) continue
+        least = away
+        nearest = note
+      }
+    }
+    return nearest
   }
 
   destroy(): void {
@@ -118,16 +282,7 @@ export class Engraving {
   head(note: WrittenNote): Box | null {
     const drawn = this.drawn(note)
     const heads = drawn?.getNoteheadSVGs() ?? []
-    const head = heads[drawn?.vfnoteIndex ?? 0] ?? heads[0]
-    if (head === undefined) return null
-    const corner = this.host.getBoundingClientRect()
-    const { left, right, top, bottom } = head.getBoundingClientRect()
-    return {
-      left: left - corner.left,
-      right: right - corner.left,
-      top: top - corner.top,
-      bottom: bottom - corner.top,
-    }
+    return this.boxOf(heads[drawn?.vfnoteIndex ?? 0] ?? heads[0])
   }
 
   // The staves the note is on, from the top line of the first to the bottom line
@@ -191,6 +346,24 @@ export class Engraving {
     return (UNIT * this.zoom) / 2
   }
 }
+
+const reachOf = (
+  fingers: readonly DrawnFinger[],
+  counts: (finger: DrawnFinger) => boolean,
+): { top: number; bottom: number } | null => {
+  const boxes = fingers.filter(counts).map(({ box }) => box)
+  if (boxes.length === 0) return null
+  return {
+    top: Math.min(...boxes.map(({ top }) => top)),
+    bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+  }
+}
+
+const fingerings = (note: Note): TechnicalInstruction[] =>
+  note.ParentVoiceEntry.TechnicalInstructions.filter(
+    ({ type, sourceNote }) =>
+      type === TechnicalInstructionType.Fingering && sourceNote === note,
+  )
 
 // The library draws a note in whatever color the file gives it, unchecked, and
 // `url(http://…)` is one the browser goes and fetches. The page's colors are the
@@ -280,6 +453,9 @@ function read(display: OpenSheetMusicDisplay): {
             const length = tie
               ? tie.Notes.reduce((sum, n) => sum + n.Length.RealValue, 0)
               : note.Length.RealValue
+            const finger = fingerings(note)
+              .map(({ value }) => value)
+              .join(' ')
             sources.set(
               {
                 bar,
@@ -307,6 +483,7 @@ function read(display: OpenSheetMusicDisplay): {
                     ? 'tremolo'
                     : null,
                 rolled: Boolean(voice.Arpeggio),
+                ...(finger !== '' && { finger }),
               },
               note,
             )

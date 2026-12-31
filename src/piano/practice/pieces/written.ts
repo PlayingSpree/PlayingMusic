@@ -22,6 +22,8 @@ export interface WrittenNote {
   // tremolo the note again.
   ornament: 'trill' | 'tremolo' | null
   rolled: boolean
+  // The finger number the file has at it, as it is written there.
+  finger?: string
   // Where repeats are played out (repeats.ts): the note on the page.
   page?: WrittenNote
 }

@@ -15,16 +15,20 @@ import {
   KEYBOARD_SIZES,
   likelyPiano,
   type BarMark,
+  type FingerNumber,
   type WrittenPiece,
 } from '../practice/pieces'
 import {
   barsOf,
+  hasHands,
   piecesStore,
   speedOf,
   usePieces,
   type OpenPiece,
 } from '../store/piecesStore'
+import { fingersKept, ordinal } from './barWords'
 import { CountNumber } from './CountNumber'
+import { FingerRow } from './FingerRow'
 import { keepTicking } from './keepTicking'
 import { loadPieceSheet } from './loadPiece'
 import { useMissingMidi } from './missingMidi'
@@ -38,8 +42,8 @@ const PieceSheet = lazy(() =>
 )
 
 const drawn = (written: WrittenPiece) => piecesStore.getState().drawn(written)
-const ORDINALS: Partial<Record<number, string>> = { 2: '2nd', 3: '3rd' }
 const NO_MARKS: readonly BarMark[] = []
+const NO_FINGERS: readonly FingerNumber[] = []
 const undrawable = () => piecesStore.getState().undrawable()
 
 // A piece on the Stage (PIANO.md §6.9): its score, and the keyboard at the foot.
@@ -54,6 +58,10 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   const marks = usePieces(
     (s) => s.pieces.find(({ id }) => id === s.open?.id)?.marks ?? NO_MARKS,
   )
+  const fingers = usePieces(
+    (s) => s.pieces.find(({ id }) => id === s.open?.id)?.fingers ?? NO_FINGERS,
+  )
+  const ringNote = usePieces((s) => s.ringNote)
   const pickBars = usePieces((s) => s.pickBars)
   const end = usePieces((s) => s.end)
   // Picking a loop on the score: null when not, else its first bar once tapped.
@@ -71,7 +79,10 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   })
 
   if (open === null) return null
-  const { session, written, content, problem, part, map } = open
+  const { session, written, content, problem, part, map, ringed } = open
+  // A question over the score comes first.
+  const isAsked =
+    open.asks === 'part' || (open.asks === 'keyboard' && missing === null)
   // The map came up first, and what it starts is a choice of bars itself.
   if (map !== null && picking !== null) setPicking(null)
   const spot = session?.spots[session.follow.position]
@@ -122,7 +133,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
               {times > 1 && (
                 <>
                   {' '}
-                  · {ORDINALS[times] ?? `${times}th`}
+                  · {ordinal(times)}
                   <span className="max-sm:sr-only"> time</span>
                 </>
               )}
@@ -154,7 +165,10 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
             open={open}
             playable={missing === null}
             picking={picking !== null}
-            onPicking={(on) => setPicking(on ? { first: null } : null)}
+            onPicking={(on) => {
+              ringNote(null)
+              setPicking(on ? { first: null } : null)
+            }}
           />
         )}
 
@@ -174,11 +188,18 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
                     session={session}
                     bars={bars}
                     marks={marks}
+                    fingers={fingers}
+                    ringed={ringed}
                     earlyLate={open.choices.earlyLate}
                     straightOn={open.choices.straightOn}
                     picked={picking?.first ?? null}
                     onPickBar={picking === null ? null : pickBar}
-                    onMoveLoop={picking === null && looping ? pickBars : null}
+                    onMoveLoop={
+                      picking === null && ringed === null && looping
+                        ? pickBars
+                        : null
+                    }
+                    onTapNote={picking === null && !isAsked ? ringNote : null}
                     playable={missing === null}
                     scroller={scroller}
                     onDrawn={drawn}
@@ -201,6 +222,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
           {missing === null &&
             picking === null &&
             map === null &&
+            ringed === null &&
             !listening &&
             session?.spots.length !== 0 &&
             session?.clock &&
@@ -232,6 +254,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
             )}
           {missing === null &&
             picking === null &&
+            ringed === null &&
             session?.spots.length === 0 && (
               <Over>
                 <b className="text-lg">
@@ -244,7 +267,20 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
         </div>
 
         <footer className="px-4 pb-3">
-          {missing !== null ? (
+          {open.kept !== null && (
+            <p role="status" className="pb-2 text-center text-[15px]">
+              {fingersKept(open.kept)}
+            </p>
+          )}
+          {ringed !== null && written !== null ? (
+            <FingerRow
+              written={written}
+              part={part}
+              hands={hasHands(open)}
+              ringed={ringed}
+              numbers={fingers}
+            />
+          ) : missing !== null ? (
             <div role="status" className="py-2 text-center">
               <b>{missing.title}</b>
               <p className="text-[15px] text-ink-muted">{missing.body}</p>

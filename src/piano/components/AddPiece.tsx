@@ -4,7 +4,7 @@ import { Card, RaisedButton } from '../../shared/ui/ui'
 import { pieceName, type WrittenPiece } from '../practice/pieces'
 import { pieceNamed, piecesStorage } from '../storage'
 import { piecesStore } from '../store/piecesStore'
-import { readPiece } from './readPiece'
+import { readPiece, readSavedPiece } from './readPiece'
 
 interface Found {
   name: string
@@ -34,7 +34,15 @@ export function AddPiece({
 
   const save = async ({ name, bytes, written }: Found) => {
     setAgain(null)
-    const id = await piecesStore.getState().add(name, bytes, written)
+    // Its notes have to be read before the new file takes its place.
+    const old = pieceNamed(piecesStorage.state, name)
+    let before = null
+    if (old?.fingers) {
+      setReading(true)
+      before = await readSavedPiece(old.id)
+      setReading(false)
+    }
+    const id = await piecesStore.getState().add(name, bytes, written, before)
     if (id === null) {
       setNotice(
         `“${name}” couldn’t be saved: this browser’s storage is full or turned off.`,

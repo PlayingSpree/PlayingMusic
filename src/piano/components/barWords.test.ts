@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest'
-import { barNumbers, barsNamed } from './barWords'
+import { fingerNotes } from '../practice/pieces'
+import { written } from '../practice/pieces/testing'
+import {
+  barNumbers,
+  barsNamed,
+  fingersKept,
+  noteNamed,
+  ordinal,
+} from './barWords'
 
 const bars = [1, 2, 2, 3].map((number, at) => ({
   at,
@@ -30,4 +38,39 @@ it('says in which beats a loop starts and ends', () => {
   expect(named(0, 0, 0.75)).toBe('1 beat 4')
   // And of the whole bars alone.
   expect(named(0, 3)).toBe('1–3')
+})
+
+it('names a note by its bar, hand, place and spelling', () => {
+  const flat = written({ at: 1.25, midi: 63, step: 30 })
+  const low = written({ at: 1.5, midi: 48, step: 21, staff: 1 })
+  // C flat, which is the B key of the octave below.
+  const odd = written({ at: 1.5, midi: 71, step: 35 })
+  const among = fingerNotes([
+    ...[written({ at: 1, midi: 60, step: 28 }), flat, low, odd],
+  ])
+  expect(noteNamed(among, bars, flat, true)).toBe(
+    'Bar 2, right hand · 2nd note · E♭',
+  )
+  expect(noteNamed(among, bars, low, true)).toBe(
+    'Bar 2, left hand · 1st note · C',
+  )
+  expect(noteNamed(among, bars, odd, false)).toBe('Bar 2 · 3rd note · C♭')
+})
+
+it('counts in ordinals', () => {
+  const all = [1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 112].map(ordinal)
+  expect(all.join(' ')).toBe(
+    '1st 2nd 3rd 4th 11th 12th 13th 21st 22nd 101st 112th',
+  )
+})
+
+it('says how many finger numbers a new file has kept', () => {
+  expect(fingersKept({ kept: 40, of: 42 })).toBe(
+    '40 of your 42 finger numbers kept. The other notes have changed.',
+  )
+  expect(fingersKept({ kept: 2, of: 3 })).toBe(
+    '2 of your 3 finger numbers kept. The other note has changed.',
+  )
+  expect(fingersKept({ kept: 0, of: 3 })).toMatch(/^None of your 3/)
+  expect(fingersKept({ kept: 0, of: 1 })).toMatch(/^Your finger number is gone/)
 })

@@ -212,3 +212,124 @@ describe('an open piece', () => {
     expect(state().listening).toBe(false)
   })
 })
+
+describe('finger numbers', () => {
+  const fingers = ({ saved }: ReturnType<typeof setup>) =>
+    saved.state.pieces[0]?.fingers
+  const ringed = ({ state }: ReturnType<typeof setup>) =>
+    state().open?.ringed?.midi
+
+  it('are saved at once, and the ring moves on', async () => {
+    const app = setup()
+    await app.open()
+    app.state().ringNote(TUNE.notes[0]!)
+    app.state().putFinger(1)
+    expect(fingers(app)).toEqual([
+      { bar: 0, at: 0, hand: 'right', midi: 60, finger: 1 },
+    ])
+    expect(ringed(app)).toBe(62)
+    app.state().putFinger(2)
+    app.state().moveRing(-1)
+    app.state().putFinger(3)
+    expect(fingers(app)?.map(({ finger }) => finger)).toEqual([1, 3])
+    // At the last note it stays.
+    app.state().putFinger(4)
+    expect(ringed(app)).toBe(64)
+    app.state().putFinger(null)
+    expect(ringed(app)).toBe(64)
+    expect(fingers(app)).toHaveLength(2)
+  })
+
+  it('leave no trace once all are gone', async () => {
+    const app = setup()
+    await app.open()
+    app.state().ringNote(TUNE.notes[2]!)
+    app.state().putFinger(1)
+    app.state().putFinger(null)
+    expect(fingers(app)).toBeUndefined()
+  })
+
+  it('let nothing played count until they are done', async () => {
+    const app = setup()
+    await app.open()
+    const at = () => app.state().open?.session?.follow
+    app.hold(60)
+    app.hold()
+    app.state().ringNote(TUNE.notes[0]!)
+    const before = at()
+    app.hold(61)
+    app.hold(62)
+    app.state().ringNote(null)
+    expect(at()).toEqual(before)
+    // Still down from before, so it is no note yet.
+    app.hold(62, 40)
+    expect(at()).toMatchObject({ position: 1, slips: 1 })
+    app.hold()
+    app.hold(62)
+    expect(at()).toMatchObject({ position: 2 })
+  })
+
+  it('hold back the map after the last note, but keep it', async () => {
+    const app = setup()
+    await app.open()
+    for (const key of [60, 62, 64]) {
+      app.hold(key)
+      app.hold()
+    }
+    app.state().ringNote(TUNE.notes[0]!)
+    vi.advanceTimersByTime(10_000)
+    expect(app.state().open).toMatchObject({ map: null, ringed: { midi: 60 } })
+    app.state().ringNote(null)
+    vi.advanceTimersByTime(10_000)
+    expect(app.state().open?.map).not.toBeNull()
+  })
+
+  it('stop the music, and End leaves them', async () => {
+    const app = setup()
+    await app.open()
+    app.hold(60)
+    app.hold()
+    app.state().listen()
+    app.state().ringNote(TUNE.notes[0]!)
+    expect(app.state().listening).toBe(false)
+    expect(app.state().end()).toBe(true)
+    expect(app.state().open?.ringed).toBeNull()
+  })
+
+  it('stay with a new file, and say what is lost until it is played', async () => {
+    const app = setup()
+    const id = await app.open()
+    app.state().ringNote(TUNE.notes[0]!)
+    for (const finger of [1, 2, 3] as const) app.state().putFinger(finger)
+    app.state().close()
+
+    // A bar ahead of it, and its second note another one.
+    const later = {
+      ...TUNE,
+      bars: [0, 1, 2].map((at) => ({ at, tempo: 60, fifths: 0 })),
+      notes: [50, 60, 61, 64].map((midi, i) =>
+        written({ at: [0, 1, 1.25, 2][i]!, midi }),
+      ),
+    }
+    await app.state().add('Tune', XML, later, TUNE)
+    expect(fingers(app)).toMatchObject([
+      { bar: 1, midi: 60, finger: 1 },
+      { bar: 2, midi: 64, finger: 3 },
+    ])
+    const kept = () => app.state().open?.kept
+    for (let i = 0; i < 2; i++) {
+      await app.state().openPiece(id)
+      app.state().drawn(later)
+      expect(kept()).toEqual({ kept: 2, of: 3 })
+    }
+    // Any key, though it be no note of the piece.
+    app.hold(100)
+    expect(kept()).toBeNull()
+
+    // Nothing to say when all of them stay.
+    await app.state().add('Tune', XML, later, later)
+    await app.state().openPiece(id)
+    expect(kept()).toBeNull()
+    expect(fingers(app)).toHaveLength(2)
+  })
+})

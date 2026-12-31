@@ -68,6 +68,11 @@ export class ScoreFollower {
     return this.current
   }
 
+  // What is down, without judging any of it: it counts once pressed again.
+  hold(held: ReadonlySet<number>): void {
+    this.held = new Set(held)
+  }
+
   onHeld(held: ReadonlySet<number>, now: number): FollowState {
     const pressed = [...held].filter((note) => !this.held.has(note))
     this.held = new Set(held)

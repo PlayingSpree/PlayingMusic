@@ -67,3 +67,34 @@ test('Pieces loops from a pickup note, its ends dragged on the score', async ({
   await play(page, SCALE.slice(3, 4), 100)
   await expect(page.getByText('bar 2 / 3')).toBeVisible()
 })
+
+test('Pieces keeps a finger number put in at a tapped note', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('radio', { name: 'Pieces' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: '＋ Add a piece' }).click()
+  await (await chooser).setFiles('e2e/files/scale.musicxml')
+  await expect(page.getByText('bar 1 / 3')).toBeVisible()
+
+  const numbers = page.locator('.osmd-fingering')
+  await expect(numbers).toHaveCount(0)
+  const head = await page.locator('.vf-notehead').nth(1).boundingBox()
+  if (head === null) throw new Error('no note')
+  await page.mouse.click(head.x + head.width / 2, head.y + head.height / 2)
+  await expect(page.getByText('Bar 1 · 2nd note · D')).toBeVisible()
+  await page.getByRole('button', { name: 'Finger 2' }).click()
+  await expect(page.getByText('Bar 1 · 3rd note · E')).toBeVisible()
+  await expect(numbers).toHaveText(['2'])
+
+  // Nothing played counts until it is closed.
+  for (const note of SCALE.slice(0, 5)) await play(page, [note], 50)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('bar 1 / 3')).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('radio', { name: 'Pieces' }).click()
+  await page.getByRole('button', { name: 'Continue ▶' }).click()
+  await expect(numbers).toHaveText(['2'])
+})

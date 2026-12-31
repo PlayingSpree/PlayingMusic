@@ -1,3 +1,4 @@
+import { pieceFiles } from '../storage'
 import {
   MAX_FILE_BYTES,
   readScoreFile,
@@ -42,5 +43,18 @@ export async function readPiece(file: File): Promise<PieceRead> {
       : refuse(`“${file.name}” has no notes in it.`)
   } catch {
     return refuse(unreadable)
+  }
+}
+
+// What a piece already here has on its page, or null when that can't be told any
+// more.
+export async function readSavedPiece(id: string): Promise<WrittenPiece | null> {
+  try {
+    const bytes = await pieceFiles.get(id)
+    const content = bytes && readScoreFile(bytes)
+    if (!content) return null
+    return await (await loadEngraver()).inspectScore(content)
+  } catch {
+    return null
   }
 }

@@ -1326,3 +1326,28 @@ describe('Repeats', () => {
     expect(run.slips()).toEqual({ 0: 1, 1: 0, 2: 0, 3: 0 })
   })
 })
+
+describe('a note tapped for its finger number', () => {
+  it('stands still in the same bar, and no key starts it again', async () => {
+    const run = await right()
+    const zero = run.start(4000)
+    run.play(zero)
+    run.until(zero + 4500)
+    expect(run.clock()?.phase).toBe('playing')
+
+    run.state().ringNote(TUNE.notes[5]!)
+    expect(run.clock()).toEqual({ phase: 'ready', count: 0 })
+    const { spots, follow } = run.open().session!
+    expect(spots[follow.position]?.bar).toBe(1)
+    run.hold(69)
+    run.hold()
+    run.state().putFinger(3)
+    run.until(run.time() + 10_000)
+    expect(run.clock()?.phase).toBe('ready')
+    expect(run.slips()).toEqual({ 0: 0 })
+
+    run.state().ringNote(null)
+    run.hold(69)
+    expect(run.clock()?.phase).toBe('counting')
+  })
+})
