@@ -40,6 +40,8 @@ export interface WrittenBar {
   meter?: { beats: number; unit: number; groups?: readonly number[] }
   // Where repeats are played out: how far into its meter the bar begins.
   upbeat?: number
+  // The notes and rests in it with a fermata, in any part, as long as written.
+  fermatas?: readonly { at: number; length: number }[]
   fifths: number // the key signature: sharps, or flats below 0
   // As printed, where the file counts its bars in a way of its own: a pickup is
   // often bar 0.

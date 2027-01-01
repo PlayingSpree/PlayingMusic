@@ -117,6 +117,14 @@ export function PieceChoices({
           </Choice>
         </Group>
       )}
+      <Group label="On the score">
+        <Choice
+          picked={open.choices.trouble}
+          onPick={() => pickOption('trouble', !open.choices.trouble)}
+        >
+          Trouble notes
+        </Choice>
+      </Group>
       {playable && pace === 'time' && (
         <Stepper
           label="speed"

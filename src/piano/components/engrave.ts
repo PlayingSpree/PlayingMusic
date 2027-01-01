@@ -3,6 +3,7 @@
 // and places on the page in pixels.
 
 import {
+  ArticulationEnum,
   InstantaneousTempoExpression,
   MusicPartManagerIterator,
   OpenSheetMusicDisplay,
@@ -422,6 +423,7 @@ function read(display: OpenSheetMusicDisplay): {
     const own = first && first.at - at < 1e-6 ? changes.shift() : undefined
     const starts = own?.tempo ?? tempo
     tempo = changes.at(-1)?.tempo ?? starts
+    const fermatas = fermatasOf(measure)
     return {
       at,
       tempo: starts,
@@ -434,6 +436,7 @@ function read(display: OpenSheetMusicDisplay): {
       }),
       length: measure.Duration.RealValue,
       ...(meter && { meter }),
+      ...(fermatas.length > 0 && { fermatas }),
       fifths,
       ...(numbers && { number: numbers[i] }),
     }
@@ -502,6 +505,31 @@ function read(display: OpenSheetMusicDisplay): {
     },
     sources,
   }
+}
+
+// What is held in a bar: notes, for as long as they are tied on, and rests.
+function fermatasOf(
+  measure: SourceMeasure,
+): NonNullable<WrittenBar['fermatas']>[number][] {
+  return measure.VerticalSourceStaffEntryContainers.flatMap((container) => {
+    const at = container.getAbsoluteTimestamp().RealValue
+    return container.StaffEntries.flatMap((entry) =>
+      (entry?.VoiceEntries ?? []).flatMap((voice) => {
+        const [note] = voice.Notes
+        const isHeld = voice.Articulations.some(
+          ({ articulationEnum: kind }) =>
+            kind === ArticulationEnum.fermata ||
+            kind === ArticulationEnum.invertedfermata,
+        )
+        if (!isHeld || !note?.PrintObject || voice.IsGrace) return []
+        const tied = note.NoteTie?.Notes ?? [note]
+        const length = tied
+          .slice(Math.max(0, tied.indexOf(note)))
+          .reduce((sum, n) => sum + n.Length.RealValue, 0)
+        return [{ at, length }]
+      }),
+    )
+  })
 }
 
 // The library's playback knows repeats, endings, D.C. and D.S.

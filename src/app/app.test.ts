@@ -126,6 +126,7 @@ describe('backup', () => {
             speed: 75,
             repeats: true,
             climbs: true,
+            trouble: true,
             straightOn: true,
             earlyLate: true,
             stallWaits: true,

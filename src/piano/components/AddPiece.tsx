@@ -37,7 +37,7 @@ export function AddPiece({
     // Its notes have to be read before the new file takes its place.
     const old = pieceNamed(piecesStorage.state, name)
     let before = null
-    if (old?.fingers) {
+    if (old?.fingers || old?.trouble) {
       setReading(true)
       before = await readSavedPiece(old.id)
       setReading(false)

@@ -16,6 +16,7 @@ import {
   likelyPiano,
   type BarMark,
   type FingerNumber,
+  type TroubleNote,
   type WrittenPiece,
 } from '../practice/pieces'
 import {
@@ -44,6 +45,7 @@ const PieceSheet = lazy(() =>
 const drawn = (written: WrittenPiece) => piecesStore.getState().drawn(written)
 const NO_MARKS: readonly BarMark[] = []
 const NO_FINGERS: readonly FingerNumber[] = []
+const NO_TROUBLE: readonly TroubleNote[] = []
 const undrawable = () => piecesStore.getState().undrawable()
 
 // A piece on the Stage (PIANO.md §6.9): its score, and the keyboard at the foot.
@@ -60,6 +62,11 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
   )
   const fingers = usePieces(
     (s) => s.pieces.find(({ id }) => id === s.open?.id)?.fingers ?? NO_FINGERS,
+  )
+  const trouble = usePieces((s) =>
+    s.open?.choices.trouble
+      ? (s.pieces.find(({ id }) => id === s.open?.id)?.trouble ?? NO_TROUBLE)
+      : NO_TROUBLE,
   )
   const ringNote = usePieces((s) => s.ringNote)
   const pickBars = usePieces((s) => s.pickBars)
@@ -189,6 +196,7 @@ export function PieceStage({ onEnd }: { onEnd: () => void }) {
                     bars={bars}
                     marks={marks}
                     fingers={fingers}
+                    trouble={trouble}
                     ringed={ringed}
                     earlyLate={open.choices.earlyLate}
                     straightOn={open.choices.straightOn}

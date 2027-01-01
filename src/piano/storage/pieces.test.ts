@@ -248,3 +248,24 @@ describe('the list', () => {
     expect(newPieceId()).toMatch(/^[a-z0-9]+-[a-z0-9]+$/)
   })
 })
+
+describe('trouble notes', () => {
+  const read = (trouble: unknown) =>
+    sanitizePieces({ pieces: [{ ...piece('a', { bars: 4 }), trouble }] })
+      .pieces[0]?.trouble
+  const one = { bar: 3, at: 0.25, hand: 'right', midi: 60, slips: 4, clean: 1 }
+
+  it('are read back, but for those that make no sense', () => {
+    const junk = [
+      ...[
+        { ...one, slips: 0 },
+        { ...one, slips: 'x' },
+        { ...one, bar: 4 },
+      ],
+      null,
+    ]
+    expect(read([one, ...junk])).toEqual([one])
+    expect(read([{ ...one, clean: 3 }])).toEqual([{ ...one, clean: 0 }])
+    expect(read(junk)).toBeUndefined()
+  })
+})

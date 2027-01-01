@@ -21,12 +21,14 @@ import {
   onKeyboard,
   pageBar,
   playsStaff,
+  troubleToShow,
   type BarMark,
   type BarRange,
   type FingerNumber,
   type Hands,
   type PieceSpot,
   type ScoreContent,
+  type TroubleNote,
   type WrittenNote,
   type WrittenPiece,
 } from '../practice/pieces'
@@ -68,7 +70,8 @@ const zoomFor = (width: number) => Math.min(1.5, Math.max(0.7, width / 850))
 
 // A piece's score with the player's progress laid over it (PIANO.md §6.9): the
 // blue band on what to play now, green on what has been, an ✕ where a wrong key
-// would be written. Over the bars, an ✕ on those slipped on, and a veil on those
+// would be written. Behind the notes that go wrong often a red patch, if that is
+// asked for. Over the bars, an ✕ on those slipped on, and a veil on those
 // outside a loop. While `onPickBar` is there they can be picked, while
 // `onMoveLoop` is, the ends of the loop dragged, and while `onTapNote` is, a note
 // tapped to put in its finger number, with an orange ring for as long as that
@@ -81,6 +84,7 @@ export default function PieceSheet({
   bars,
   marks,
   fingers,
+  trouble,
   ringed,
   earlyLate,
   straightOn,
@@ -99,6 +103,7 @@ export default function PieceSheet({
   bars: BarRange
   marks: readonly BarMark[]
   fingers: readonly FingerNumber[]
+  trouble: readonly TroubleNote[] // to be shown
   ringed: WrittenNote | null
   earlyLate: boolean // say which each note was
   straightOn: boolean // a loop in time has no count-in
@@ -299,6 +304,16 @@ export default function PieceSheet({
           />
         )}
       <div ref={host} role="img" aria-label="The score" />
+      {drawn !== null && (
+        <Trouble
+          key={`trouble ${drawing}`}
+          engraving={drawn}
+          part={part}
+          hands={hands}
+          trouble={trouble}
+          now={playable ? (spot?.notes ?? []) : []}
+        />
+      )}
       {drawn !== null && (
         <Bars
           key={`bars ${drawing}`}
@@ -677,6 +692,53 @@ function Bars({
           />
         )}
       </Fragment>
+    )
+  })
+}
+
+// A patch on each note that goes wrong often, darker and larger on the worst. Under
+// the band it has an edge, as the blue takes the red out of it.
+function Trouble({
+  engraving,
+  part,
+  hands,
+  trouble,
+  now,
+}: {
+  engraving: Engraving
+  part: number | null
+  hands: Hands
+  trouble: readonly TroubleNote[]
+  now: readonly WrittenNote[] // what the band is on
+}) {
+  const { notes, bars } = engraving.written
+  const own = notes.filter(
+    (note) =>
+      (part === null || note.part === part) && playsStaff(hands, note.staff),
+  )
+  const atBand = new Set(now.map((note) => note.page ?? note))
+  return troubleToShow(trouble, { notes: own, bars }).map(({ note, worst }) => {
+    const head = engraving.head(note)
+    if (head === null) return null
+    const size = Math.max(engraving.step * (worst ? 6 : 5.2), worst ? 21 : 18)
+    return (
+      <span
+        key={`${note.staff} ${note.at} ${note.midi}`}
+        role="img"
+        aria-label={`${worst ? 'Goes wrong most' : 'Goes wrong often'}, in bar ${barNumber(bars, note.bar)}`}
+        data-trouble={worst ? 'worst' : 'often'}
+        style={{
+          left: (head.left + head.right) / 2,
+          top: (head.top + head.bottom) / 2,
+          width: size,
+          height: size,
+        }}
+        className={cx(
+          'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md mix-blend-multiply',
+          worst ? 'bg-rose-600/60' : 'bg-rose-500/30',
+          atBand.has(note) && 'border-2 border-rose-700',
+        )}
+      />
     )
   })
 }

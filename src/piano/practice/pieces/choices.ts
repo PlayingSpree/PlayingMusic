@@ -19,6 +19,7 @@ export interface Choices {
   bars: BarRange | null // a loop; null is the whole piece
   pace: Pace
   speed: number // in time, percent of the written tempo
+  trouble: boolean // the notes that go wrong often are shown
   repeats: boolean // played out, where the score has any; not in a loop
   // In time:
   climbs: boolean // a loop gets faster
@@ -29,6 +30,7 @@ export interface Choices {
 
 // Those that change nothing about what is being played.
 export type InTimeOption = 'climbs' | 'straightOn' | 'earlyLate' | 'stallWaits'
+export type PieceOption = InTimeOption | 'trouble'
 
 export const PACES = ['waits', 'time'] as const
 export type Pace = (typeof PACES)[number]
@@ -42,6 +44,7 @@ export const NEW_PIECE: Choices = {
   bars: null,
   pace: 'waits',
   speed: 60,
+  trouble: false,
   repeats: false,
   climbs: false,
   straightOn: false,

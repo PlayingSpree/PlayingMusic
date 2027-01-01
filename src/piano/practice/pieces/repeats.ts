@@ -83,6 +83,9 @@ export function playOut(
       ...(bar.tempos && {
         tempos: bar.tempos.map((change) => ({ ...change, at: change.at + by })),
       }),
+      ...(bar.fermatas && {
+        fermatas: bar.fermatas.map((each) => ({ ...each, at: each.at + by })),
+      }),
     })
     tempo = bar.tempos?.at(-1)?.tempo ?? tempo
     for (const note of inBar.get(page) ?? []) {

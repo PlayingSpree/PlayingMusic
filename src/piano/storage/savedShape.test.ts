@@ -182,6 +182,7 @@ const pieces: PiecesState = {
         bars: { from: 4, to: 5, start: 0.75, end: 0.5 },
         pace: 'time',
         speed: 75,
+        trouble: true,
         repeats: true,
         climbs: true,
         straightOn: true,
@@ -192,6 +193,9 @@ const pieces: PiecesState = {
       fingers: [
         { bar: 4, at: 0, hand: 'left', midi: 48, finger: 5 },
         { bar: 4, at: 0.25, hand: 'right', midi: 72, finger: null },
+      ],
+      trouble: [
+        { bar: 4, at: 0.25, hand: 'right', midi: 72, slips: 3, clean: 1 },
       ],
     },
   ],
@@ -219,7 +223,7 @@ describe('the saved shapes', () => {
     expect(
       { version: PIECES_VERSION, fields: fieldPaths(saved) },
       BUMP,
-    ).toEqual({ version: 5, fields: PIECES_V5 })
+    ).toEqual({ version: 6, fields: PIECES_V6 })
   })
 })
 
@@ -245,7 +249,7 @@ describe('a save from 1.25.0, before the versions moved', () => {
     })
   })
 
-  it('loads with every field, as pieces v5', () => {
+  it('loads with every field, as pieces v6', () => {
     const older = { ...(roundTrip(pieces) as object), version: 1 }
     expect(sanitizePieces(older)).toEqual(pieces)
   })
@@ -254,6 +258,19 @@ describe('a save from 1.25.0, before the versions moved', () => {
     const [{ fingers: _, ...piece }] = pieces.pieces as [Piece]
     const older = roundTrip({ ...pieces, version: 4, pieces: [piece] })
     expect(sanitizePieces(older)).toEqual({ ...pieces, pieces: [piece] })
+  })
+
+  it('loads whole from 1.33.0, with no trouble notes and the switch off', () => {
+    const [{ trouble: _, choices, ...piece }] = pieces.pieces as [Piece]
+    const { trouble: __, ...before } = choices!
+    const older = roundTrip({
+      ...{ ...pieces, version: 5 },
+      pieces: [{ ...piece, choices: before }],
+    })
+    expect(sanitizePieces(older)).toEqual({
+      ...pieces,
+      pieces: [{ ...piece, choices: { ...before, trouble: false } }],
+    })
   })
 })
 
@@ -426,7 +443,7 @@ const PIANO_V6 = [
   'wrongNotes.0:maj.4>3.since',
   'wrongNotes.0:maj.4>3.times',
 ]
-const PIECES_V5 = [
+const PIECES_V6 = [
   'keyboard',
   'pieces[].bars',
   'pieces[].choices.bars.end',
@@ -441,6 +458,7 @@ const PIECES_V5 = [
   'pieces[].choices.speed',
   'pieces[].choices.stallWaits',
   'pieces[].choices.straightOn',
+  'pieces[].choices.trouble',
   'pieces[].fingers[].at',
   'pieces[].fingers[].bar',
   'pieces[].fingers[].finger',
@@ -454,5 +472,11 @@ const PIECES_V5 = [
   'pieces[].openedAt',
   'pieces[].part',
   'pieces[].parts',
+  'pieces[].trouble[].at',
+  'pieces[].trouble[].bar',
+  'pieces[].trouble[].clean',
+  'pieces[].trouble[].hand',
+  'pieces[].trouble[].midi',
+  'pieces[].trouble[].slips',
   'version',
 ]

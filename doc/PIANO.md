@@ -177,7 +177,7 @@ Reading (§6.8) has three of its own, and none of the above:
   plays next.
 - **Level** — how hard its pages are, 1 to 10.
 
-Pieces (§6.9) shares *spot*, and has five:
+Pieces (§6.9) shares *spot*, and has six:
 
 - **Piece** — music somebody wrote, added as a file and there to be played again. Never a
   *song*, which is a mode (§6.5).
@@ -185,6 +185,8 @@ Pieces (§6.9) shares *spot*, and has five:
   only: a chord or scale that *passes* is something else (§5.1).
 - **Mark** — on a bar that went wrong, until it goes right three passes in a row. One to a
   bar, whichever hand played it.
+- **Trouble note** — a note of a piece that has gone wrong three times, until it goes right three
+  times in a row (§6.9).
 - **Bar map** — every written bar of a piece, by whether it is clean, marked or not played
   yet.
 - **Finger number** — 1 to 5 at a note of the score, from its file or put in by the player.
@@ -1641,6 +1643,17 @@ the beat instead of following the player.
   nothing and stands still, or a loop would click on in an empty room.
 - **A rolled chord is judged by its first note.** The rest have a second and a half, or until
   the next note.
+- **A fermata stops the beat until the player goes on.** How long to hold it is the one thing about it
+  the score leaves to them, and a beat running on would mark the bars after it for playing it right.
+  The clicks stop with the last note before it is over and the band goes to the next one, which
+  is on time whenever it comes, and the beat goes on from there.
+  - It may come before the hold is over as written, but not before what is held has been played. Any
+    other key is a slip, as elsewhere.
+  - Fermatas that sound together are one, over with the first of them. The left hand often has the
+    longer note, under a pickup that already goes on.
+  - Where the app has the next note, or a loop is over, nobody is there to end it, so it lasts
+    **twice as long** as written and the beat goes on by itself. *Listen* holds all of them so.
+  - One over a rest is held too. Where a rest comes after one, the next note still ends it.
 - **What is heard is the clock.** Clicks and the app's hand are set ahead on the audio clock,
   and a page that stops drawing for a moment doesn't stop them. Keys are compared with the
   sound coming out of the speaker, which may be a fifth of a second later over Bluetooth. A
@@ -1713,6 +1726,22 @@ be tied to a hand. Its count is of spots that went wrong, however many wrong key
 as in Reading. Bars not played yet are told apart from clean ones: half a piece played isn't
 half a piece wrong. A bar left half way is no clean pass, and neither is one that a loop has only
 a part of: a slip there marks it, but it takes the whole bar to clear it.
+
+**Trouble notes** is a switch beside the pace, for either one, off at first and remembered per piece. A
+bar's ✕ is the same after one slip as after ten and doesn't say where in the bar it was; this shows which
+notes go wrong **often**.
+
+- A note has a red patch behind it once it has gone wrong **three times**, darker and a little larger from
+  **six**. **Three times right in a row** clears it, as with a bar. One slip is no habit, and a page with
+  a patch for each would show nothing.
+- **What counts** is a note left out, and a wrong key for the written note nearest to it, which is a guess
+  but mostly the right one. It is one slip a pass, however many wrong keys it took. A note has one count,
+  whatever pace it was played at.
+- **It counts while it is off** too, so turning it on shows something at once. It touches neither the marks nor what the map
+  suggests.
+- The patches are only on the hand in play. Under the blue band they have an edge, since the
+  blue takes the red out of them.
+- A note is known as by a finger number (below), so its count goes along into a new file of the same name.
 
 **Finger numbers** are put in by the player, at the notes of the score. A fingering for a hard bar is
 worked out at the piano, and has to be kept where it is read.
@@ -2541,7 +2570,7 @@ counts a new progression in).
   the Report.
 
 - **Pieces' Stage** (§6.9) is the score, the bar it has got to, *Start over*, *Listen* and
-  **End**, one line with the hands, the bars and the pace to practice, in time with the speed
+  **End**, one line with the hands, the bars, the pace to practice and *Trouble notes*, in time with the speed
   and its options beside it, and the on-screen keyboard at the foot, as wide as the piece needs and never
   folded. The score scrolls itself, a line at a time, since a page that moves with every note
   can't be read. In a loop what is outside it is faded, and its ends have handles; with one hand the band is on its
@@ -2959,7 +2988,8 @@ reads as a new piece's. Version 2 is that version 1 under a new number, for the 
 schema v3, and version 3 (app version 1.29.0) adds *Loop without count-in*, off in an older
 save. Version 4 (app version 1.32.0) adds how far into its first and last bar a loop starts and
 ends; an older save has neither, which is whole bars. Version 5 (app version 1.33.0) adds the finger numbers, by
-bar, place in it, hand and pitch, and those of the file that are hidden; an older save has none. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
+bar, place in it, hand and pitch, and those of the file that are hidden; an older save has none. Version 6 (app version 1.34.0) adds the notes that have gone
+wrong, each with its slips and the times right since, and *Trouble notes*, off in an older save. The files are in IndexedDB (DESIGN.md §4). Playing one touches nothing here
 but the day's active minutes.
 
 **Backup and restore** are the whole app's (DESIGN.md §4), and what follows is why this

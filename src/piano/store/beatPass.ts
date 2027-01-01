@@ -5,7 +5,7 @@
 
 import { metronome } from '../audio/metronome'
 import { BeatFollower, CLOCK_GAP_MS, type BeatState } from '../practice/beat'
-import type { Click, TimedPiece } from '../practice/pieces'
+import type { Click, TimedHold, TimedPiece } from '../practice/pieces'
 import { OUT_OF_TIME_MS } from '../practice/tolerances'
 import type { PlayedNote } from '../../shared/audio/notePlayer'
 import { playNoteAt } from '../../shared/audio/playNotes'
@@ -31,6 +31,8 @@ export const beatSound: BeatSound = {
 const AHEAD_MS = 200
 // One this late is left out rather than heard off the beat.
 const TOO_LATE_MS = 60
+// Moments this close are one, worked out two ways.
+const SAME_MS = 0.01
 
 interface Cue {
   atMs: number
@@ -59,10 +61,16 @@ export class BeatPass {
   private seenAt = 0
   private cue = 0
   private tailCue = 0
+  private held: ReadonlySet<number>
+  // How many of the piece's holds the player has gone on from, and when the last of
+  // them was, in ms from the first bar.
+  private released = 0
+  private resumedAt = -Infinity
 
   constructor(timed: TimedPiece, sound: BeatSound, held: ReadonlySet<number>) {
     this.piece = timed
     this.sound = sound
+    this.held = new Set(held)
     this.follower = new BeatFollower(timed.spots, 0, held, {
       outOfTimeMs: OUT_OF_TIME_MS,
     })
@@ -98,12 +106,23 @@ export class BeatPass {
     return this.following?.timed ?? null
   }
 
+  // The hold to come, or the one being held.
+  private get hold(): TimedHold | null {
+    return this.timed.holds[this.released] ?? null
+  }
+
+  // A moment of the clock in ms from the first bar, which goes no further than a
+  // hold.
+  private since(now: number): number {
+    return Math.min(now - this.zero, this.hold?.atMs ?? Infinity)
+  }
+
   // Whether a key pressed now is none of this pass, though no frame has come to
   // say so.
   get isOver(): boolean {
     const now = this.now()
     if (now === null) return false
-    const at = now - this.zero
+    const at = this.since(now)
     return this.overAt(at, this.follower.onTime(at))
   }
 
@@ -137,6 +156,8 @@ export class BeatPass {
   }
 
   readonly wrongAt = (spot: number): boolean => this.follower.slippedAt(spot)
+  readonly wrongKeys = (spot: number): readonly number[] =>
+    this.follower.wrongAt(spot)
 
   // Begins, from now or, given the pass before, from its end. That one sets the
   // first sounds of this one ahead, but not where its last note could still have
@@ -154,14 +175,37 @@ export class BeatPass {
   }
 
   // Keys that are no notes: before the start, and the one that starts it.
-  hold(held: ReadonlySet<number>): void {
+  ignore(held: ReadonlySet<number>): void {
+    this.held = new Set(held)
     this.follower.onHeld(held, -Infinity)
   }
 
   // Null when the clock has been asleep, or its sound has stopped.
   onHeld(held: ReadonlySet<number>): BeatState | null {
     const now = this.now()
-    return now === null ? null : this.follower.onHeld(held, now - this.zero)
+    if (now === null) return null
+    const pressed = [...held].filter((key) => !this.held.has(key))
+    this.held = new Set(held)
+    this.goOn(pressed, now)
+    return this.follower.onHeld(held, this.since(now))
+  }
+
+  // The player ends a hold with the note that comes after it, however long that
+  // took them: this is its moment, and the beat goes on from here. It may come before
+  // the hold is over as written, but not before what is held has been played.
+  private goOn(pressed: readonly number[], now: number): void {
+    const { hold } = this
+    if (hold === null) return
+    const { spot, atMs, fromMs } = hold
+    const wanted = this.timed.spots[spot]?.notes ?? []
+    if (!pressed.some((key) => wanted.includes(key))) return
+    const at = now - this.zero
+    const isPlayed = at >= fromMs && this.follower.settled(spot - 1, at)
+    if (at < atMs && !isPlayed) return
+    this.zero = now - atMs
+    this.released++
+    this.resumedAt = atMs
+    this.set()
   }
 
   // `next` is the pass that follows this one, null if none does or it isn't known.
@@ -170,9 +214,10 @@ export class BeatPass {
     if (now === null) return null
     this.tickedAt = now
     this.seenAt = performance.now()
-    const at = now - this.zero
+    const at = this.since(now)
     // Whatever it is, the next pass has a sound right on the end of this one.
-    if (this.following === null && this.due(this.timed.endMs)) {
+    const goesOn = this.hold === null
+    if (this.following === null && goesOn && this.due(this.timed.endMs)) {
       const timed = next()
       const from = this.timed.endMs + (timed?.leadMs ?? 0)
       this.following = timed && { timed, cues: this.cuesOf(timed, from) }
@@ -204,15 +249,32 @@ export class BeatPass {
   }
 
   private set(): void {
-    this.cue = this.setFrom(this.cues, this.cue)
-    this.tailCue = this.setFrom(this.following?.cues ?? [], this.tailCue)
+    this.cue = this.setFrom(this.cues, this.cue, this.hold?.atMs)
+    if (this.following === null) return
+    const { timed, cues } = this.following
+    const [hold] = timed.holds
+    const from = this.timed.endMs + timed.leadMs
+    this.tailCue = this.setFrom(cues, this.tailCue, hold && from + hold.atMs)
   }
 
-  private setFrom(cues: readonly Cue[], from: number): number {
+  // Nothing from a hold on, `until`, can be set before the player has gone on.
+  private setFrom(
+    cues: readonly Cue[],
+    from: number,
+    until = Infinity,
+  ): number {
     const { clock, zero } = this
     let next = from
-    for (let cue = cues[next]; cue && this.due(cue.atMs); cue = cues[++next]) {
-      const at = zero + cue.atMs
+    for (
+      let cue = cues[next];
+      cue && cue.atMs < until - SAME_MS && this.due(cue.atMs);
+      cue = cues[++next]
+    ) {
+      // What comes with the note that ended a hold couldn't be known ahead. It is
+      // heard as soon as can be.
+      const resumes = Math.abs(cue.atMs - this.resumedAt) < SAME_MS
+      const soonest = resumes ? (clock?.soonest() ?? 0) : -Infinity
+      const at = Math.max(zero + cue.atMs, soonest)
       if (clock?.sounds && at > clock.soonest() - TOO_LATE_MS) cue.sound(at)
     }
     return next

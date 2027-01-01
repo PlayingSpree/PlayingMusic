@@ -98,3 +98,22 @@ test('Pieces keeps a finger number put in at a tapped note', async ({
   await page.getByRole('button', { name: 'Continue ▶' }).click()
   await expect(numbers).toHaveText(['2'])
 })
+
+test('Pieces shows the notes that go wrong often', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('radio', { name: 'Pieces' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: '＋ Add a piece' }).click()
+  await (await chooser).setFiles('e2e/files/scale.musicxml')
+  await expect(page.getByText('bar 1 / 3')).toBeVisible()
+
+  // The second note wrong, three times over.
+  for (let i = 0; i < 3; i++) {
+    for (const note of [60, 61, 62]) await play(page, [note], 100)
+    await page.getByRole('button', { name: 'Start over' }).click()
+  }
+  const patch = page.getByRole('img', { name: 'Goes wrong often, in bar 1' })
+  await expect(patch).toHaveCount(0)
+  await page.getByRole('button', { name: 'Trouble notes' }).click()
+  await expect(patch).toHaveCount(1)
+})

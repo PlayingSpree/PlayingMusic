@@ -1327,6 +1327,231 @@ describe('Repeats', () => {
   })
 })
 
+describe('a fermata', () => {
+  // Over the last note of bar 1, which both hands go on from together.
+  const HELD: WrittenPiece = {
+    ...TUNE,
+    bars: TUNE.bars.map((bar, i) =>
+      i === 1 ? { ...bar, fermatas: [{ at: 1.75, length: 0.25 }] } : bar,
+    ),
+  }
+  const held = async (
+    from = 0,
+    to = 3,
+    options: { straightOn?: boolean; hands?: 'left' | 'right' } = {},
+  ) => {
+    const run = await setup(HELD)
+    run.state().pickHands(options.hands ?? 'right')
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    if (to < 3) run.state().pickBars({ from, to })
+    if (options.straightOn) run.state().pickOption('straightOn', true)
+    const play = (zero: number, first: number, last: number) => {
+      for (let i = first; i <= last; i++) {
+        run.press(zero + (i - from * 4) * 1000, KEYS[i]!)
+      }
+    }
+    return { ...run, play }
+  }
+
+  it.each([
+    ['long after', 9000],
+    ['as written', 1000],
+    ['before it is over', 600],
+  ])('goes on with the next note, %s', async (_, after) => {
+    const { start, play, until, clicks, notes, slips, open, press } =
+      await held()
+    const zero = start(4000)
+    play(zero, 0, 7)
+    const resumed = zero + 7000 + after
+    until(resumed - 10)
+    // The band is on the next note once the held one is over as written.
+    expect(open().session?.follow.position).toBe(after <= 1000 ? 7 : 8)
+    // No beat through the hold, nor anything from after it.
+    expect(clicks.at(-1)?.at).toBe(zero + 7000)
+    expect(notes.at(-1)).toMatchObject({ midi: 50, at: zero + 7500 })
+    press(resumed, KEYS[8]!)
+    until(resumed + 950)
+    // What is written with it is heard as soon as the speaker can, and the beat is
+    // the player's.
+    expect(notes.at(-1)).toMatchObject({ midi: 45, at: resumed + LAG_MS })
+    expect(clicks.at(-1)?.at).toBe(resumed + 1000)
+    for (let i = 9; i < 16; i++) press(resumed + (i - 8) * 1000, KEYS[i]!)
+    until(resumed + 8100)
+    expect(slips()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 })
+  })
+
+  it('has a wrong key as a slip, and still waits', async () => {
+    const { start, play, press, until, slips } = await held()
+    const zero = start(4000)
+    play(zero, 0, 7)
+    press(zero + 12_000, 61)
+    press(zero + 15_000, KEYS[8]!)
+    press(zero + 16_000, KEYS[9]!)
+    until(zero + 16_500)
+    expect(slips()).toEqual({ 0: 0, 1: 0, 2: 1 })
+  })
+
+  it('is not ended by the next note while the held one isn’t played', async () => {
+    const { start, play, press, until, slips, open } = await held()
+    const zero = start(4000)
+    play(zero, 0, 6)
+    press(zero + 7100, KEYS[8]!)
+    press(zero + 7180, KEYS[7]!)
+    until(zero + 7700)
+    expect(open().session?.follow.position).toBe(7)
+    expect(slips()[1]).toBe(1)
+  })
+
+  it('goes on past a held note that never came', async () => {
+    const { start, play, press, until, slips, clicks } = await held()
+    const zero = start(4000)
+    play(zero, 0, 6)
+    press(zero + 11_000, KEYS[8]!)
+    until(zero + 11_900)
+    expect(clicks.at(-1)?.at).toBe(zero + 12_000)
+    expect(slips()).toMatchObject({ 1: 1 })
+  })
+
+  it('waits for who has left, without a sound', async () => {
+    const { start, play, until, clicks, open } = await held()
+    const zero = start(4000)
+    play(zero, 0, 7)
+    const before = clicks.length
+    until(zero + 600_000)
+    expect(clicks).toHaveLength(before)
+    expect(open().map).toBeNull()
+    expect(open().session?.follow.position).toBe(8)
+  })
+
+  it('lasts twice as long where the app goes on', async () => {
+    // The left hand is held, and the right one has the next note.
+    const piece = {
+      ...HELD,
+      notes: HELD.notes.filter(({ at, staff }) => staff === 0 || at !== 2),
+    }
+    const run = await setup(piece)
+    run.state().pickHands('left')
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    const zero = run.start(4000)
+    for (const [ms, key] of [
+      [0, 43],
+      [3500, 50],
+      [4000, 44],
+      [7500, 50],
+      [12_500, 50],
+      [13_000, 46],
+      [16_500, 50],
+    ] as const) {
+      run.press(zero + ms, key)
+    }
+    run.until(zero + 17_100)
+    expect(run.notes.find(({ midi }) => midi === KEYS[8])?.at).toBe(zero + 9000)
+    expect(run.slips()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 })
+  })
+
+  it.each([false, true])(
+    'waits in a loop too, each time round (without a count-in: %s)',
+    async (straightOn) => {
+      const { start, play, clicks, slips, press, until } = await held(1, 2, {
+        straightOn,
+      })
+      let zero = start(4000)
+      for (let pass = 0; pass < 3; pass++) {
+        play(zero, 4, 7)
+        const resumed = zero + 6000
+        for (let i = 8; i < 12; i++) {
+          press(resumed + (i - 8) * 1000, KEYS[i]!)
+        }
+        zero = resumed + 4000 + (straightOn ? 0 : 4000)
+      }
+      until(zero - 500)
+      expect(slips()).toEqual({ 1: 0, 2: 0 })
+      expect(clicks.filter(({ at }) => at > zero - 1000)).toEqual([])
+    },
+  )
+
+  it('at the end of a loop makes its last note longer', async () => {
+    const { start, play, until, clicks } = await held(1, 1)
+    const zero = start(4000)
+    play(zero, 4, 7)
+    until(zero + 5500)
+    expect(clicks.slice(-2).map(({ kind, at }) => [kind, at - zero])).toEqual([
+      ['beat', 3000],
+      ['bar', 5000],
+    ])
+  })
+})
+
+describe('trouble notes', () => {
+  const trouble = ({
+    saved,
+  }: Pick<Awaited<ReturnType<typeof setup>>, 'saved'>) =>
+    (saved.state.pieces[0]?.trouble ?? []).map(({ midi, slips, clean }) => [
+      midi,
+      slips,
+      clean,
+    ])
+
+  it('are the ones left out, and those a wrong key was for', async () => {
+    const run = await right()
+    const zero = run.start(4000)
+    run.press(zero, KEYS[0]!)
+    run.press(zero + 1000, 61) // for 62
+    run.press(zero + 3000, KEYS[3]!) // without 64
+    expect(trouble(run)).toEqual([
+      [62, 1, 0],
+      [64, 1, 0],
+    ])
+  })
+
+  it('add up in a loop, and clear after three times right', async () => {
+    const run = await right(0)
+    let zero = run.start(4000)
+    for (let i = 0; i < 3; i++, zero += 8000) run.play(zero, 1, [2])
+    run.until(zero - 3900)
+    expect(trouble(run)).toEqual([[64, 3, 0]])
+    for (let i = 0; i < 2; i++, zero += 8000) run.play(zero)
+    expect(trouble(run)).toEqual([[64, 3, 2]])
+    run.play(zero)
+    expect(trouble(run)).toEqual([])
+  })
+
+  it('aren’t those nobody was there for', async () => {
+    const run = await right()
+    const zero = run.start(4000)
+    run.play(zero)
+    run.until(zero + 16_500)
+    expect(trouble(run)).toEqual([])
+  })
+
+  it('from before a stall count once the player goes on', async () => {
+    const run = await right()
+    run.state().pickOption('stallWaits', true)
+    const zero = run.start(4000)
+    run.play(zero, 1, [2, 3])
+    run.until(zero + 8040)
+    expect(trouble(run)).toEqual([])
+    const again = run.backIn()
+    run.press(again, KEYS[4]!)
+    run.press(again + 1000, KEYS[5]!)
+    expect(trouble(run)).toEqual([
+      [64, 1, 0],
+      [65, 1, 0],
+    ])
+  })
+
+  it('are shown or not without stopping the music', async () => {
+    const run = await right()
+    const zero = run.start(4000)
+    run.play(zero)
+    run.state().pickOption('trouble', true)
+    expect(run.clock()?.phase).toBe('playing')
+    expect(run.saved.state.pieces[0]?.choices?.trouble).toBe(true)
+  })
+})
+
 describe('a note tapped for its finger number', () => {
   it('stands still in the same bar, and no key starts it again', async () => {
     const run = await right()

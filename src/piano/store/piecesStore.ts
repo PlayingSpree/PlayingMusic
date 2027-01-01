@@ -11,28 +11,34 @@ import type { PlayedNote } from '../../shared/audio/notePlayer'
 import { isBeat, READY, type BeatClock, type BeatState } from '../practice/beat'
 import { TOGETHER_MS, type FollowState } from '../practice/follow'
 import {
+  afterNotes,
   afterPass,
   appPart,
   atSpeed,
   barPasses,
+  beatNotePasses,
   beatPasses,
   besideNote,
   canClimb,
   CLEAN_PASSES,
   climb,
+  endOf,
   fingerNoteFor,
   fingerNotes,
   fitLoop,
   fromBar,
   hasSlips,
+  holdsIn,
   inBars,
   inLoop,
   isCut,
   keepInPart,
+  keepPlacesInPart,
   keyRange,
   leadIn,
   needsKeyboardSize,
   NEW_PIECE,
+  notePasses,
   pageBar,
   PieceFollower,
   pieceSound,
@@ -53,15 +59,17 @@ import {
   type Choices,
   type Finger,
   type Hands,
-  type InTimeOption,
   type Kept,
   type KeyboardSize,
   type KeyRange,
+  type NotePass,
   type Pace,
+  type PieceOption,
   type PieceSpot,
   type PlayedPiece,
   type ScoreContent,
   type TimedPiece,
+  type TroubleNote,
   type WrittenNote,
   type WrittenPiece,
 } from '../practice/pieces'
@@ -166,7 +174,7 @@ export interface PiecesStoreState {
   // At the same place on the page.
   pickRepeats(repeats: boolean): void
   // At once, without stopping anything.
-  pickOption(option: InTimeOption, on: boolean): void
+  pickOption(option: PieceOption, on: boolean): void
   // A loop, or null for the whole piece. Starts at its first note.
   pickBars(bars: BarRange | null): void
   // Back to the first note of what the player picked, or of what they took from
@@ -193,6 +201,13 @@ export interface PiecesStoreState {
   // Another window saved something (DESIGN.md §4).
   adoptSaved(): void
 }
+
+// What a pass did before the music stopped for the player.
+interface PassSoFar {
+  bars: readonly BarPass[]
+  notes: readonly NotePass[]
+}
+const NOTHING_YET: PassSoFar = { bars: [], notes: [] }
 
 export interface PiecesStoreDeps {
   saved?: Pick<PiecesStorage, 'state' | 'update'>
@@ -232,12 +247,13 @@ export function createPiecesStore({
   let beganAt = 0 // the bar this pass began in
   // The marks when this pass began, and the bars of it without any notes.
   let marksBefore: readonly BarMark[] = []
+  let troubleBefore: readonly TroubleNote[] = []
   let restBars: readonly number[] = []
   // Those the player has more to play in than the loop has of them.
   let cutBars: ReadonlySet<number> = new Set()
   // What this pass did before the music stopped for the player, once they have
   // played on.
-  let carried: readonly BarPass[] = []
+  let carried = NOTHING_YET
   let cleanRuns = 0 // clean passes in a row through a whole loop at this speed
   let wholeLoop = false // this pass is one, from its first bar
   let speed = 1
@@ -285,6 +301,9 @@ export function createPiecesStore({
 
     const marks = (id: string): readonly BarMark[] =>
       saved.state.pieces.find((piece) => piece.id === id)?.marks ?? []
+
+    const trouble = (id: string): readonly TroubleNote[] =>
+      saved.state.pieces.find((piece) => piece.id === id)?.trouble ?? []
 
     const stopResting = () => {
       clearTimeout(resting)
@@ -336,7 +355,7 @@ export function createPiecesStore({
       before?: BeatPass
       because?: PieceSession['because']
       // The same pass, with this much of it done.
-      goesOnFrom?: readonly BarPass[]
+      goesOnFrom?: PassSoFar
     } = {}) => {
       const last = get().open?.session
       stopResting()
@@ -381,8 +400,11 @@ export function createPiecesStore({
               .map(({ bar }) => bar)
           : [],
       )
-      if (goesOnFrom === undefined) marksBefore = marks(open.id)
-      carried = goesOnFrom ?? []
+      if (goesOnFrom === undefined) {
+        marksBefore = marks(open.id)
+        troubleBefore = trouble(open.id)
+      }
+      carried = goesOnFrom ?? NOTHING_YET
       const { pace } = open.choices
       let follow: FollowState | BeatState
       if (pace === 'time') {
@@ -462,6 +484,7 @@ export function createPiecesStore({
       wrong: pass?.wrongAt ?? (() => false),
       lastPlayed: pass?.lastPlayed ?? -1,
     })
+    const wrongKeys = (spot: number) => pass?.wrongKeys(spot) ?? []
 
     const mark = (
       session: PieceSession,
@@ -473,7 +496,7 @@ export function createPiecesStore({
       const here = !isBeat(follow)
         ? barPasses(session.spots, follow, restBars)
         : [
-            ...(pass?.touched ? carried : []),
+            ...(pass?.touched ? carried.bars : []),
             ...beatPasses(session.spots, follow, {
               ...playing(),
               over,
@@ -494,6 +517,24 @@ export function createPiecesStore({
       ].toSorted((a, b) => a.bar - b.bar)
       if (JSON.stringify(next) !== JSON.stringify(marks(open.id))) {
         change(open.id, { marks: next })
+      }
+
+      const played = !isBeat(follow)
+        ? notePasses(session.spots, follow)
+        : [
+            ...(pass?.touched ? carried.notes : []),
+            ...beatNotePasses(
+              session.spots,
+              follow,
+              { ...playing(), over },
+              wrongKeys,
+            ),
+          ]
+      const was = trouble(open.id)
+      const all = open.written?.bars ?? []
+      const notes = afterNotes(troubleBefore, played, all, was)
+      if (JSON.stringify(notes) !== JSON.stringify(was)) {
+        change(open.id, { trouble: notes.length > 0 ? notes : undefined })
       }
     }
 
@@ -608,13 +649,16 @@ export function createPiecesStore({
       }
       // Up to there they went on, so what they missed on the way counts.
       const until = session.spots.findIndex((spot) => spot.bar === bar) - 1
-      const done = beatPasses(session.spots, follow, {
-        ...playing(),
-        lastPlayed: until,
-        over: false,
+      const sofar = { ...playing(), lastPlayed: until, over: false }
+      const bars = beatPasses(session.spots, follow, {
+        ...sofar,
         resting: restBars,
       })
-      const goesOnFrom = [...carried, ...done]
+      const notes = beatNotePasses(session.spots, follow, sofar, wrongKeys)
+      const goesOnFrom = {
+        bars: [...carried.bars, ...bars],
+        notes: [...carried.notes, ...notes],
+      }
       quiet()
       cleanRuns = 0
       begin({ from: bar, because: 'stalled', goesOnFrom })
@@ -650,14 +694,18 @@ export function createPiecesStore({
             piece = { id, name, ...found, part: null, openedAt: today() }
           } else {
             piece = replacedPiece(before, found)
+            const from = { written: old, part: before.part }
+            const to = { written, part: piece.part }
             const { fingers, kept, of } = keepInPart(
               before.fingers ?? [],
-              { written: old, part: before.part },
-              { written, part: piece.part },
+              from,
+              to,
             )
+            const notes = keepPlacesInPart(before.trouble ?? [], from, to)
             piece = {
               ...piece,
               fingers: fingers.length > 0 ? fingers : undefined,
+              trouble: notes.length > 0 ? notes : undefined,
             }
             keptOf.delete(id)
             if (kept < of) keptOf.set(id, { kept, of })
@@ -885,11 +933,16 @@ export function createPiecesStore({
         }
         const piece = playedPiece(open)
         const bars = playedBars(open, piece)
-        const sound = pieceSound(
-          piece.notes.filter((note) => inLoop(note, bars, piece.bars)),
-          piece.bars,
-          startOf(piece.bars, bars),
+        const notes = piece.notes.filter((note) =>
+          inLoop(note, bars, piece.bars),
         )
+        const start = startOf(piece.bars, bars)
+        const starts = notes.flatMap(({ kind, at }) =>
+          kind === 'note' ? [at] : [],
+        )
+        const within = { start, end: endOf(piece.bars, bars) }
+        const holds = holdsIn(piece.bars, within, starts)
+        const sound = pieceSound(notes, piece.bars, start, holds)
         set({ listening: true })
         // On an iPhone this tap may be the first that lets sound out, and notes
         // played before that has happened are dropped.
@@ -915,7 +968,7 @@ export function createPiecesStore({
 
         if (open.ringed !== null) {
           follower?.hold(next)
-          pass?.hold(next)
+          pass?.ignore(next)
           return
         }
         if (pressed.length > 0) forgetKept()
@@ -940,7 +993,7 @@ export function createPiecesStore({
           if (!session || resting !== undefined) return
           if (!pass.running) {
             // The key that starts the count is no note of the piece.
-            pass.hold(next)
+            pass.ignore(next)
             if (pressed.length > 0) startCount()
             return
           }

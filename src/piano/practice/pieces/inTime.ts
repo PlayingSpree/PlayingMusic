@@ -6,6 +6,7 @@ import type { PlayedNote } from '../../../shared/audio/notePlayer'
 import type { BeatState, TimedNotes } from '../beat'
 import { LEAST_REACH_MS, ON_BEAT_MS, ROLL_MS } from '../tolerances'
 import type { BarRange } from './choices'
+import { holdsIn } from './holds'
 import { endOf, startOf } from './loop'
 import { silentBars, type Playing } from './marks'
 import {
@@ -26,6 +27,13 @@ export interface TimedClick {
   count: number
 }
 
+// Where the beat stops for a fermata until the player goes on.
+export interface TimedHold {
+  spot: number // with what
+  atMs: number // its moment, where the clock stands still
+  fromMs: number // from when on it may come: the last note before it
+}
+
 const SAME = 1e-6
 
 // All of it in ms from where it starts, so the count-in is negative.
@@ -38,6 +46,7 @@ export interface TimedPiece {
   leadMs: number // from the end of the pass before, or from the key that starts it
   clicks: readonly TimedClick[]
   sound: readonly PlayedNote[] // the app's part
+  holds: readonly TimedHold[]
   barEnds: ReadonlyMap<number, number>
   endMs: number
   // From when on a key is one of the next pass, if that follows without a
@@ -122,7 +131,24 @@ export function timePiece({
   const clock = pieceClock(bars)
   const start = startOf(bars, range)
   const end = endOf(bars, range)
-  const ms = (at: number) => (clock(at) - clock(start)) / speed
+  const holds = holdsIn(
+    bars,
+    { start, end },
+    [
+      ...spots.map(({ at }) => at),
+      ...app.filter(({ kind }) => kind === 'note').map(({ at }) => at),
+    ],
+    spots.map(({ at }) => at),
+  )
+  const held = pieceClock(bars, holds)
+  const ms = (at: number) => (held(at) - held(start)) / speed
+  // No beat goes through a hold. Where it waits, the player's note is the next one.
+  const isHeld = (at: number) =>
+    holds.some(({ from, at: over, next, waits }) =>
+      waits && next !== null
+        ? at > from + SAME && at < next + SAME
+        : at > from + SAME && at < over - SAME,
+    )
   const inBars = Array.from(
     { length: range.to - range.from + 1 },
     (_, i) => range.from + i,
@@ -173,6 +199,15 @@ export function timePiece({
       }
     }),
     ...timeLead(bars, range, speed, { countsIn, follows }),
+    holds: holds.flatMap(({ from, next, waits }) =>
+      waits && next !== null
+        ? {
+            spot: spots.findIndex(({ at }) => at > next - SAME),
+            atMs: ms(next),
+            fromMs: ms(from),
+          }
+        : [],
+    ),
     barEnds: new Map(
       inBars.map((bar) => [
         bar,
@@ -184,8 +219,9 @@ export function timePiece({
     clicks: inBars
       .flatMap((bar) => barBeats(bars, bar))
       .filter(({ at }) => at > start - SAME && at < end - SAME)
+      .filter(({ at }) => !isHeld(at))
       .map(({ at, click, count }) => ({ atMs: ms(at), click, count })),
-    sound: atSpeed(pieceSound(app, bars, start), speed).map((note) => ({
+    sound: atSpeed(pieceSound(app, bars, start, holds), speed).map((note) => ({
       ...note,
       durationMs: Math.min(note.durationMs, endMs - note.atMs),
     })),

@@ -9,6 +9,17 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.34.0 — 2027-01-01 — Fermatas and trouble notes
+
+- Pieces, in time: a **fermata** stops the beat until you play the next note, however long you hold it
+  (PIANO.md §6.9). Before, the beat ran on and marked the bars after it.
+- Where the app has the next note, or a loop is over, it lasts twice as long as written. So it does in
+  *Listen*.
+- Pieces: **Trouble notes**, a switch on the Stage, puts a red patch behind each note that has gone wrong
+  three times, darker from six. Three times right in a row clears it. Counting starts with this version,
+  with the switch on or off.
+- The saved pieces are version 6 (PIANO.md §8).
+
 ## 1.33.0 — 2026-12-31 — Finger numbers
 
 - Pieces: **tap a note** on the score to put in its finger number (PIANO.md §6.9). Each one is saved at

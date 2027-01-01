@@ -8,7 +8,7 @@ import {
   keepInPart,
   noteCount,
   shownFinger,
-  tidyFingers,
+  tidyPlaces,
   withFinger,
   type Finger,
   type FingerNumber,
@@ -146,7 +146,7 @@ describe('a number', () => {
 
   it('is there once, in the order of the page', () => {
     const [a, b] = everywhere(tune(60, 72)).slice(-2)
-    expect(tidyFingers([b!, a!, { ...b!, finger: 5 }])).toEqual([
+    expect(tidyPlaces([b!, a!, { ...b!, finger: 5 }])).toEqual([
       a,
       { ...b, finger: 5 },
     ])

@@ -2,6 +2,7 @@
 
 import type { PlayedNote } from '../../../shared/audio/notePlayer'
 import type { FollowState } from '../follow'
+import type { Hold } from './holds'
 import type { PieceSpot } from './spots'
 import type { WrittenBar, WrittenNote } from './written'
 
@@ -42,29 +43,50 @@ function stretches(bars: readonly WrittenBar[]): (at: number) => Stretch {
 }
 
 // When a moment of the page comes, in ms from the start, at the written tempo of
-// that place.
+// that place. What is held takes its time once more, but for the holds that wait for
+// the player: nobody knows how long those are.
 export function pieceClock(
   bars: readonly WrittenBar[],
+  holds: readonly Hold[] = [],
 ): (at: number) => number {
   const find = stretches(bars)
-  return (at) => {
+  const clock = (at: number) => {
     const from = find(at)
     return from.ms + (at - from.at) * from.whole
   }
+  const fixed = holds
+    .filter(({ waits }) => !waits)
+    .map(({ since, at }) => ({ at, more: clock(at) - clock(since) }))
+  return (at) =>
+    fixed.reduce(
+      (ms, hold) => (at > hold.at - SAME ? ms + hold.more : ms),
+      clock(at),
+    )
 }
 
 // How long a whole note lasts there, in ms.
 export const wholeNoteMs = (bars: readonly WrittenBar[], at: number): number =>
   stretches(bars)(at).whole
 
-// These notes, with the first at `from`. A trill is its plain note.
+// These notes, with the first at `from`. A trill is its plain note. Those held
+// through a fermata ring for twice as long, whoever it waits for.
 export function pieceSound(
   notes: readonly WrittenNote[],
   bars: readonly WrittenBar[],
   from = 0,
+  holds: readonly Hold[] = [],
 ): PlayedNote[] {
-  const clock = pieceClock(bars)
+  const clock = pieceClock(bars, holds)
+  const rings = pieceClock(
+    bars,
+    holds.map((hold) => ({ ...hold, waits: false })),
+  )
   const start = clock(from)
+  // A grace note goes with its note, which waits.
+  const waitsAt = (at: number) =>
+    holds.some(
+      ({ waits, next }) => waits && next !== null && Math.abs(next - at) < SAME,
+    )
   const graces = new Map<number, number>() // how many are still to come, by when
   for (const { kind, at } of notes) {
     if (kind === 'grace') graces.set(at, (graces.get(at) ?? 0) + 1)
@@ -74,7 +96,7 @@ export function pieceSound(
       const atMs = clock(at) - start
       if (kind === 'tied') return []
       if (kind === 'note') {
-        const durationMs = (clock(at + length) - start - atMs) * SOUNDING
+        const durationMs = (rings(at + length) - rings(at)) * SOUNDING
         return [{ midi, atMs, durationMs }]
       }
       const left = graces.get(at) ?? 1
@@ -82,7 +104,7 @@ export function pieceSound(
       return [
         {
           midi,
-          atMs: Math.max(0, atMs - left * GRACE_MS),
+          atMs: Math.max(0, atMs - (waitsAt(at) ? 0 : left * GRACE_MS)),
           durationMs: GRACE_MS,
         },
       ]

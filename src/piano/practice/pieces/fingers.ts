@@ -29,9 +29,10 @@ export const handOf = ({ staff }: WrittenNote): OneHand =>
 // worked out twice is the same one.
 const TICKS = 1024 * 3 * 5 * 7
 
-type Place = Omit<FingerNumber, 'finger'>
+// What a note is known by.
+export type Place = Omit<FingerNumber, 'finger'>
 
-const placeIn = (bars: Bars, note: WrittenNote): Place => ({
+export const placeIn = (bars: Bars, note: WrittenNote): Place => ({
   bar: note.bar,
   at: Math.max(0, note.at - (bars[note.bar]?.at ?? 0)),
   hand: handOf(note),
@@ -44,17 +45,17 @@ const inBarKey = ({ at, hand, midi }: Place): string =>
 export const fingerKey = (place: Place): string =>
   `${place.bar} ${inBarKey(place)}`
 
+// Each one once, in order. Of two the last counts.
+export function tidyPlaces<T extends Place>(places: readonly T[]): T[] {
+  const byKey = new Map(places.map((each) => [fingerKey(each), each]))
+  return [...byKey.values()].toSorted(inOrder)
+}
+
 const inOrder = (a: Place, b: Place) =>
   a.bar - b.bar ||
   a.at - b.at ||
   a.midi - b.midi ||
   a.hand.localeCompare(b.hand)
-
-// Each one once, in order.
-export function tidyFingers(numbers: Numbers): FingerNumber[] {
-  const byKey = new Map(numbers.map((each) => [fingerKey(each), each]))
-  return [...byKey.values()].toSorted(inOrder)
-}
 
 // The notes a number can be put at, each hand's in the order they are played and
 // a chord's from the bottom. A key written in two voices is one of them, the
@@ -135,7 +136,7 @@ export function withFinger(
   const key = fingerKey(place)
   const others = numbers.filter((each) => fingerKey(each) !== key)
   if (finger === null && !note.finger) return others
-  return tidyFingers([...others, { ...place, finger }])
+  return tidyPlaces([...others, { ...place, finger }])
 }
 
 // What to draw in place of the file's numbers, by note: the player's, or null
@@ -162,33 +163,44 @@ export interface Kept {
   of: number
 }
 
-type Page = Pick<WrittenPiece, 'notes' | 'bars'>
+export type Page = Pick<WrittenPiece, 'notes' | 'bars'>
 
-// The numbers whose notes are still there in a new file. `before` is the old one,
-// null when it can't be read any more: then its bars are taken to be where they
-// were.
+// Those whose notes are still there in a new file, where they are in it. `before` is
+// the old one, null when it can't be read any more: then its bars are taken to be
+// where they were.
+export function keepPlaces<T extends Place>(
+  places: readonly T[],
+  before: Page | null,
+  after: Page,
+): { place: T; note: WrittenNote }[] {
+  const now = notesByBar(after)
+  const goesTo =
+    before === null || places.length === 0
+      ? (bar: number) => bar
+      : lineUp(notesByBar(before), now)
+  return places.flatMap((each) => {
+    const bar = goesTo(each.bar)
+    const note = bar === null ? undefined : now[bar]?.get(inBarKey(each))
+    if (bar === null || note === undefined) return []
+    return [{ place: { ...each, bar }, note }]
+  })
+}
+
+// The numbers whose notes are still there in a new file.
 export function keepFingers(
   numbers: Numbers,
   before: Page | null,
   after: Page,
 ): { fingers: FingerNumber[] } & Kept {
-  const now = notesByBar(after)
-  const goesTo =
-    before === null || numbers.length === 0
-      ? (bar: number) => bar
-      : lineUp(notesByBar(before), now)
-  const fingers = numbers.flatMap((each) => {
-    const bar = goesTo(each.bar)
-    const note = bar === null ? undefined : now[bar]?.get(inBarKey(each))
-    if (bar === null || note === undefined) return []
-    // Nothing left to hide.
-    if (each.finger === null && !note.finger) return []
-    return [{ ...each, bar }]
-  })
+  const fingers = keepPlaces(numbers, before, after).flatMap(
+    ({ place, note }) =>
+      // Nothing left to hide.
+      place.finger === null && !note.finger ? [] : [place],
+  )
   const count = (all: Numbers) =>
     all.filter(({ finger }) => finger !== null).length
   return {
-    fingers: tidyFingers(fingers),
+    fingers: tidyPlaces(fingers),
     kept: count(fingers),
     of: count(numbers),
   }
@@ -242,13 +254,26 @@ function lineUp(
   return (bar) => places.get(bar) ?? null
 }
 
-// The same, whichever instrument of the new file is the piano: the one picked
-// before, or where that has to be asked again, the one that keeps the most.
-export function keepInPart(
-  numbers: Numbers,
-  before: { written: WrittenPiece | null; part: number | null },
-  after: { written: WrittenPiece; part: number | null },
-): ReturnType<typeof keepFingers> {
+// A file that replaces another, and the instrument that is the piano's in each, where
+// it is known.
+export interface OldFile {
+  written: WrittenPiece | null
+  part: number | null
+}
+export interface NewFile {
+  written: WrittenPiece
+  part: number | null
+}
+
+// Whichever instrument of the new file is the piano: the one picked before, or where
+// that has to be asked again, the one that keeps the most.
+function mostKept<T>(
+  before: OldFile,
+  after: NewFile,
+  none: T,
+  keep: (old: Page | null, now: Page) => T,
+  count: (kept: T) => number,
+): T {
   const pageOf = ({ notes, bars }: WrittenPiece, part: number): Page => ({
     notes: notes.filter((note) => note.part === part),
     bars,
@@ -257,11 +282,37 @@ export function keepInPart(
   const parts =
     after.part === null ? after.written.parts.map((_, i) => i) : [after.part]
   const [first, ...others] = parts.map((part) =>
-    keepFingers(numbers, old, pageOf(after.written, part)),
+    keep(old, pageOf(after.written, part)),
   )
-  const none = { fingers: [], kept: 0, of: 0 }
   return others.reduce(
-    (most, each) => (each.kept > most.kept ? each : most),
+    (most, each) => (count(each) > count(most) ? each : most),
     first ?? none,
   )
 }
+
+export const keepInPart = (
+  numbers: Numbers,
+  before: OldFile,
+  after: NewFile,
+): ReturnType<typeof keepFingers> =>
+  mostKept(
+    before,
+    after,
+    { fingers: [], kept: 0, of: 0 },
+    (old, now) => keepFingers(numbers, old, now),
+    ({ kept }) => kept,
+  )
+
+export const keepPlacesInPart = <T extends Place>(
+  places: readonly T[],
+  before: OldFile,
+  after: NewFile,
+): T[] =>
+  mostKept<T[]>(
+    before,
+    after,
+    [],
+    (old, now) =>
+      tidyPlaces(keepPlaces(places, old, now).map(({ place }) => place)),
+    (kept) => kept.length,
+  )

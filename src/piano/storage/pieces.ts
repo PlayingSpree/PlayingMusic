@@ -13,11 +13,13 @@ import {
 } from '../practice/pieces/choices'
 import {
   FINGERS,
-  tidyFingers,
+  tidyPlaces,
   type FingerNumber,
+  type Place,
 } from '../practice/pieces/fingers'
 import { KEYBOARD_SIZES, type KeyboardSize } from '../practice/pieces/keyboards'
 import { CLEAN_PASSES, type BarMark } from '../practice/pieces/marks'
+import type { TroubleNote } from '../practice/pieces/trouble'
 import { parseJson, type KeyValueStore } from '../../shared/kv'
 import { SavedState } from '../../shared/savedState'
 
@@ -28,8 +30,9 @@ export const PIECES_STORAGE_KEY = 'playingmusic:pieces'
 // them saved the pieces back without them. sanitizePieces reads a 1 as it is.
 // 3 adds straightOn, off in an older save. 4 adds where in its bars a loop starts
 // and ends, which an older one leaves out for whole bars. 5 adds the finger numbers,
-// of which an older one has none.
-export const PIECES_VERSION = 5
+// of which an older one has none. 6 adds the notes in trouble, and whether they are
+// shown: none, and off, in an older one.
+export const PIECES_VERSION = 6
 
 export interface Piece {
   id: string
@@ -41,6 +44,7 @@ export interface Piece {
   choices?: Choices // NEW_PIECE until something is picked
   marks?: readonly BarMark[] // of the bars played so far
   fingers?: readonly FingerNumber[] // the player's own, beside the file's
+  trouble?: readonly TroubleNote[] // the notes that have gone wrong
 }
 
 export interface PiecesState {
@@ -74,6 +78,7 @@ function sanitizeChoices(value: unknown, bars: number): Choices | null {
     bars: sanitizeRange(loop, bars),
     pace: PACES.find((each) => each === pace) ?? NEW_PIECE.pace,
     speed: isSpeed(speed) ? speed : NEW_PIECE.speed,
+    trouble: options.trouble === true,
     repeats: options.repeats === true,
     climbs: options.climbs === true,
     straightOn: options.straightOn === true,
@@ -116,23 +121,44 @@ function sanitizeMarks(value: unknown, bars: number): BarMark[] {
 const isKey = (value: unknown): value is number =>
   isCount(value) && value <= 127
 
-function sanitizeFingers(value: unknown, bars: number): FingerNumber[] {
+// What is saved about notes, each read by `read` but for which note it is.
+function sanitizePlaces<T extends object>(
+  value: unknown,
+  bars: number,
+  read: (item: Partial<Record<keyof T, unknown>>) => T | null,
+): (Place & T)[] {
   const items = Array.isArray(value) ? (value as unknown[]) : []
-  return tidyFingers(
+  return tidyPlaces(
     items.flatMap((item) => {
       if (typeof item !== 'object' || item === null) return []
-      const { bar, at, hand, midi, ...rest } = item as Partial<
-        Record<keyof FingerNumber, unknown>
+      const { bar, at, hand, midi } = item as Partial<
+        Record<keyof Place, unknown>
       >
-      const finger =
-        rest.finger === null ? null : FINGERS.find((f) => f === rest.finger)
+      const rest = read(item)
       if (!isCount(bar) || bar >= bars || !isKey(midi)) return []
       if (at !== 0 && !isPlace(at)) return []
       if (hand !== 'left' && hand !== 'right') return []
-      return finger === undefined ? [] : [{ bar, at, hand, midi, finger }]
+      return rest === null ? [] : [{ bar, at, hand, midi, ...rest }]
     }),
   )
 }
+
+const sanitizeFingers = (value: unknown, bars: number): FingerNumber[] =>
+  sanitizePlaces<Pick<FingerNumber, 'finger'>>(value, bars, (item) => {
+    const finger =
+      item.finger === null ? null : FINGERS.find((f) => f === item.finger)
+    return finger === undefined ? null : { finger }
+  })
+
+const sanitizeTrouble = (value: unknown, bars: number): TroubleNote[] =>
+  sanitizePlaces<Pick<TroubleNote, 'slips' | 'clean'>>(
+    value,
+    bars,
+    ({ slips, clean }) =>
+      isCount(slips) && slips > 0
+        ? { slips, clean: isCount(clean) && clean < CLEAN_PASSES ? clean : 0 }
+        : null,
+  )
 
 function sanitizePiece(value: unknown): Piece | null {
   if (typeof value !== 'object' || value === null) return null
@@ -146,6 +172,7 @@ function sanitizePiece(value: unknown): Piece | null {
   const choices = sanitizeChoices(rest.choices, length)
   const marks = sanitizeMarks(rest.marks, length)
   const fingers = sanitizeFingers(rest.fingers, length)
+  const trouble = sanitizeTrouble(rest.trouble, length)
   return {
     id,
     name,
@@ -156,6 +183,7 @@ function sanitizePiece(value: unknown): Piece | null {
     ...(choices && { choices }),
     ...(marks.length > 0 && { marks }),
     ...(fingers.length > 0 && { fingers }),
+    ...(trouble.length > 0 && { trouble }),
   }
 }
 
@@ -204,8 +232,8 @@ export function pieceNamed(
 }
 
 // A new file for a piece already here: what was picked for it stays as long as
-// it still means the same, which the number of bars tells. The finger numbers go by
-// the notes instead (practice/pieces/fingers.ts).
+// it still means the same, which the number of bars tells. What is saved about notes
+// goes by those instead (practice/pieces/fingers.ts).
 export function replacedPiece(
   piece: Piece,
   found: Pick<Piece, 'bars' | 'parts'>,

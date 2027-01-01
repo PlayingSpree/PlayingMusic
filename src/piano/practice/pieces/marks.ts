@@ -75,9 +75,19 @@ export function silentBars(
   return [...silent].flatMap(([bar, is]) => (is ? [bar] : []))
 }
 
-// The same of a pass in time, where a note that goes by is a slip too. But who
-// has stopped playing isn't missing anything: what went by since their last key
-// counts once they play on, or at the end if no whole bar went by without them.
+// Whether a note of a pass in time went by unplayed, and counts. Who has stopped
+// playing isn't missing anything: what went by since their last key counts once they
+// play on, or at the end if no whole bar went by without them.
+export function beatGone(
+  spots: readonly PieceSpot[],
+  follow: Pick<BeatState, 'missed'>,
+  { over, ...playing }: Playing & { over: boolean },
+): (spot: number) => boolean {
+  const stopped = !over || silentBars(spots, follow, playing).length > 0
+  return (i) => follow.missed.has(i) && (i <= playing.lastPlayed || !stopped)
+}
+
+// The same of a pass in time, where a note that goes by is a slip too.
 export function beatPasses(
   spots: readonly PieceSpot[],
   follow: Pick<BeatState, 'hit' | 'missed' | 'entered'>,
@@ -87,12 +97,13 @@ export function beatPasses(
     ...playing
   }: Playing & { over: boolean; resting?: readonly number[] },
 ): BarPass[] {
-  const { hit, missed, entered } = follow
+  const { hit, entered } = follow
   const { wrong, lastPlayed } = playing
   const stopped = !over || silentBars(spots, follow, playing).length > 0
+  const isGone = beatGone(spots, follow, { ...playing, over })
   const passes = new Map<number, BarPass>()
   spots.forEach(({ bar }, i) => {
-    const gone = missed.has(i) && (i <= lastPlayed || !stopped)
+    const gone = isGone(i)
     const slipped = gone || wrong(i)
     const { slips = 0, through = true } = passes.get(bar) ?? {}
     passes.set(bar, {

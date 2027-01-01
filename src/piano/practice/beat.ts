@@ -109,9 +109,24 @@ export class BeatFollower {
     return this.pressed
   }
 
-  // Whether a wrong key was played at a spot.
+  // The wrong keys played at a spot.
+  wrongAt(spot: number): readonly number[] {
+    return this.played[spot]?.wrong ?? []
+  }
+
   slippedAt(spot: number): boolean {
-    return (this.played[spot]?.wrong.length ?? 0) > 0
+    return this.wrongAt(spot).length > 0
+  }
+
+  // Whether a spot has all its keys, or takes no more. So does one that isn't there.
+  settled(spot: number, at: number): boolean {
+    const notes = this.spots[spot]
+    const played = this.played[spot]
+    if (notes === undefined || played === undefined) return true
+    return (
+      notes.notes.every((note) => played.off.has(note)) ||
+      at > this.closesAt(notes, spot)
+    )
   }
 
   private reachOf(spot: TimedNotes): number {
