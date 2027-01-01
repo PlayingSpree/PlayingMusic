@@ -96,7 +96,7 @@ describe('a note in time', () => {
 })
 
 describe('a loop without a count-in', () => {
-  const loop = (notes: Notes, from = 0) => {
+  const loop = (notes: Notes, from = 0, countsIn = false) => {
     const spots = pieceSpots(notes.map(written), RANGE)
     return timePiece({
       spots: spots.filter(({ bar }) => bar >= from),
@@ -105,6 +105,8 @@ describe('a loop without a count-in', () => {
       range: { from, to: 1 },
       speed: 1,
       around: { from: 0, spots },
+      countsIn,
+      follows: !countsIn,
     })
   }
 
@@ -119,6 +121,11 @@ describe('a loop without a count-in', () => {
     expect(timed.spots[0]?.reachMs).toBe(125)
     expect(timed.spots.at(-1)?.reachMs).toBe(125)
     expect(timed.overMs).toBe(7875)
+  })
+
+  it('gives its first note all its time when it is counted in', () => {
+    const notes = [...QUARTERS, { at: 2 - 1 / 16, midi: 74 }]
+    expect(loop(notes, 0, true).spots[0]?.reachMs).toBe(ON_BEAT_MS)
   })
 
   it('goes back to its first bar from a pass that began later', () => {

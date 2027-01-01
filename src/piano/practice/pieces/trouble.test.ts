@@ -8,6 +8,7 @@ import { written } from './testing'
 import {
   afterNotes,
   notePasses,
+  struckTies,
   TROUBLE_SLIPS,
   troubleToShow,
   WORST_SLIPS,
@@ -85,6 +86,21 @@ describe('the notes in trouble', () => {
     ).toMatchObject([{ midi: 74 }, { midi: 40 }])
   })
 
+  it('count once a pass for a key written in two voices', () => {
+    const twice = [NOTES[0]!, { ...NOTES[0]! }]
+    const passes = twice.map((note) => ({ note, slipped: true }))
+    expect(said(afterNotes([], passes, BARS))).toEqual([[72, 1, 0]])
+  })
+
+  it('count once a pass in a repeated bar, wrong both times', () => {
+    const piece = playOut({ notes: NOTES, bars: BARS }, [0, 0, 1])
+    const passes = piece.notes
+      .filter(({ midi }) => midi === 74)
+      .map((note) => ({ note, slipped: true }))
+    expect(passes).toHaveLength(2)
+    expect(said(afterNotes([], passes, BARS))).toEqual([[74, 1, 0]])
+  })
+
   it('are right in a repeated bar only if they were each time', () => {
     const piece = playOut({ notes: NOTES, bars: BARS }, [0, 0, 1])
     const twice = piece.notes.filter(({ midi }) => midi === 74)
@@ -122,6 +138,17 @@ describe('what is shown of them', () => {
     const note = NOTES[2]!
     expect(shown(3, [note, { ...note }])).toHaveLength(1)
     expect(shown(3, [{ ...note, kind: 'tied' }])).toEqual([])
+  })
+
+  it('has a tie over the start of a repeat, where that is struck', () => {
+    const tied = written({ at: 1, midi: 74, kind: 'tied' })
+    const notes = [written({ at: 0.5, midi: 74, length: 1 }), tied]
+    const page = { notes, bars: BARS }
+    const trouble = [{ ...at(3), bar: 1, at: 0 }]
+    const shownIn = (order: number[]) =>
+      troubleToShow(trouble, page, struckTies(playOut(page, order)))
+    expect(shownIn([0, 1, 1]).map(({ note }) => note)).toEqual([tied])
+    expect(shownIn([0, 1])).toEqual([])
   })
 })
 

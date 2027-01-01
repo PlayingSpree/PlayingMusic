@@ -415,7 +415,7 @@ export function createPiecesStore({
           : before === undefined || because !== null || !goesStraightOn(open)
         const follows = before !== undefined
         const timed = timePass(open, piece, first, { countsIn, follows })
-        pass = new BeatPass(timed, beat, held)
+        pass = new BeatPass(timed, beat, held, before)
         if (before !== undefined) pass.start(before)
         follow = pass.state
       } else {
@@ -483,6 +483,7 @@ export function createPiecesStore({
     const playing = () => ({
       wrong: pass?.wrongAt ?? (() => false),
       lastPlayed: pass?.lastPlayed ?? -1,
+      partBars: pass?.timed.partBars,
     })
     const wrongKeys = (spot: number) => pass?.wrongKeys(spot) ?? []
 
@@ -644,7 +645,8 @@ export function createPiecesStore({
     const stall = (session: PieceSession, follow: BeatState, bar: number) => {
       const countedIn = pass === null || pass.timed.countsIn
       if (pass?.touched !== true && countedIn) {
-        startOver(bar)
+        // From the pickup ahead of that bar, if there is one.
+        startOver(session.spots[0]?.bar)
         return
       }
       // Up to there they went on, so what they missed on the way counts.
@@ -870,12 +872,13 @@ export function createPiecesStore({
         const ringed = fingerNoteFor(fingerNotes(partNotes(open)), note)
         if (ringed === null) return
         if (open.ringed === null) {
-          if (pass?.running) startOver(barPlaying())
-          else if (get().listening) quiet()
           if (resting !== undefined) {
+            // The pass is over, and what follows it waits for Done.
             stopResting()
             endedUnderRing = true
-          }
+            pass = null
+          } else if (pass?.running) startOver(barPlaying())
+          else if (get().listening) quiet()
         }
         patchOpen({ ringed })
       },

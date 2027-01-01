@@ -64,6 +64,8 @@ export interface RoutineStoreState {
 
 // How a thing is played by its mode.
 export interface Player {
+  // False where it isn't there to play any more: another window removed it.
+  isThere?(): boolean
   // Ready for the first key, or running where that is how it begins.
   open(): void
   // Stops it. Whether its usual end is now on the screen.
@@ -114,6 +116,8 @@ export function playerOf(thing: Thing): Player {
     case 'piece': {
       const isOver = () => piecesStore.getState().open?.map != null
       return {
+        isThere: () =>
+          piecesStore.getState().pieces.some(({ id }) => id === thing.id),
         open: () =>
           void piecesStore.getState().openPiece(thing.id, { worstFirst: true }),
         finish: () => isOver() || piecesStore.getState().end(),
@@ -185,9 +189,19 @@ export function createRoutineStore({
       set({ record: saved.record })
     }
 
+    // On to the thing after this one, or to the total.
+    const passOver = (session: RoutineSession) => {
+      if (isLast(session)) set({ session: { ...session, ...TOTAL } })
+      else goTo(session, session.index + 1)
+    }
+
     const goTo = (session: RoutineSession, index: number) => {
       const next = { ...session, index, phase: 'playing' as const }
       const thing = thingOf(next)
+      if (player(thing).isThere?.() === false) {
+        passOver(next)
+        return
+      }
       // Course's music would start under hands that are still on the phone.
       if (thing.kind === 'course' && index > 0) {
         handsUp = held.size === 0
@@ -204,8 +218,7 @@ export function createRoutineStore({
 
     const goOn = (session: RoutineSession) => {
       close(session)
-      if (isLast(session)) set({ session: { ...session, ...TOTAL } })
-      else goTo(session, session.index + 1)
+      passOver(session)
     }
 
     const leave = () => {
@@ -301,6 +314,7 @@ export function createRoutineStore({
       again() {
         const { session } = get()
         if (session === null || session.phase === 'waiting') return
+        if (player(thingOf(session)).isThere?.() === false) return
         player(thingOf(session)).open()
         patch({ phase: 'playing' })
       },

@@ -29,7 +29,7 @@ export function ReadingStage({ onEnd }: { onEnd: () => void }) {
   const length = useReading(pagesToRead)
   const vanish = useReading((s) => s.vanish)
   const inRoutine = useReading((s) => s.inRoutine)
-  const unmarked = useReading((s) => s.unmarked) && session?.finding === false
+  const unmarked = session?.unmarked === true
   // A beat to keep, a last chord to wait for on a page that reads on, or a
   // graded one to see the hands come off.
   const ticking =

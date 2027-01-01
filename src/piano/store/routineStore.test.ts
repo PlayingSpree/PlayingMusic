@@ -12,6 +12,7 @@ const MIN = 60_000
 function setup({
   goal = { kind: 'piece', id: 'a' } as RoutineGoal,
   results = ['easy', 'course', 'piece'] as Thing['kind'][],
+  gone = [] as Thing['kind'][],
 } = {}) {
   const saved = new PersistedRoutine(new AppStorage(fakeBrowser().open()))
   saved.setGoal(goal)
@@ -29,6 +30,7 @@ function setup({
       pieces: [{ id: 'a', name: 'Waltz', bars: 4 }],
     }),
     player: ({ kind }) => ({
+      isThere: () => !gone.includes(kind),
       open: () => {
         over = false
         calls.push(`open ${kind}`)
@@ -211,6 +213,22 @@ describe('a session of the routine', () => {
     const { state, at } = setup({ goal: { kind: 'course' } })
     state().start('short')
     expect(at()).toEqual(['course', 'playing'])
+  })
+
+  it('passes over a piece another window removed meanwhile', () => {
+    const normal = setup({ gone: ['piece'] })
+    normal.state().start('normal')
+    normal.state().next()
+    normal.state().next()
+    expect(normal.at()).toEqual(['pick', 'playing'])
+    expect(normal.asked()).not.toContain('open piece')
+
+    // The last thing of a short one, so there is only the total.
+    const short = setup({ gone: ['piece'] })
+    short.state().start('short')
+    expect(short.at()).toEqual(['piece', 'finished', 'bare'])
+    short.state().next()
+    expect(short.at()).toBeNull()
   })
 
   it('passes over a thing that still waits', () => {

@@ -9,6 +9,28 @@ Before the merge each side had its own history:
 in PIANO.md, MELODIES.md and code comments below `src/piano` and `src/melodies` are
 those.
 
+## 1.35.0 — 2027-01-01 — Seventeen fixes from a bug hunt
+
+- **Pieces, in time**: a fermata on a note and another on the rest after it are ended by one key. The beat
+  never came back from them (PIANO.md §6.9).
+- A loop that begins with the piece's own **pickup bar**, or ends with a short bar, goes around in whole
+  bars, as one cut inside a bar does.
+- **Wait when I stall** no longer stops for a single missed note in a pickup or in the bar a loop is cut
+  in, and that note gets its mark. With *Loop without count-in* it sees a silent last bar.
+- *Loop without count-in*: the first note after a count-in has its full 0.2 s, and a last note that comes
+  late is one slip, not two.
+- A note tapped for its finger number right after the last bar no longer loses the bar map.
+- **Trouble notes**: a note counts once a pass, also in two voices or in a repeated bar. A note tied over the
+  start of a repeat gets its patch, and one past a smaller keyboard has none. Counts from before stay as they are.
+- A file's two finger numbers at one note are both grey with their hand left out.
+- **Reading, No marks**: a wrong key put right just before the last chord is one mistake, where the page
+  ended too early with two (PIANO.md §6.8). A page whose last two notes are the same ends by itself
+  with one of them left out. Switching No marks in another window leaves the page being played as it is.
+- **Practice routine**: the chords picked for Learn are still picked after it, and a goal piece removed in
+  another window is passed over (PIANO.md §6.13).
+- **Theory**: the same question no longer comes twice running around a new answer, and a reset in another
+  window no longer leaves a question without its right answer (PIANO.md §6.12).
+
 ## 1.34.0 — 2027-01-01 — Fermatas and trouble notes
 
 - Pieces, in time: a **fermata** stops the beat until you play the next note, however long you hold it

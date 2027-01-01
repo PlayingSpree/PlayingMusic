@@ -4,7 +4,7 @@ One web app for learning music. **Chords**, **Scales**, **Reading**, **Course** 
 **Pieces** are practiced on a MIDI keyboard; **Melodies** trains the ear and **Theory** quizzes,
 both by tapping on any phone. One daily goal and one streak count all of it.
 
-Spec version: **1.34.0** (2027-01-01). Revision history lives in
+Spec version: **1.35.0** (2027-01-01). Revision history lives in
 [CHANGELOG.md](CHANGELOG.md).
 
 This document covers what the whole app shares. Each side has its own spec:

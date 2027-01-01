@@ -67,19 +67,25 @@ export class BeatFollower {
   private readonly played: Played[]
   private held: ReadonlySet<number>
   private readonly outOfTimeMs: number
+  private late: readonly TimedNotes[]
   private now = -Infinity
   private pressed = -Infinity
 
   // `outOfTimeMs` is how far off a key is still taken for a note that never came:
-  // the mistake is that one's, not one of the spot it landed on.
+  // the mistake is that one's, not one of the spot it landed on. `late` are notes
+  // that never came before these, and have been counted already.
   constructor(
     spots: readonly TimedNotes[],
     beatMs: number,
     held: ReadonlySet<number> = new Set(),
-    { outOfTimeMs = 0 } = {},
+    {
+      outOfTimeMs = 0,
+      late = [],
+    }: { outOfTimeMs?: number; late?: readonly TimedNotes[] } = {},
   ) {
     this.spots = spots
     this.outOfTimeMs = outOfTimeMs
+    this.late = late
     this.reach = Math.max(MIN_REACH_MS, beatMs / 2)
     this.played = spots.map(() => ({ off: new Map(), wrong: [] }))
     this.held = new Set(held)
@@ -169,8 +175,25 @@ export class BeatFollower {
       this.spots[i]?.free?.has(note),
     )
     if (free) return
-    const wrong = this.played[this.meant(note, at, nearest) ?? nearest]?.wrong
+    const meant = this.meant(note, at, nearest)
+    const isBehind = meant !== null && (this.spots[meant]?.atMs ?? 0) <= at
+    if (!isBehind && this.wasLate(note, at)) return
+    const wrong = this.played[meant ?? nearest]?.wrong
     if (wrong !== undefined && !wrong.includes(note)) wrong.push(note)
+  }
+
+  // Whether it is one that never came before these, which takes it only once.
+  private wasLate(note: number, at: number): boolean {
+    const spot = this.late.find(
+      ({ atMs, rollEndsMs: end = atMs, notes }) =>
+        at - end <= this.outOfTimeMs && notes.includes(note),
+    )
+    if (spot === undefined) return false
+    const notes = spot.notes.filter((each) => each !== note)
+    this.late = this.late.map((each) =>
+      each === spot ? { ...spot, notes } : each,
+    )
+    return true
   }
 
   // The spot whose note this key was, played out of its time. One that went by

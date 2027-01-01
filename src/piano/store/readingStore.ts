@@ -77,6 +77,9 @@ export interface GradedPage {
 export interface ReadingSession {
   // Finding a level reads short pages and grades none of them.
   finding: boolean
+  // Nothing says what goes wrong until the grade. The page's own, since another
+  // window can change the choice while it is played.
+  unmarked: boolean
   page: ReadingPage
   spots: readonly Spot[]
   // How far the page is: at the player's own speed, or to a beat.
@@ -236,6 +239,7 @@ export function createReadingStore({
       silence()
       const spots = spotsOf(page.score)
       const toBeat = get().beat && !rest.finding
+      const unmarked = get().unmarked && !rest.finding
       const notes = spots.map((spot) => spot.notes.map(({ note }) => note.midi))
       follower = null
       beat = null
@@ -253,15 +257,15 @@ export function createReadingStore({
         )
         follow = beat.state
       } else {
-        follower =
-          get().unmarked && !rest.finding
-            ? new ReadOnFollower(notes, held)
-            : new ScoreFollower(notes, held)
+        follower = unmarked
+          ? new ReadOnFollower(notes, held)
+          : new ScoreFollower(notes, held)
         follow = follower.state
       }
       set({
         session: {
           ...rest,
+          unmarked,
           page,
           spots,
           follow,

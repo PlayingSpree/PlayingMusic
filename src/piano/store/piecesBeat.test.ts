@@ -6,6 +6,7 @@ import {
   FASTEST_SPEED,
   SLOWEST_SPEED,
   SPEED_STEP,
+  type BarRange,
   type Click,
   type WrittenBar,
   type WrittenNote,
@@ -1381,6 +1382,33 @@ describe('a fermata', () => {
     expect(slips()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 })
   })
 
+  it('over a note and the rest after it is ended by one key', async () => {
+    const run = await setup({
+      ...TUNE,
+      notes: TUNE.notes.filter(
+        ({ at, staff }) => staff === 0 && !(at > 1 && at < 2),
+      ),
+      bars: TUNE.bars.map((each, i) => ({
+        ...each,
+        ...(i === 1 && {
+          fermatas: [
+            { at: 1, length: 0.25 },
+            { at: 1.25, length: 0.75 },
+          ],
+        }),
+      })),
+    })
+    run.state().pickHands('right')
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    const zero = run.start(4000)
+    for (let i = 0; i < 5; i++) run.press(zero + i * 1000, KEYS[i]!)
+    const on = zero + 12_000
+    for (let i = 8; i < 16; i++) run.press(on + (i - 8) * 1000, KEYS[i]!)
+    run.until(on + 8100)
+    expect(run.slips()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 })
+  })
+
   it('has a wrong key as a slip, and still waits', async () => {
     const { start, play, press, until, slips } = await held()
     const zero = start(4000)
@@ -1574,5 +1602,198 @@ describe('a note tapped for its finger number', () => {
     run.state().ringNote(null)
     run.hold(69)
     expect(run.clock()?.phase).toBe('counting')
+  })
+})
+
+describe('a loop from a pickup bar', () => {
+  const MIDIS = [60, 62, 64, 65, 67, 69, 71, 72, 74]
+  // A bar of one quarter, a full one, and one with as many notes as given.
+  const pickupBar = (last: number): WrittenPiece => ({
+    notes: MIDIS.slice(0, 5 + last).map((midi, i) =>
+      written({ at: i / 4, midi, bar: Math.ceil(i / 4) }),
+    ),
+    bars: [
+      { ...four(0), length: 1 / 4 },
+      four(1 / 4),
+      { ...four(5 / 4), length: last / 4 },
+    ],
+    parts: [PIANO],
+  })
+
+  it.each([
+    ['before a full last bar', 4, true],
+    ['before a full last bar, counted in', 4, false],
+    ['before a last bar short of it', 3, true],
+    ['before a last bar short of it, counted in', 3, false],
+  ])('goes around in whole bars %s', async (_, last, straightOn) => {
+    const piece = pickupBar(last)
+    const run = await setup(piece)
+    run.state().pickHands('right')
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    run.state().pickBars({ from: 0, to: 2 })
+    run.state().pickOption('straightOn', straightOn)
+    const zero = run.start(3000)
+    piece.notes.forEach(({ midi }, i) => run.press(zero + i * 1000, midi))
+    run.until(zero + 17_500)
+    const strong = run.clicks.flatMap(({ kind, at }) =>
+      kind === 'bar' ? [(at - zero) / 1000] : [],
+    )
+    expect(strong.length).toBeGreaterThan(4)
+    expect(strong.map((at) => (at - 1) % 4)).toEqual(
+      strong.map(() => expect.closeTo(0)),
+    )
+  })
+})
+
+describe('a part of a bar', () => {
+  const cut = async (bars: BarRange) => {
+    const run = await right()
+    run.state().pickBars(bars)
+    run.state().pickOption('stallWaits', true)
+    return run
+  }
+
+  it('is no silent bar where a loop begins inside it', async () => {
+    const run = await cut({ from: 0, start: 0.75, to: 1 })
+    const zero = run.start(3000)
+    run.press(zero + 1000, KEYS[4]!)
+    run.press(zero + 2000, KEYS[5]!)
+    run.until(zero + 2500)
+    expect(run.clock()?.phase).toBe('playing')
+  })
+
+  it('is none where the piece begins with it', async () => {
+    const run = await setup({
+      ...TUNE,
+      notes: KEYS.slice(0, 9).map((midi, i) =>
+        written({ at: i / 4, midi, bar: Math.ceil(i / 4) }),
+      ),
+      bars: [{ ...four(0), length: 1 / 4 }, four(1 / 4), four(5 / 4)],
+    })
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    run.state().pickOption('stallWaits', true)
+    const zero = run.start(3000)
+    run.press(zero + 1000, KEYS[1]!)
+    run.until(zero + 1500)
+    expect(run.clock()?.phase).toBe('playing')
+  })
+
+  it('is none where it ends the loop, and gets its mark', async () => {
+    const run = await cut({ from: 0, to: 1, end: 0.25 })
+    const zero = run.start(4000)
+    run.play(zero)
+    run.until(zero + 5100)
+    expect(run.open().session?.because).not.toBe('stalled')
+    expect(run.slips()).toEqual({ 0: 0, 1: 1 })
+  })
+
+  it('stands ready at the start again when nobody plays at all', async () => {
+    const run = await cut({ from: 0, start: 0.75, to: 1 })
+    const zero = run.start(3000)
+    run.until(zero + 6000)
+    expect(run.clock()?.phase).toBe('ready')
+    expect(run.open().session?.spots[0]?.bar).toBe(0)
+    expect(run.slips()).toEqual({})
+  })
+})
+
+describe('where a loop goes straight around', () => {
+  const straight = async (piece: WrittenPiece, to: number, on: boolean) => {
+    const run = await setup(piece)
+    run.state().pickHands('right')
+    run.state().pickPace('time')
+    run.state().pickSpeed(100)
+    run.state().pickBars({ from: 0, to })
+    run.state().pickOption('straightOn', on)
+    return run
+  }
+
+  it.each([false, true])(
+    'a first note counted in has its full time (%s)',
+    async (on) => {
+      // Sixteenths right before the end.
+      const run = await straight(
+        {
+          ...TUNE,
+          notes: [
+            ...[0, 1, 2].map((i) => written({ at: i / 4, midi: KEYS[i]! })),
+            ...[0, 1, 2, 3].map((i) =>
+              written({ at: 0.75 + i / 16, midi: 65 + i }),
+            ),
+            written({ at: 1, midi: 72 }),
+          ],
+        },
+        0,
+        on,
+      )
+      const zero = run.start(4000)
+      run.press(zero + 150, KEYS[0]!)
+      run.press(zero + 1000, KEYS[1]!)
+      expect(run.slips()).toEqual({})
+    },
+  )
+
+  it.each([
+    ['inside it', 1, true],
+    ['at its end, counted in', 0, false],
+    ['at its end', 0, true],
+  ])('a note out of its time is one slip %s', async (_, to, on) => {
+    const bars = TUNE.bars.map((bar) => ({ ...bar, tempo: 120 }))
+    const run = await straight({ ...TUNE, bars }, to, on)
+    const zero = run.start(2000)
+    for (let i = 0; i < 3; i++) run.press(zero + i * 500, KEYS[i]!)
+    run.press(zero + 1500 + 320, KEYS[3]!)
+    const second = zero + (on ? 2000 : 4000)
+    for (let i = 0; i < 4; i++) {
+      run.press(second + i * 500, KEYS[to * 4 + i]!)
+    }
+    run.until(second + 2050)
+    const slips: number[] = Object.values(run.slips())
+    expect(slips.reduce((a, b) => a + b, 0)).toBe(1)
+  })
+
+  it.each([false, true])(
+    'a silent last bar is a stall all the same (%s)',
+    async (on) => {
+      const run = await right(1, 2)
+      run.state().pickOption('stallWaits', true)
+      run.state().pickOption('straightOn', on)
+      const zero = run.start(4000)
+      run.play(zero)
+      run.until(zero + 8040)
+      expect(run.open().session?.because).toBe('stalled')
+      expect(run.open().session?.spots[0]?.bar).toBe(2)
+    },
+  )
+
+  it('a loop of one bar counts back in after a silent pass', async () => {
+    const run = await right(1)
+    run.state().pickOption('stallWaits', true)
+    run.state().pickOption('straightOn', true)
+    const zero = run.start(4000)
+    run.play(zero)
+    run.until(zero + 8040)
+    expect(run.clock()?.phase).toBe('counting')
+  })
+})
+
+describe('the end of a piece in time', () => {
+  it('still leads to the map after a note was tapped there', async () => {
+    const run = await right()
+    const zero = run.start(4000)
+    run.play(zero, 4)
+    run.until(zero + 16_300)
+    expect(run.open().map).toBeNull()
+    run.state().ringNote(TUNE.notes[5]!)
+    run.state().putFinger(3)
+    // Not while it is open.
+    vi.advanceTimersByTime(LOOP_PAUSE_MS + 100)
+    run.until(run.time() + 2000)
+    expect(run.open().map).toBeNull()
+    run.state().ringNote(null)
+    vi.advanceTimersByTime(LOOP_PAUSE_MS + 100)
+    expect(run.open().map).not.toBeNull()
   })
 })

@@ -62,6 +62,19 @@ describe('where the music stands still', () => {
     ])
   })
 
+  it('is one over a note and the rest after it, which one key ends', () => {
+    const bars = [
+      bar(0, [
+        [0, 0.25],
+        [0.25, 0.75],
+      ]),
+      bar(1),
+    ]
+    expect(places(bars, [0, 1])).toEqual([
+      { from: 0, at: 1, next: 1, waits: true },
+    ])
+  })
+
   it('waits only for a note of the player, and for none at the end', () => {
     const bars = [bar(0, [[0.75, 0.25]]), bar(1, [[1.5, 0.5]])]
     expect(places(bars, [0.75, 1, 1.5], [0.75, 1.5])).toEqual([

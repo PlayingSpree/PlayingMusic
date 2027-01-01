@@ -20,7 +20,8 @@ export interface Hold {
 // The holds between two places, where these are all the notes that start there, and
 // those of them that are the `player`'s. Fermatas that sound together are one, over
 // with the first of them: the hands are held together, though one of them may have
-// the longer note.
+// the longer note. So are those that wait for the same note, as one over a note and
+// one over the rest after it: the player goes on from both with one key.
 export function holdsIn(
   bars: readonly WrittenBar[],
   { start, end }: { start: number; end: number },
@@ -41,7 +42,7 @@ export function holdsIn(
     } else held.push({ since: fermata.at, at: over })
   }
   const inOrder = starts.toSorted((a, b) => a - b)
-  return held.map(({ since, at }) => {
+  const holds = held.map(({ since, at }): Hold => {
     const next = inOrder.find((each) => each > at - SAME) ?? null
     return {
       ...{ since, at, next },
@@ -50,4 +51,10 @@ export function holdsIn(
         next !== null && player.some((each) => Math.abs(each - next) < SAME),
     }
   })
+  return holds.reduce<Hold[]>((all, hold) => {
+    const last = all.at(-1)
+    if (!last?.waits || last.next !== hold.next) return [...all, hold]
+    const { since, from } = last
+    return [...all.slice(0, -1), { ...hold, since, from }]
+  }, [])
 }

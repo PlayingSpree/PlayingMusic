@@ -134,13 +134,16 @@ export class ReadOnFollower {
   // `most` over the cheapest way. A note left out right before them costs a little
   // more than a wrong key would, and no other key is to come that could settle it.
   private endsRight(most: number): boolean {
-    const row = this.table.at(-1) ?? []
-    const last = row.at(-1)
     const asked = this.spots.at(-1)
-    if (last === undefined || asked === undefined || last.took < 1) return false
-    const more = last.cost - Math.min(...row.map(({ cost }) => cost))
-    const keys = this.presses.slice(-last.took)
-    return more <= most + 1e-9 && spotCost(asked, keys) === 0
+    const count = this.presses.length
+    if (asked === undefined || count < asked.length) return false
+    // Of two notes alike the last key may as well be the first one's, so this is
+    // asked for itself rather than read off the cheapest way.
+    const keys = this.presses.slice(count - asked.length)
+    if (spotCost(asked, keys) > 0) return false
+    const cost = this.costAt(count - asked.length, this.spots.length - 1)
+    const row = this.table.at(-1) ?? []
+    return cost - Math.min(...row.map((cell) => cell.cost)) <= most + 1e-9
   }
 
   // The same with a chord that only some keys were played of, which until its
@@ -152,10 +155,22 @@ export class ReadOnFollower {
     return partly ? Math.min(reached + 1, this.spots.length) : reached
   }
 
-  // Whether the last spot has as many keys as it asks for, right or wrong.
+  // Whether the last spot has as many keys as it asks for, right or wrong. Those of
+  // a chord go down together. One from further back may be the spot before, put
+  // right, which shows once the chord's others come: so it counts only where it is
+  // right, and not that spot's too.
   private lastIsFull(): boolean {
     const took = this.table.at(-1)?.at(-1)?.took ?? 0
-    return took === EXTRA || took >= (this.spots.at(-1)?.length ?? 0)
+    const asked = this.spots.at(-1) ?? []
+    if (took === EXTRA) return true
+    if (took < asked.length) return false
+    const keys = this.presses.slice(this.presses.length - took)
+    const [first, last] = [keys[0], keys.at(-1)]
+    if (!first || !last || last.at - first.at <= SLIP_MS) return true
+    return (
+      sorted(asked, keys).right.size === asked.length &&
+      this.spots.at(-2)?.includes(first.note) !== true
+    )
   }
 
   private row(count: number): Cell[] {

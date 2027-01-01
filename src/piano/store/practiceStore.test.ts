@@ -2006,6 +2006,20 @@ describe('practiceStore — an easy start (§5.3)', () => {
     expect(at()).toEqual(home)
   })
 
+  it('puts back the chords picked for Learn (§6.13)', () => {
+    const s = setup({ presets: withScales, progress: bothPassed() }, false)
+    const { getState } = s.store
+    getState().setMode('learn')
+    const picked = getState().learnSelection.slice(0, 1)
+    expect(getState().learnSelection.length).toBeGreaterThan(1)
+    getState().setLearnSelection(picked)
+    getState().prepareEasyStart('scales')
+    expect(getState().learnSelection).not.toEqual(picked)
+    getState().prepareEasyStart('scales')
+    getState().returnFromEasyStart()
+    expect(getState().learnSelection).toEqual(picked)
+  })
+
   it('counts active time in a session and out of one, and none away', () => {
     const s = setup({ presets: twoPresets, progress: passedProgress() }, false)
     const { store } = s

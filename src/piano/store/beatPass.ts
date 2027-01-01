@@ -4,7 +4,12 @@
 // that comes late moves nothing.
 
 import { metronome } from '../audio/metronome'
-import { BeatFollower, CLOCK_GAP_MS, type BeatState } from '../practice/beat'
+import {
+  BeatFollower,
+  CLOCK_GAP_MS,
+  type BeatState,
+  type TimedNotes,
+} from '../practice/beat'
 import type { Click, TimedHold, TimedPiece } from '../practice/pieces'
 import { OUT_OF_TIME_MS } from '../practice/tolerances'
 import type { PlayedNote } from '../../shared/audio/notePlayer'
@@ -67,14 +72,31 @@ export class BeatPass {
   private released = 0
   private resumedAt = -Infinity
 
-  constructor(timed: TimedPiece, sound: BeatSound, held: ReadonlySet<number>) {
+  // `before` is the pass it follows.
+  constructor(
+    timed: TimedPiece,
+    sound: BeatSound,
+    held: ReadonlySet<number>,
+    before?: BeatPass,
+  ) {
     this.piece = timed
     this.sound = sound
     this.held = new Set(held)
     this.follower = new BeatFollower(timed.spots, 0, held, {
       outOfTimeMs: OUT_OF_TIME_MS,
+      late: before?.missedBefore(timed),
     })
     this.cues = this.cuesOf(timed)
+  }
+
+  // The notes that never came in this pass, by the time of the one after it.
+  private missedBefore(next: TimedPiece): TimedNotes[] {
+    const by = this.timed.endMs + next.leadMs
+    return [...this.follower.state.missing].flatMap(([i, notes]) => {
+      const spot = this.timed.spots[i]
+      if (spot === undefined) return []
+      return [{ atMs: (spot.rollEndsMs ?? spot.atMs) - by, notes }]
+    })
   }
 
   private cuesOf(timed: TimedPiece, from = 0): Cue[] {

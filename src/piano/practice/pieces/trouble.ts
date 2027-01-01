@@ -69,26 +69,27 @@ export function beatNotePasses(
 
 // The notes in trouble after a pass, from those `before` it: worked out anew each
 // time, as the marks are. `saved` are those by now, which another window may have
-// added to. A note that comes twice in a pass is right only if it was each time.
+// added to. A note that comes twice in a pass, in a repeated bar or in two voices, is
+// one: right only if it was each time, and wrong once however often it went wrong.
 export function afterNotes(
   before: readonly TroubleNote[],
   passes: readonly NotePass[],
   bars: readonly WrittenBar[], // as written
   saved: readonly TroubleNote[] = before,
 ): TroubleNote[] {
-  const played = new Map<string, { place: Place; slips: number }>()
+  const played = new Map<string, { place: Place; slipped: boolean }>()
   for (const { note, slipped } of passes) {
     const place = placeIn(bars, note.page ?? note)
     const key = fingerKey(place)
-    const slips = (played.get(key)?.slips ?? 0) + (slipped ? 1 : 0)
-    played.set(key, { place, slips })
+    const before = played.get(key)?.slipped ?? false
+    played.set(key, { place, slipped: before || slipped })
   }
   const began = new Map(before.map((each) => [fingerKey(each), each]))
   const after = new Map(saved.map((each) => [fingerKey(each), each]))
-  for (const [key, { place, slips }] of played) {
+  for (const [key, { place, slipped }] of played) {
     const was = began.get(key)
-    if (slips > 0) {
-      after.set(key, { ...place, slips: (was?.slips ?? 0) + slips, clean: 0 })
+    if (slipped) {
+      after.set(key, { ...place, slips: (was?.slips ?? 0) + 1, clean: 0 })
     } else if (was !== undefined && was.clean + 1 < CLEAN_PASSES) {
       after.set(key, { ...was, clean: was.clean + 1 })
     } else after.delete(key)
@@ -96,11 +97,24 @@ export function afterNotes(
   return tidyPlaces([...after.values()])
 }
 
+// The tied notes of the page that are played all the same: with the repeats played
+// out, one tied over the start of a repeat is struck the second time.
+export const struckTies = ({
+  notes,
+}: Pick<PlayedPiece, 'notes'>): Set<WrittenNote> =>
+  new Set(
+    notes.flatMap(({ kind, page }) =>
+      kind === 'note' && page?.kind === 'tied' ? [page] : [],
+    ),
+  )
+
 // The notes to show on the page, each with whether it is one of the worst. A key
-// written in two voices is one note, shown once.
+// written in two voices is one note, shown once, and one only tied over none,
+// unless it is `struck`.
 export function troubleToShow(
   trouble: readonly TroubleNote[],
   { notes, bars }: Pick<PlayedPiece, 'notes' | 'bars'>,
+  struck: ReadonlySet<WrittenNote> = new Set(),
 ): { note: WrittenNote; worst: boolean }[] {
   const often = new Map(
     trouble
@@ -108,7 +122,7 @@ export function troubleToShow(
       .map((each) => [fingerKey(each), each.slips]),
   )
   return notes.flatMap((note) => {
-    if (note.kind !== 'note') return []
+    if (note.kind !== 'note' && !struck.has(note)) return []
     const key = fingerKey(placeIn(bars, note))
     const slips = often.get(key)
     if (slips === undefined) return []

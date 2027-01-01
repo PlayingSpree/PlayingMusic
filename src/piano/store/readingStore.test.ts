@@ -709,6 +709,72 @@ describe('a page without marks', () => {
     })
   })
 
+  // Keys one at a time, as a keyboard sends a chord's.
+  const pressEach = (
+    { hold, runTo, now }: ReturnType<typeof setup>,
+    keys: readonly number[],
+  ) => {
+    keys.forEach((_, i) => {
+      hold(...keys.slice(0, i + 1))
+      runTo(now() + 10)
+    })
+    hold()
+    runTo(now() + 400)
+  }
+  const keysOf = ({ session }: ReturnType<typeof setup>) =>
+    session().spots.map(({ notes }) => notes.map(({ note }) => note.midi))
+
+  it.each(LEVELS)(
+    'has one mistake for a key put right before the last notes, at %i',
+    (level) => {
+      const page = unmarked(level, { length: null })
+      page.state().start()
+      for (let i = 0; i < 20; i++) {
+        const keys = keysOf(page)
+        const wrong = Math.max(...(keys.at(-2) ?? [])) + 2
+        keys.slice(0, -2).forEach((each) => pressEach(page, each))
+        pressEach(page, [wrong])
+        keys.slice(-2).forEach((each) => pressEach(page, each))
+        page.runTo(page.now() + 2500)
+        expect(page.session().graded?.result.misread).toHaveLength(1)
+        page.goOn()
+      }
+    },
+  )
+
+  it('ends when one of two last notes alike was left out', () => {
+    const page = unmarked(1, { length: null })
+    page.state().start()
+    const isAlike = () => {
+      const [a, b] = keysOf(page).slice(-2)
+      return a?.join() === b?.join()
+    }
+    for (let i = 0; i < 200 && !isAlike(); i++) {
+      page.playPage()
+      page.goOn()
+    }
+    expect(isAlike()).toBe(true)
+    keysOf(page)
+      .slice(0, -1)
+      .forEach((each) => pressEach(page, each))
+    expect(page.session().graded).toBeNull()
+    page.runTo(page.now() + 4000)
+    expect(page.session().graded?.result.misread).toHaveLength(1)
+  })
+
+  it('stays the page it was when another window changes the choice', () => {
+    const page = setup()
+    page.state().start()
+    page.saved.choose({ unmarked: true })
+    page.state().adoptSaved()
+    expect(page.state().unmarked).toBe(true)
+    expect(page.session().unmarked).toBe(false)
+    page.hold(30)
+    expect(page.session().follow).toMatchObject({ position: 0, slips: 1 })
+    page.state().start()
+    expect(page.session().unmarked).toBe(true)
+  })
+
   it('waits as ever while finding a level', () => {
     const page = unmarked(5)
     page.state().findLevel()

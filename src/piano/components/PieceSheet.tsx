@@ -21,12 +21,15 @@ import {
   onKeyboard,
   pageBar,
   playsStaff,
+  struckTies,
   troubleToShow,
   type BarMark,
   type BarRange,
   type FingerNumber,
   type Hands,
+  type KeyRange,
   type PieceSpot,
+  type PlayedPiece,
   type ScoreContent,
   type TroubleNote,
   type WrittenNote,
@@ -254,7 +257,9 @@ export default function PieceSheet({
     }
     for (const note of drawn.written.notes) {
       const out = !playsStaff(hands, note.staff)
-      drawn.fingerElement(note)?.classList.toggle(LEFT_OUT, out)
+      for (const element of drawn.fingerElements(note)) {
+        element.classList.toggle(LEFT_OUT, out)
+      }
     }
   }, [
     drawn,
@@ -310,6 +315,8 @@ export default function PieceSheet({
           engraving={drawn}
           part={part}
           hands={hands}
+          range={range}
+          piece={piece}
           trouble={trouble}
           now={playable ? (spot?.notes ?? []) : []}
         />
@@ -702,45 +709,55 @@ function Trouble({
   engraving,
   part,
   hands,
+  range,
+  piece,
   trouble,
   now,
 }: {
   engraving: Engraving
   part: number | null
   hands: Hands
+  range: KeyRange | undefined
+  piece: PlayedPiece | undefined
   trouble: readonly TroubleNote[]
   now: readonly WrittenNote[] // what the band is on
 }) {
   const { notes, bars } = engraving.written
+  // Only what the player plays: the app has what is past their keyboard.
   const own = notes.filter(
     (note) =>
-      (part === null || note.part === part) && playsStaff(hands, note.staff),
+      (part === null || note.part === part) &&
+      playsStaff(hands, note.staff) &&
+      (range === undefined || onKeyboard(note.midi, range)),
   )
+  const struck = piece && struckTies(piece)
   const atBand = new Set(now.map((note) => note.page ?? note))
-  return troubleToShow(trouble, { notes: own, bars }).map(({ note, worst }) => {
-    const head = engraving.head(note)
-    if (head === null) return null
-    const size = Math.max(engraving.step * (worst ? 6 : 5.2), worst ? 21 : 18)
-    return (
-      <span
-        key={`${note.staff} ${note.at} ${note.midi}`}
-        role="img"
-        aria-label={`${worst ? 'Goes wrong most' : 'Goes wrong often'}, in bar ${barNumber(bars, note.bar)}`}
-        data-trouble={worst ? 'worst' : 'often'}
-        style={{
-          left: (head.left + head.right) / 2,
-          top: (head.top + head.bottom) / 2,
-          width: size,
-          height: size,
-        }}
-        className={cx(
-          'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md mix-blend-multiply',
-          worst ? 'bg-rose-600/60' : 'bg-rose-500/30',
-          atBand.has(note) && 'border-2 border-rose-700',
-        )}
-      />
-    )
-  })
+  return troubleToShow(trouble, { notes: own, bars }, struck).map(
+    ({ note, worst }) => {
+      const head = engraving.head(note)
+      if (head === null) return null
+      const size = Math.max(engraving.step * (worst ? 6 : 5.2), worst ? 21 : 18)
+      return (
+        <span
+          key={`${note.staff} ${note.at} ${note.midi}`}
+          role="img"
+          aria-label={`${worst ? 'Goes wrong most' : 'Goes wrong often'}, in bar ${barNumber(bars, note.bar)}`}
+          data-trouble={worst ? 'worst' : 'often'}
+          style={{
+            left: (head.left + head.right) / 2,
+            top: (head.top + head.bottom) / 2,
+            width: size,
+            height: size,
+          }}
+          className={cx(
+            'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md mix-blend-multiply',
+            worst ? 'bg-rose-600/60' : 'bg-rose-500/30',
+            atBand.has(note) && 'border-2 border-rose-700',
+          )}
+        />
+      )
+    },
+  )
 }
 
 // An ✕ on each note a beat went past, which red alone doesn't tell.

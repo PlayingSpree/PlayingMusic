@@ -32,6 +32,7 @@ export interface QuizSession {
   // An answer shown before it is ever asked, a question, or how it went.
   phase: 'new' | 'asking' | 'right' | 'wrong'
   tapped: string | null
+  last: string | null // the question before this one
   done: number // questions answered
   misses: readonly Miss[]
   // What was open when the run began.
@@ -92,11 +93,12 @@ export function createQuizStore({
     const deal = (
       rest: Pick<QuizSession, 'topic' | 'done' | 'misses' | 'before'>,
       last: string | null,
+      card: string | null = null,
     ) => {
       const { topic } = rest
       const record = recordOf(topic)
       const fresh = nextNew(topic, record)
-      const item = fresh ?? pickItem(topic, record, last, random)
+      const item = fresh ?? pickItem(topic, record, last, random, card)
       if (item === null) return
       set({
         session: {
@@ -104,6 +106,7 @@ export function createQuizStore({
           item,
           phase: fresh === null ? 'asking' : 'new',
           tapped: null,
+          last,
         },
       })
     }
@@ -156,7 +159,7 @@ export function createQuizStore({
         active()
         saved.show(session.topic.id, session.item.id)
         set({ record: saved.record })
-        deal(session, session.item.id)
+        deal(session, session.last, session.item.id)
       },
 
       answer(label) {
@@ -207,6 +210,16 @@ export function createQuizStore({
 
       adoptSaved() {
         set({ record: saved.record })
+        const { session } = get()
+        if (session === null) return
+        // Reset there, a question whose answer isn't open any more can't be
+        // answered, so the run goes on from the new record.
+        const { topic, item, phase, last } = session
+        const record = recordOf(topic)
+        const isOpen = openItems(topic, record).some(({ id }) => id === item.id)
+        const wasShown = record[item.id] !== undefined
+        if (phase === 'asking' && !(isOpen && wasShown)) deal(session, last)
+        if (phase === 'new' && !isOpen) deal(session, last)
       },
     }
   })

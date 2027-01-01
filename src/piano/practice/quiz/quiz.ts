@@ -96,20 +96,22 @@ export function itemWeight({ recent, passed }: AnswerRecord): number {
   return 1 + SLIP_WEIGHT * slips
 }
 
-// The next question, never the same twice running. Null before anything was
-// shown.
+// The next question, never the same twice running, nor the one on the `card` just
+// looked at if there is another. Null before anything was shown.
 export function pickItem(
   topic: Topic,
   record: TopicRecord,
   last: string | null,
   random: () => number,
+  card: string | null = null,
 ): QuizItem | null {
   const shown = openItems(topic, record).flatMap((item) => {
     const answers = record[item.id]
     return answers === undefined ? [] : [{ item, weight: itemWeight(answers) }]
   })
   const others = shown.filter(({ item }) => item.id !== last)
-  const pool = others.length > 0 ? others : shown
+  const fresh = others.filter(({ item }) => item.id !== card)
+  const pool = [fresh, others, shown].find(({ length }) => length > 0) ?? []
   let at = random() * pool.reduce((sum, { weight }) => sum + weight, 0)
   for (const { item, weight } of pool) {
     at -= weight

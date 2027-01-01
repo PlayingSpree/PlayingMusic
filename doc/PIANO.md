@@ -1516,7 +1516,8 @@ least twice as often as the other one.
     so is a note left out, and the page finds the player's place again after either.
   - The page ends with its last note, right or wrong. Where the count says that a note is still to
     come though the last ones were played, it ends after 4 seconds without a key, and a last chord
-    that lacks a note after 2.
+    that lacks a note after 2. A key pressed well before a chord's others may have put right the note
+    before it, so it doesn't end the page.
   - **Grade it now** ends it anywhere, with the rest missed, for who lost their place: the page
     can't show it.
   - Finding a level keeps its marks.
@@ -1625,7 +1626,8 @@ the beat instead of following the player.
   the other eighths click too, faintly. The count-in has the meter and tempo of the bar it
   leads to. A pickup is the end of a bar: the count-in is what comes before it, and a bar more
   where that is less than half a bar. A loop that starts inside a bar is counted in as a pickup is.
-- **A loop cut inside a bar goes around in whole bars.** The beats it is short of are clicked, and
+- **A loop cut inside a bar goes around in whole bars**, and so does one that begins with the piece's own
+  pickup bar or ends with a short one. The beats it is short of are clicked, and
   counted on the screen, before it starts again: ahead of the count-in the rest of the bar it ended
   in, and without one only those up to its first note. From a pickup to just before the next one
   none are missing, and it goes straight on. Otherwise the pickup would fall on another beat each
@@ -1650,7 +1652,8 @@ the beat instead of following the player.
   - It may come before the hold is over as written, but not before what is held has been played. Any
     other key is a slip, as elsewhere.
   - Fermatas that sound together are one, over with the first of them. The left hand often has the
-    longer note, under a pickup that already goes on.
+    longer note, under a pickup that already goes on. So are one over a note and one over the rest
+    after it, as a single key goes on from both.
   - Where the app has the next note, or a loop is over, nobody is there to end it, so it lasts
     **twice as long** as written and the beat goes on by itself. *Listen* holds all of them so.
   - One over a rest is held too. Where a rest comes after one, the next note still ends it.
@@ -1679,7 +1682,8 @@ without stopping the music.
   - It is still counted in when it **starts**, when it **counts back in** after a stall, and when
     **Speed climbs** has made it faster: a new tempo has to be heard before it can be played.
   - The loop's last note and its first are neighbors like any two: the time between them is
-    shared, and a first note a little early is the new pass's, not a wrong key in the last bar.
+    shared, and a first note a little early is the new pass's, not a wrong key in the last bar. A last
+    note that comes late is one slip, in its own bar.
   - What the count-in gave time for goes with it: the ◂ ▸ of the last notes are soon gone, and
     how far along a climbing loop is isn't said until it is faster.
 - **Early and late.** A ◂ or a ▸ under a note says that it was rushed or dragged, from 0.06 s
@@ -1687,7 +1691,8 @@ without stopping the music.
   **never marks a bar**. In a loop the signs stay while the next pass is counted in, which is
   when there is time to look.
 - **Wait when I stall.** A whole bar gone by without a key stops the music, and it counts back
-  in from that bar. A bar with some of its notes missed, or only wrong ones, is no stall. The
+  in from that bar. A bar with some of its notes missed, or only wrong ones, is no stall, and neither is
+  a part of a bar, a pickup or the end of a cut loop, which may be a single note. The
   bar isn't marked, since it is about to be played; what was missed before it is, once the
   player goes on. It counts back in **once**. Who isn't there for that has left, and it stands
   still for a key.
@@ -1735,11 +1740,13 @@ notes go wrong **often**.
   **six**. **Three times right in a row** clears it, as with a bar. One slip is no habit, and a page with
   a patch for each would show nothing.
 - **What counts** is a note left out, and a wrong key for the written note nearest to it, which is a guess
-  but mostly the right one. It is one slip a pass, however many wrong keys it took. A note has one count,
+  but mostly the right one. It is one slip a pass, however many wrong keys it took, also for a key two voices
+  share and for a note of a repeated bar that goes wrong both times. A note has one count,
   whatever pace it was played at.
 - **It counts while it is off** too, so turning it on shows something at once. It touches neither the marks nor what the map
   suggests.
-- The patches are only on the hand in play. Under the blue band they have an edge, since the
+- The patches are only on what the player has to play: the hand in play, as far as the
+  keyboard goes. Under the blue band they have an edge, since the
   blue takes the red out of them.
 - A note is known as by a finger number (below), so its count goes along into a new file of the same name.
 
@@ -2079,7 +2086,7 @@ The common keys come first, major and then minor up to four sharps or flats, the
 
 **A new answer is shown once before it is asked**, with its name and rule, so no first question is a
 guess. Answers still being learned come up most, then passed ones that went wrong lately, and
-never the same one twice running.
+never the same one twice running, a new answer shown in between or not.
 
 **The Report** has the score, what opened, the two answers taken for each other most, and the
 grade of every open answer. Quitting early keeps what was answered. An answer's **grade** is how many of its
@@ -2160,7 +2167,8 @@ follows: in words, never by color alone (§6.4).
   The minutes are kept. There is no going on with it later: a new session is one press away.
 
 **It borrows the modes and changes nothing of theirs.** Reading's own length, the preset, mode and side
-on Home and the session length are as they were. Inside a session the Stage's label opens no sheet
+on Home, the chords picked for Learn and the session length are as they were.
+Inside a session the Stage's label opens no sheet
 (§7.2), since the session has decided that. Course still goes from chart to chart by itself.
 
 It needs Web MIDI, so without it there is no card. Theory and Melodies aren't in it.

@@ -14,6 +14,7 @@ import {
   barLength,
   betweenPasses,
   countIn,
+  upbeat,
   type Beat,
   type Click,
 } from './meter'
@@ -48,6 +49,7 @@ export interface TimedPiece {
   sound: readonly PlayedNote[] // the app's part
   holds: readonly TimedHold[]
   barEnds: ReadonlyMap<number, number>
+  partBars: ReadonlySet<number> // those it has only a part of
   endMs: number
   // From when on a key is one of the next pass, if that follows without a
   // count-in: its first note may come a little early.
@@ -65,7 +67,7 @@ export interface LoopStart {
 // the player has stopped. Null while they haven't.
 export function stalledBar(
   spots: readonly PieceSpot[],
-  { barEnds }: Pick<TimedPiece, 'barEnds'>,
+  { barEnds, overMs }: Pick<TimedPiece, 'barEnds' | 'overMs'>,
   follow: Pick<BeatState, 'missed'>,
   playing: Playing & { pressedAt: number },
   atMs: number,
@@ -76,9 +78,9 @@ export function stalledBar(
   const bar = silentBars(spots, follow, playing).find(
     (each) => playing.pressedAt < (barEnds.get(each - 1) ?? 0),
   )
-  return bar !== undefined && atMs >= (barEnds.get(bar) ?? Infinity)
-    ? bar
-    : null
+  if (bar === undefined) return null
+  // The last one is over with the pass, which may be a little before its end.
+  return atMs >= Math.min(barEnds.get(bar) ?? Infinity, overMs) ? bar : null
 }
 
 // What comes ahead of a pass: at the tempo it goes on in, whatever the one before
@@ -183,8 +185,10 @@ export function timePiece({
     spots: spots.map((spot, i): TimedNotes => {
       const atMs = moments[i] ?? 0
       const after = moments[i + 1]
+      // Counted in, the first note has no neighbor before it.
+      const goesAround = range.from === around?.from && !countsIn
       const before =
-        i === 0 && range.from === around?.from && lastMs !== undefined
+        i === 0 && goesAround && lastMs !== undefined
           ? lastMs - endMs - gapMs
           : moments[i - 1]
       return {
@@ -216,6 +220,12 @@ export function timePiece({
           : ms((bars[bar]?.at ?? 0) + barLength(bars, bar)),
       ]),
     ),
+    partBars: new Set([
+      ...(range.start !== undefined || upbeat(bars, range.from) > 0
+        ? [range.from]
+        : []),
+      ...(range.end !== undefined ? [range.to] : []),
+    ]),
     clicks: inBars
       .flatMap((bar) => barBeats(bars, bar))
       .filter(({ at }) => at > start - SAME && at < end - SAME)

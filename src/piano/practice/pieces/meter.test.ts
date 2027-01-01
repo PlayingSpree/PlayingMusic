@@ -108,6 +108,11 @@ describe('betweenPasses', () => {
     return [length, said(beats)]
   }
 
+  const around = (piece: WrittenBar[], to: number, countsIn = false) => {
+    const { length, beats } = betweenPasses(piece, { from: 0, to }, countsIn)
+    return [length, said(beats)]
+  }
+
   it('is nothing where the loop is over just before its pickup', () => {
     expect(between([0, 0.75], [2, 0.75])).toEqual([0, ''])
   })
@@ -128,6 +133,19 @@ describe('betweenPasses', () => {
   it('finishes the bar before one is counted in', () => {
     expect(between([0, 0.75], [2, 0.75], true)).toEqual([1, '4 1 2 3'])
     expect(between([0, 0.75], [2], true)).toEqual([0.75, '1 2 3'])
+  })
+
+  it('fills up a pickup bar, and a last bar short of it', () => {
+    const full = bars([FOUR, 0.25], [FOUR], [FOUR])
+    expect(around(full, 2)).toEqual([0.75, '1 2 3'])
+    const short = bars([FOUR, 0.25], [FOUR], [FOUR, 0.75])
+    expect(around(short, 2)).toEqual([0, ''])
+    expect(around(short, 2, true)).toEqual([1, '4 1 2 3'])
+  })
+
+  it('has nothing to add to a bar longer than its meter', () => {
+    const long = bars([FOUR], [FOUR, 1.25])
+    expect(around(long, 1)).toEqual([0, ''])
   })
 
   it('is as it was for whole bars', () => {

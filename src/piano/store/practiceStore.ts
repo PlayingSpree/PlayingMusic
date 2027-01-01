@@ -619,9 +619,13 @@ export function createPracticeStore({
     const resolvePool = (presetId: string, key: PitchClass) =>
       resolvers[side](presetId, key)
 
-    // Where Home was before the routine opened an easy start (§6.13); null
-    // outside one.
-    let homeWas: { side: Side; mode: SessionMode } | null = null
+    // Where Home was before the routine opened an easy start (§6.13), with the
+    // chords picked for Learn, which the other side doesn't have; null outside one.
+    let homeWas: {
+      side: Side
+      mode: SessionMode
+      learn: readonly string[] | null // null once its default is due (§5.4)
+    } | null = null
 
     const saveSelection = (diatonicKey: PitchClass) =>
       memory.save({
@@ -760,6 +764,7 @@ export function createPracticeStore({
     // passed leaves it. Learn never passes anything, so this can't pull the set
     // out from under a live loop.
     const resetLearnSelection = () => {
+      if (homeWas?.side === side) homeWas.learn = null
       set({ learnSelection: pool.defaultLearnSet() })
       publishLearnProgress()
     }
@@ -1902,7 +1907,10 @@ export function createPracticeStore({
         get().dismissReport()
         get().discardSession()
         // Going again, Home is still where it was before the first time.
-        homeWas ??= { side, mode: get().mode }
+        homeWas ??= {
+          ...{ side, mode: get().mode },
+          learn: get().learnSelection,
+        }
         get().setSide(easy === 'scales' ? 'scales' : 'chords')
         get().setMode(easy === 'songsByEar' ? easy : 'daily')
         set({ inRoutine: true })
@@ -1914,6 +1922,10 @@ export function createPracticeStore({
         get().discardSession()
         get().setSide(homeWas.side)
         get().setMode(homeWas.mode)
+        if (homeWas.learn !== null) {
+          set({ learnSelection: homeWas.learn })
+          syncLearnSelection()
+        }
         homeWas = null
         set({ inRoutine: false })
       },

@@ -4,7 +4,7 @@ import { RUN_LENGTH } from '../practice/quiz'
 import { AppStorage, PersistedTheory } from '../storage'
 import { createQuizStore } from './quizStore'
 
-function setup() {
+function setup(random = () => 0) {
   const browser = fakeBrowser()
   const storage = new AppStorage(browser.open())
   const saved = new PersistedTheory(storage)
@@ -12,7 +12,7 @@ function setup() {
   const active = vi.fn()
   const store = createQuizStore({
     saved,
-    random: () => 0,
+    random,
     play,
     silence: () => {},
     prime: () => {},
@@ -127,6 +127,33 @@ describe('a run', () => {
   })
 })
 
+it('never asks the same twice running, with a new answer between them or not', () => {
+  let seed = 7
+  const { state, session } = setup(() => {
+    seed = (seed * 16_807) % 2_147_483_647
+    return seed / 2_147_483_647
+  })
+  const asked: string[] = []
+  const twice: string[] = []
+  for (let run = 0; run < 60; run++) {
+    if (run % 8 === 0) state().reset('keys')
+    asked.length = 0
+    state().start('keys')
+    while (state().session !== null) {
+      if (session().phase === 'new') {
+        state().gotIt()
+        continue
+      }
+      const { item } = session()
+      if (asked.at(-1) === item.id) twice.push(item.name)
+      asked.push(item.id)
+      state().answer(item.answer)
+      state().next()
+    }
+  }
+  expect(twice).toEqual([])
+})
+
 describe('a reset', () => {
   it('starts the topic over', () => {
     const { state, seeNew, answer } = setup()
@@ -144,8 +171,10 @@ describe('a reset', () => {
     seeNew()
     new PersistedTheory(new AppStorage(browser.open())).reset('keys')
     expect(state().record).toEqual({})
-    answer()
-    // The others have to be shown again.
+    // They have to be shown again, before one is asked.
     expect(session().phase).toBe('new')
+    expect(seeNew()).toHaveLength(3)
+    answer()
+    expect(session().done).toBe(1)
   })
 })

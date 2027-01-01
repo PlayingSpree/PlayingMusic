@@ -129,8 +129,8 @@ export function countIn(
 // What comes between a loop's end and its start again, so that the beat goes on in
 // whole bars: the rest of the bar it is over in, and what the start needs ahead of
 // it, which is a count-in or only the beats missing. `length` is how long that
-// takes, and the beats are placed as those of countIn. A loop of whole bars has
-// nothing to make up for.
+// takes, and the beats are placed as those of countIn. A loop of full bars has
+// nothing to make up for, but one from a pickup bar does.
 export function betweenPasses(
   bars: readonly WrittenBar[],
   loop: BarRange,
@@ -139,13 +139,12 @@ export function betweenPasses(
   const { from, to, start: place = 0, end } = loop
   const start = (bars[from]?.at ?? 0) + place
   const counted = countsIn ? countIn(bars, from, place) : []
-  const isWhole = loop.start === undefined && end === undefined
   const into = intoMeter(bars, from, place)
-  const over = intoMeter(bars, to, end ?? barLength(bars, to))
-  if (isWhole) {
-    return { length: start - (counted[0]?.at ?? start), beats: counted }
-  }
   const full = barOf(bars[to])
+  const length = barLength(bars, to)
+  // A bar written longer than its meter is over at its end all the same.
+  const isLong = end === undefined && length > full + SAME
+  const over = isLong ? 0 : intoMeter(bars, to, end ?? length)
   const beats = fullBar(bars[to]).filter(({ at }) => at > over - SAME)
   const sameMeter = full === barOf(bars[from])
   if (!countsIn && sameMeter && over < into + SAME) {

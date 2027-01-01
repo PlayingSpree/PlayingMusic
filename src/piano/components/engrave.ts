@@ -68,7 +68,8 @@ export class Engraving {
   private readonly sources: ReadonlyMap<WrittenNote, Note>
   // The numbers the file has at a note, for when the player's are gone again.
   private readonly fileFingers = new Map<Note, TechnicalInstruction[]>()
-  private fingers = new Map<Note, DrawnFinger>()
+  // A file can have more than one at a note, for a finger that changes on it.
+  private fingers = new Map<Note, DrawnFinger[]>()
   private zoom = 1
 
   private constructor(host: HTMLElement, display: OpenSheetMusicDisplay) {
@@ -161,8 +162,8 @@ export class Engraving {
     note.Fingering = next[0] as TechnicalInstruction
   }
 
-  private drawnFingers(): Map<Note, DrawnFinger> {
-    const drawn = new Map<Note, DrawnFinger>()
+  private drawnFingers(): Map<Note, DrawnFinger[]> {
+    const drawn = new Map<Note, DrawnFinger[]>()
     const measures = this.display.GraphicSheet.MeasureList.flat()
     for (const measure of measures) {
       const system = measure?.ParentMusicSystem
@@ -173,7 +174,8 @@ export class Engraving {
       )) {
         const box = this.boxOf(label.SVGNode as Element | undefined)
         if (box === null) continue
-        drawn.set(label.sourceNote, { label, system, staff, box })
+        const others = drawn.get(label.sourceNote) ?? []
+        drawn.set(label.sourceNote, [...others, { label, system, staff, box }])
       }
     }
     return drawn
@@ -192,18 +194,27 @@ export class Engraving {
     }
   }
 
-  private fingerOf(note: WrittenNote): DrawnFinger | undefined {
+  private fingersOf(note: WrittenNote): readonly DrawnFinger[] {
     const source = this.sources.get(note.page ?? note)
-    return source && this.fingers.get(source)
+    return (source && this.fingers.get(source)) ?? []
   }
 
-  // Where a note's finger number is, null without one.
+  // Where a note's finger number is, or all of them; null without one.
   finger(note: WrittenNote): Box | null {
-    return this.fingerOf(note)?.box ?? null
+    const boxes = this.fingersOf(note).map(({ box }) => box)
+    if (boxes.length === 0) return null
+    return {
+      left: Math.min(...boxes.map(({ left }) => left)),
+      right: Math.max(...boxes.map(({ right }) => right)),
+      top: Math.min(...boxes.map(({ top }) => top)),
+      bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+    }
   }
 
-  fingerElement(note: WrittenNote): Element | undefined {
-    return this.fingerOf(note)?.label.SVGNode as Element | undefined
+  fingerElements(note: WrittenNote): Element[] {
+    return this.fingersOf(note).flatMap(
+      ({ label }) => (label.SVGNode as Element | undefined) ?? [],
+    )
   }
 
   // How far up the finger numbers go on the line a note is on, and how far down;
@@ -214,7 +225,7 @@ export class Engraving {
   ): { top: number; bottom: number } | null {
     const measure =
       this.drawn(note)?.parentVoiceEntry.parentStaffEntry.parentMeasure
-    return reachOf([...this.fingers.values()], ({ system, staff }) =>
+    return reachOf([...this.fingers.values()].flat(), ({ system, staff }) =>
       own
         ? staff === measure?.ParentStaffLine
         : system === measure?.ParentMusicSystem,
@@ -231,7 +242,7 @@ export class Engraving {
       (measure) => measure?.ParentStaffLine,
     )?.ParentMusicSystem
     return reachOf(
-      [...this.fingers.values()],
+      [...this.fingers.values()].flat(),
       ({ box, ...each }) =>
         each.system === system && box.right > left && box.left < right,
     )
@@ -247,7 +258,8 @@ export class Engraving {
     let nearest: WrittenNote | null = null
     let least = reach
     for (const note of notes) {
-      for (const box of [this.head(note), this.finger(note)]) {
+      const fingers = this.fingersOf(note).map(({ box }) => box)
+      for (const box of [this.head(note), ...fingers]) {
         if (box === null) continue
         const away = Math.hypot(
           x - (box.left + box.right) / 2,

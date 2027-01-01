@@ -57,13 +57,17 @@ export function barPasses(
 export interface Playing {
   wrong: (spot: number) => boolean
   lastPlayed: number // the last spot whose time had come at the last key
+  // Bars there is only a part of: a pickup, or where a loop is cut.
+  partBars?: ReadonlySet<number>
 }
 
-// The bars that went by without a key since the last one, first to last.
+// The bars that went by without a key since the last one, first to last. A part of
+// a bar may be a single note, and missing that is no silence; but all of a pass is,
+// whatever it has of its bars.
 export function silentBars(
   spots: readonly PieceSpot[],
   { missed }: Pick<BeatState, 'missed'>,
-  { wrong, lastPlayed }: Playing,
+  { wrong, lastPlayed, partBars }: Playing,
 ): number[] {
   const silent = new Map<number, boolean>()
   spots.forEach(({ bar }, i) =>
@@ -72,7 +76,10 @@ export function silentBars(
       (silent.get(bar) ?? true) && i > lastPlayed && missed.has(i) && !wrong(i),
     ),
   )
-  return [...silent].flatMap(([bar, is]) => (is ? [bar] : []))
+  const all = [...silent.values()].every(Boolean)
+  return [...silent].flatMap(([bar, is]) =>
+    is && (all || !partBars?.has(bar)) ? [bar] : [],
+  )
 }
 
 // Whether a note of a pass in time went by unplayed, and counts. Who has stopped
